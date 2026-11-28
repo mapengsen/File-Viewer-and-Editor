@@ -193,7 +193,6 @@ function createHeadingOutline(panel, toggle, divider, depth, saveDepth) {
     heading.link = link;
     link.addEventListener('click', () => {
       element.scrollIntoView({ block: 'start', inline: 'nearest' });
-      setLocation(element);
     });
     row.append(link);
     return item;

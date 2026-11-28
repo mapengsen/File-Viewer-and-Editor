@@ -32,7 +32,6 @@ let queuedPrint = false;
 let queuedSource = false;
 let queuedSave = false;
 let selection;
-let outlinePointer;
 let loadingVersion = -1;
 let zoom = defaultZoom;
 let zoomStyle;
@@ -54,7 +53,6 @@ function displayDocument(message) {
   delay = message.delay;
   closeColorPicker();
   selection = undefined;
-  outlinePointer = undefined;
   readBody = undefined;
   zoomStyle = undefined;
   outline.attach(undefined);
@@ -113,20 +111,10 @@ function displayDocument(message) {
     });
     page.addEventListener('compositionend', schedule);
     page.addEventListener('selectionchange', rememberSelection);
-    page.addEventListener('pointermove', followOutlinePointer);
-    page.addEventListener('pointerout', event => {
-      if (!event.relatedTarget) outlinePointer = undefined;
-    });
-    page.addEventListener('scroll', () => {
-      if (outlinePointer) updateOutlineAtPointer(page.elementFromPoint(outlinePointer.x, outlinePointer.y));
-    }, true);
     page.addEventListener('paste', pasteStyledText);
     page.addEventListener('pointerdown', closeColorPicker);
     page.addEventListener('click', event => followDocumentLink(event, documentUrl));
-    page.addEventListener('wheel', event => {
-      followOutlinePointer(event);
-      zoomWithWheel(event);
-    }, { passive: false });
+    page.addEventListener('wheel', zoomWithWheel, { passive: false });
     page.addEventListener('submit', event => event.preventDefault());
     page.addEventListener('keydown', useHeadingShortcut, true);
     page.addEventListener('keydown', requestSave);
@@ -239,8 +227,8 @@ function rememberSelection() {
   let node = current.anchorNode;
   paragraphInsert.setCaret(current.isCollapsed ? paragraphAt(node) : undefined);
   if (!node || !page.body.contains(node)) return;
-  outlinePointer = undefined;
-  outline.setLocation(current.focusNode);
+  const anchor = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  if (current.isCollapsed && anchor?.isContentEditable) outline.setLocation(node);
   if (current.rangeCount) selection = current.getRangeAt(0).cloneRange();
   const startStyle = paragraphAt(node)?.localName || 'p';
   const endStyle = paragraphAt(current.focusNode)?.localName || 'p';
@@ -252,19 +240,6 @@ function rememberSelection() {
     node = node.parentElement;
   }
   byId('breadcrumb').textContent = ['body', ...chain].join(' › ');
-}
-
-function followOutlinePointer(event) {
-  outlinePointer = { x: event.clientX, y: event.clientY };
-  updateOutlineAtPointer(event.target);
-}
-
-function updateOutlineAtPointer(node) {
-  if (!node) return;
-  const { x, y } = outlinePointer;
-  const text = page.caretRangeFromPoint?.(x, y)?.startContainer;
-  if (text && node.contains(text)) outline.setLocation(text);
-  else if (node !== page.body && node !== page.documentElement) outline.setLocation(node);
 }
 
 function paragraphAt(node) {
