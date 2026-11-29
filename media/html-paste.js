@@ -19,6 +19,10 @@ const copiedFragment = 'data-vscode-file-editor-copy';
 const tableGroup = 'thead, tbody, tfoot, tr';
 const copyContainers = pastedBlockText + ', ol, ul, dl, ' + tableGroup;
 
+function isClipboardSymbol(node) {
+  return /^\p{So}[\uFE0E\uFE0F]?$/u.test(node.textContent.trim());
+}
+
 function styledClipboardSelection(page, range, originalValue) {
   const ancestor = range.commonAncestorContainer;
   let root = ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : ancestor;
@@ -67,6 +71,7 @@ function matchingPaste(page, html, destination) {
   for (const element of styled) {
     if (!element.textContent.trim()) continue;
     for (const property of ['font-family', 'font-size', 'color']) {
+      if (property === 'color' && isClipboardSymbol(element) && element.style.color) continue;
       element.style.setProperty(property, destination.getPropertyValue(property), 'important');
     }
   }
@@ -88,8 +93,8 @@ function appendClipboardNode(node, into, options, copiedParent) {
     if (!text) return;
     if (range && !copiedParent && text.trim()) {
       const span = page.createElement('span');
-      setClipboardStyle(node.parentElement, span, options);
       span.textContent = text;
+      setClipboardStyle(node.parentElement, span, options);
       into.append(span);
     } else {
       into.append(page.createTextNode(text));
@@ -97,7 +102,7 @@ function appendClipboardNode(node, into, options, copiedParent) {
     return;
   }
   if (node.nodeType !== Node.ELEMENT_NODE || node.matches(skipPasted)) return;
-  const tag = node.localName;
+  const tag = node.localName === 'font' && isClipboardSymbol(node) ? 'span' : node.localName;
   if (!pastedTags.has(tag)) {
     appendClipboardChildren(node, into, options);
     return;
@@ -111,8 +116,8 @@ function appendClipboardNode(node, into, options, copiedParent) {
     element.setAttribute(name, value);
   }
   if (tag === 'img' && !element.hasAttribute('src')) return;
-  setClipboardStyle(node, element, options);
   appendClipboardChildren(node, element, options, true);
+  setClipboardStyle(node, element, options);
   if (range && element.childElementCount && element.style.backgroundColor &&
       options.styleFor(node).display.startsWith('inline')) moveHighlightToText(element);
   if (tag === 'span' && !element.hasAttributes()) into.append(...element.childNodes);
@@ -126,6 +131,15 @@ function setClipboardStyle(source, target, { properties, styleFor, preserve, ran
       ? clipboardHighlight(source, style)
       : style.getPropertyValue(property);
     if (value) target.style.setProperty(property, value, preserve ? 'important' : '');
+  }
+  // Keep the visible color of a standalone glyph even when the clipboard
+  // only provides standard rich text and destination matching is enabled.
+  if (isClipboardSymbol(target)) {
+    const fill = style.getPropertyValue('-webkit-text-fill-color');
+    const color = fill && fill !== 'transparent' && fill !== 'rgba(0, 0, 0, 0)'
+      ? fill
+      : style.getPropertyValue('color') || (source.localName === 'font' && source.getAttribute('color'));
+    if (color) target.style.setProperty('color', color, 'important');
   }
 }
 
