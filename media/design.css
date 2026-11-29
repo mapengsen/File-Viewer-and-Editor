@@ -104,6 +104,53 @@ button:hover, select:hover, .compact-select:hover { background: #e6efff; }
     linear-gradient(currentColor, currentColor) 0 9px / 8px 2px no-repeat;
   content: '';
 }
+.table-icon::before {
+  width: 15px;
+  height: 14px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background:
+    linear-gradient(currentColor, currentColor) 33% center / 1px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) 67% center / 1px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) center 33% / 100% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center 67% / 100% 1px no-repeat;
+  content: '';
+}
+#table-actions {
+  position: fixed;
+  z-index: 2;
+  width: 24px;
+  height: 22px;
+  min-height: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+#table-menu {
+  position: fixed;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(300px, calc(100vw - 12px));
+  max-height: calc(100vh - 12px);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--button);
+  box-shadow: 0 4px 16px #14254130;
+}
+.table-menu-section { display: grid; align-content: start; min-width: 0; padding: 2px 4px; }
+.table-menu-section + .table-menu-section { border-inline-start: 1px solid var(--line); }
+.table-menu-section strong { padding: 5px 7px; color: var(--muted); font-size: 12px; }
+.table-menu-section button { min-width: 0; border-color: transparent; text-align: start; }
+.table-menu-section button:disabled { opacity: .5; cursor: default; }
+.table-menu-alignment {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.table-menu-alignment button { padding-inline: 2px; text-align: center; text-transform: capitalize; font-size: 11px; }
 .color-trigger {
   position: relative;
   min-width: 28px;
@@ -238,7 +285,8 @@ iframe { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7p
 .resizing-outline { cursor: col-resize; user-select: none; }
 .resizing-outline #canvas,
 .resizing-outline #outline { pointer-events: none; }
-.resizing-outline #paragraph-add { visibility: hidden; }
+.resizing-outline #paragraph-add,
+.resizing-outline #table-actions { visibility: hidden; }
 .outline-scroll { flex: 1; min-height: 0; overflow: auto; padding: 6px 5px 8px; }
 #outline-empty { margin: 5px 8px; color: var(--muted); }
 .outline-list { margin: 0; padding: 0; list-style: none; }

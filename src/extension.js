@@ -43,6 +43,7 @@ function openDesign(context, initialDocument, panel) {
   const filename = path.posix.basename(uri.path) || initialDocument.fileName;
   const directory = initialDocument.isUntitled ? undefined : vscode.Uri.joinPath(uri, '..');
   const workspace = vscode.workspace.getWorkspaceFolder(uri)?.uri;
+  const scrollPositionKey = directory && 'htmlDesign.scrollPosition:' + uriKey;
   const media = vscode.Uri.joinPath(context.extensionUri, 'media');
   const webviewOptions = { enableScripts: true, localResourceRoots: [media, directory, workspace].filter(Boolean) };
   if (panel) panel.webview.options = webviewOptions;
@@ -55,17 +56,48 @@ function openDesign(context, initialDocument, panel) {
   const post = message => webview.postMessage(message);
   let active = true;
   let expectedWrite = false;
+  let ready = false;
+  let refreshTimer;
+  let scrollSaveTimer;
+  let pendingScrollPosition;
 
   async function documentNow() {
     return vscode.workspace.textDocuments.find(item => item.uri.toString() === uriKey) ||
       vscode.workspace.openTextDocument(uri);
   }
 
-  function sendDocument(document, type = 'snapshot', unchanged) {
+  function sendDocument(document, type = 'snapshot', scrollPosition) {
     return post({
       type, version: document.version, html: parseSource(document.getText()),
-      baseUrl, documentUrl, filename, unchanged, delay: config()
+      baseUrl, documentUrl, filename, delay: config(), scrollPosition
     });
+  }
+
+  function saveScrollPosition() {
+    clearTimeout(scrollSaveTimer);
+    scrollSaveTimer = undefined;
+    const position = pendingScrollPosition;
+    pendingScrollPosition = undefined;
+    if (!position) return;
+    const saved = context.globalState.get(scrollPositionKey);
+    if (saved?.x === position.x && saved.y === position.y) return;
+    void context.globalState.update(scrollPositionKey, position).then(undefined, error => {
+      console.error('Could not save the HTML scroll position', error);
+    });
+  }
+
+  function refreshSource() {
+    clearTimeout(refreshTimer);
+    if (!ready || !panel.visible) return;
+    // Editors and file writers can deliver several intermediate changes in quick succession.
+    refreshTimer = setTimeout(async () => {
+      try {
+        const document = await documentNow();
+        if (active && panel.visible && !expectedWrite) await sendDocument(document);
+      } catch (error) {
+        if (active) void vscode.window.showErrorMessage('HTML Editor: ' + error.message);
+      }
+    }, 120);
   }
 
   const subscriptions = [
@@ -73,15 +105,23 @@ function openDesign(context, initialDocument, panel) {
       if (event.document.uri.toString() !== uriKey || !event.contentChanges.length) return;
       // A single workspace edit may emit intermediate document changes.
       if (expectedWrite) return;
-      void sendDocument(event.document);
+      refreshSource();
     }),
+    panel.onDidChangeViewState(refreshSource),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('htmlDesign.syncDelay', uri)) void post({ type: 'config', delay: config() });
     }),
     webview.onDidReceiveMessage(async message => {
       try {
         if (message.type === 'ready' || message.type === 'reload') {
-          await sendDocument(await documentNow(), message.type === 'reload' ? 'reload' : 'snapshot');
+          clearTimeout(refreshTimer);
+          const document = await documentNow();
+          const position = message.type === 'ready' && scrollPositionKey
+            ? pendingScrollPosition ?? context.globalState.get(scrollPositionKey)
+            : undefined;
+          const snapshot = sendDocument(document, message.type === 'reload' ? 'reload' : 'snapshot', position);
+          ready = true;
+          await snapshot;
         } else if (message.type === 'edit') {
           await applyDesign(message);
         } else if (message.type === 'save') {
@@ -93,8 +133,14 @@ function openDesign(context, initialDocument, panel) {
           await printDocument(document, workspace);
         } else if (message.type === 'fullscreen') {
           await vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
+        } else if (message.type === 'copyPath' && !initialDocument.isUntitled) {
+          await vscode.commands.executeCommand('copyFilePath', uri);
         } else if (message.type === 'outlineDepth' && outlineDepths.includes(message.depth)) {
           await context.globalState.update(outlineDepthKey, message.depth);
+        } else if (message.type === 'scrollPosition' && scrollPositionKey &&
+                   Number.isFinite(message.x) && Number.isFinite(message.y)) {
+          pendingScrollPosition = { x: message.x, y: message.y };
+          if (scrollSaveTimer === undefined) scrollSaveTimer = setTimeout(saveScrollPosition, 250);
         }
       } catch (error) {
         if (!active) return;
@@ -105,6 +151,8 @@ function openDesign(context, initialDocument, panel) {
   ];
   panel.onDidDispose(() => {
     active = false;
+    clearTimeout(refreshTimer);
+    saveScrollPosition();
     subscriptions.forEach(item => item.dispose());
   });
   webview.html = shell(webview, media, context.globalState.get(outlineDepthKey, defaultOutlineDepth));
@@ -206,7 +254,9 @@ function shell(webview, media, outlineDepth) {
     '<div class="outline-scroll"><p id="outline-empty">No headings to show</p><ul id="outline-entries" class="outline-list"></ul></div></nav>',
     '<div id="outline-divider" role="separator" tabindex="0" aria-label="Outline width" aria-orientation="vertical" aria-controls="outline" title="Drag to resize the outline"></div>',
     '<main id="canvas" aria-label="Design canvas"></main>',
-    '<button id="paragraph-add" class="compact-tool" type="button" aria-label="Add a paragraph below" title="Add a paragraph below" hidden>+</button></div>',
+    '<button id="paragraph-add" class="compact-tool" type="button" aria-label="Add a paragraph below" title="Add a paragraph below" hidden>+</button>',
+    '<button id="table-actions" class="compact-tool" type="button" aria-label="Edit table row or column" title="Edit table row or column" aria-controls="table-menu" aria-expanded="false" hidden>⋯</button>',
+    '<div id="table-menu" role="group" aria-label="Table editing" hidden></div></div>',
     '<footer><span id="filename"></span>',
     '<div class="document-status"><span id="breadcrumb" aria-label="Element path">body</span><span id="status" role="status">Loading…</span></div>',
     '<div class="zoom-controls" role="group" aria-label="Page zoom">',
@@ -226,6 +276,8 @@ function shell(webview, media, outlineDepth) {
     '<script nonce="' + nonce + '" src="' + asset('html-outline.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('paragraph-insert.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-paste.js') + '"></script>',
+    '<script nonce="' + nonce + '" src="' + asset('html-table.js') + '"></script>',
+    '<script nonce="' + nonce + '" src="' + asset('table-controls.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('design.js') + '"></script></body></html>'
   ].join('\n');
 }

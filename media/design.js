@@ -1,4 +1,5 @@
 /* global acquireVsCodeApi, sourceTree, createResources, headingLevelForShortcut, createHeadingOutline, createParagraphInsert, matchingPaste */
+/* global createTableControls, createHtmlTable, styleInsertedTable, readTableGrid, editHtmlTable */
 'use strict';
 
 const vscode = acquireVsCodeApi();
@@ -15,11 +16,14 @@ const maxZoom = Number(zoomSlider.max);
 const outline = createHeadingOutline(byId('outline'), byId('outline-toggle'), byId('outline-divider'),
   byId('outline-depth'), depth => vscode.postMessage({ type: 'outlineDepth', depth }));
 const paragraphInsert = createParagraphInsert(byId('paragraph-add'), canvas, paragraphAt, insertParagraphAfter);
+const tableControls = createTableControls(canvas, byId('table-actions'), byId('table-menu'), canEditTable, applyTableEdit);
 const blockSelector = 'p, h1, h2, h3, h4, h5, h6, blockquote, pre';
 const paragraphSizes = { p: 1, h1: 2, h2: 1.55, h3: 1.35, h4: 1.2, h5: 1.1, h6: 1.05 };
 
 let page;
-let frame;
+let baseElement;
+let documentUrl;
+let documentStyles = [];
 let resources;
 let version = -1;
 let delay = 300;
@@ -32,44 +36,39 @@ let queuedPrint = false;
 let queuedSource = false;
 let queuedSave = false;
 let selection;
-let loadingVersion = -1;
 let zoom = defaultZoom;
 let zoomStyle;
+let pendingScrollRestore;
+let scrollRestoreObserver;
 
 function escapeHtml(value) {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function attributes(source) {
-  return source
-    .filter(attr => /^[a-z_][a-z0-9_.:-]*$/i.test(attr.name) && !attr.name.startsWith('on') && attr.name !== 'contenteditable')
-    .map(attr => ' ' + (attr.prefix ? attr.prefix + ':' : '') + attr.name + '="' + escapeHtml(attr.value) + '"')
-    .join('');
+function replaceAttributes(element, attributes) {
+  for (const name of element.getAttributeNames()) element.removeAttribute(name);
+  for (const attr of attributes) {
+    if (!/^[a-z_][a-z0-9_.:-]*$/i.test(attr.name) || attr.name.startsWith('on') || attr.name === 'contenteditable') continue;
+    element.setAttribute(attr.prefix ? attr.prefix + ':' + attr.name : attr.name, attr.value);
+  }
 }
 
 function displayDocument(message) {
+  const view = page.defaultView;
+  const { scrollX, scrollY } = view;
+  const firstRender = version === -1;
   version = message.version;
-  loadingVersion = version;
   delay = message.delay;
   closeColorPicker();
   selection = undefined;
-  readBody = undefined;
-  zoomStyle = undefined;
-  outline.attach(undefined);
-  paragraphInsert.attach(undefined);
   resources?.dispose();
   resources = createResources(message.baseUrl);
   acknowledgedBody = message.html.bodySource;
-  toolbar.inert = true;
   updateParagraphMenu('');
-  status.textContent = 'Loading…';
   byId('filename').textContent = message.filename;
   byId('breadcrumb').textContent = 'body';
 
-  const next = document.createElement('iframe');
-  next.title = 'Editable HTML document';
-  next.setAttribute('sandbox', 'allow-same-origin');
-  const documentUrl = message.documentUrl && new URL(message.documentUrl).href;
+  documentUrl = message.documentUrl && new URL(message.documentUrl).href;
   let base = message.baseUrl;
   try {
     if (message.html.baseHref) {
@@ -79,33 +78,85 @@ function displayDocument(message) {
   } catch {
     // An invalid author base leaves the document directory in use.
   }
+  if (base) baseElement.href = base;
+  else baseElement.removeAttribute('href');
+  replaceAttributes(page.documentElement, message.html.htmlAttrs);
+  replaceAttributes(page.body, message.html.bodyAttrs);
+  page.body.contentEditable = 'true';
+  page.body.spellcheck = false;
+  page.body.innerHTML = message.html.bodyHtml;
+  for (const node of documentStyles) node.remove();
+  const styles = page.createElement('template');
+  styles.innerHTML = message.html.styles;
+  documentStyles = [...styles.content.childNodes];
+  zoomStyle.before(styles.content);
+
+  readBody = sourceTree(page.body, message.html, resources.originalValue);
+  resources.attach(page, base);
+  outline.attach(page.body);
+  if (firstRender && message.scrollPosition) pendingScrollRestore = message.scrollPosition;
+  if (pendingScrollRestore) {
+    restoreScrollPosition();
+    if (pendingScrollRestore && !scrollRestoreObserver) {
+      scrollRestoreObserver = new ResizeObserver(restoreScrollPosition);
+      scrollRestoreObserver.observe(page.body);
+    }
+  } else {
+    view.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+  }
+  paragraphInsert.setCaret(undefined);
+  tableControls.reset();
+  toolbar.inert = false;
+  status.textContent = 'Synced';
+  if (queuedSave) flush();
+}
+
+function rememberScrollPosition() {
+  if (!readBody || pendingScrollRestore) return;
+  const { scrollX, scrollY } = page.defaultView;
+  vscode.postMessage({ type: 'scrollPosition', x: scrollX * 100 / zoom, y: scrollY * 100 / zoom });
+}
+
+function stopScrollRestore() {
+  pendingScrollRestore = undefined;
+  scrollRestoreObserver?.disconnect();
+  scrollRestoreObserver = undefined;
+}
+
+function restoreScrollPosition() {
+  if (!pendingScrollRestore) return;
+  const { x, y } = pendingScrollRestore;
+  const left = x * zoom / 100;
+  const top = y * zoom / 100;
+  const view = page.defaultView;
+  view.scrollTo({ left, top, behavior: 'instant' });
+  // The body can be too short until its images or styles have loaded.
+  if (Math.abs(view.scrollX - left) < 1 && Math.abs(view.scrollY - top) < 1) stopScrollRestore();
+}
+
+function initializeCanvas() {
+  const frame = document.createElement('iframe');
+  frame.title = 'Editable HTML document';
+  frame.setAttribute('sandbox', 'allow-same-origin');
   const origin = document.body.dataset.resourceOrigin;
   const policy = "default-src 'none'; style-src 'unsafe-inline' " + origin + " https: http: blob:; img-src " + origin +
     " data: blob: https: http:; font-src " + origin + " data: blob: https: http:; media-src " + origin + " https: http: data: blob:";
-  next.srcdoc = [
-    '<!doctype html><html' + attributes(message.html.htmlAttrs) + '><head><meta charset="utf-8">',
-    '<meta http-equiv="Content-Security-Policy" content="' + escapeHtml(policy) + '">',
-    base ? '<base href="' + escapeHtml(base) + '">' : '',
-    '<style>body:empty{min-height:calc(100vh - 16px)}</style>', message.html.styles, '</head><body' + attributes(message.html.bodyAttrs) + '>',
-    message.html.bodyHtml, '</body></html>'
-  ].join('');
-  next.addEventListener('load', () => {
-    if (next !== frame) return;
-    page = next.contentDocument;
-    if (!page?.body) {
+  frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8">' +
+    '<meta http-equiv="Content-Security-Policy" content="' + escapeHtml(policy) + '">' +
+    '<base><style>body:empty{min-height:calc(100vh - 16px)}</style></head><body></body></html>';
+  toolbar.inert = true;
+  frame.addEventListener('load', () => {
+    page = frame.contentDocument;
+    if (page?.URL !== 'about:srcdoc' || !page.body) {
       status.textContent = 'Design view could not load';
       return;
     }
-    readBody = sourceTree(page.body, message.html, resources.originalValue);
-    resources.attach(page, base);
+    baseElement = page.head.querySelector('base');
     zoomStyle = page.createElement('style');
     page.head.append(zoomStyle);
     setZoom(zoom);
-    page.body.contentEditable = 'true';
-    page.body.spellcheck = false;
-    outline.attach(page.body);
-    paragraphInsert.attach(next);
-
+    paragraphInsert.attach(frame);
+    tableControls.attach(frame);
     page.addEventListener('input', event => {
       if (!event.isComposing) schedule();
     });
@@ -113,17 +164,19 @@ function displayDocument(message) {
     page.addEventListener('selectionchange', rememberSelection);
     page.addEventListener('paste', pasteStyledText);
     page.addEventListener('pointerdown', closeColorPicker);
-    page.addEventListener('click', event => followDocumentLink(event, documentUrl));
+    page.addEventListener('click', followDocumentLink);
     page.addEventListener('wheel', zoomWithWheel, { passive: false });
     page.addEventListener('submit', event => event.preventDefault());
     page.addEventListener('keydown', useHeadingShortcut, true);
-    page.addEventListener('keydown', requestSave);
-    toolbar.inert = false;
-    status.textContent = 'Synced';
-    if (queuedSave) flush();
+    page.addEventListener('keydown', requestEditorShortcut);
+    page.defaultView.addEventListener('scroll', rememberScrollPosition, { passive: true });
+    for (const type of ['pointerdown', 'wheel', 'keydown']) {
+      page.addEventListener(type, stopScrollRestore, { capture: true, passive: true });
+      document.addEventListener(type, stopScrollRestore, { capture: true, passive: true });
+    }
+    vscode.postMessage({ type: 'ready' });
   }, { once: true });
-  frame = next;
-  canvas.replaceChildren(next);
+  canvas.append(frame);
 }
 
 function setZoom(value) {
@@ -136,6 +189,7 @@ function setZoom(value) {
   byId('zoom-out').disabled = zoom === minZoom;
   byId('zoom-in').disabled = zoom === maxZoom;
   paragraphInsert.refresh();
+  tableControls.refresh();
 }
 
 function zoomWithWheel(event) {
@@ -166,7 +220,7 @@ zoomInput.addEventListener('keydown', event => {
   zoomInput.select();
 });
 
-function followDocumentLink(event, documentUrl) {
+function followDocumentLink(event) {
   const link = event.target.closest?.('a[href], area[href]');
   if (!link) return;
   event.preventDefault();
@@ -226,8 +280,9 @@ function rememberSelection() {
   const current = page.getSelection();
   let node = current.anchorNode;
   paragraphInsert.setCaret(current.isCollapsed ? paragraphAt(node) : undefined);
+  const anchor = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  tableControls.setCell(anchor?.closest('td, th'));
   if (!node || !page.body.contains(node)) return;
-  const anchor = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
   if (current.isCollapsed && anchor?.isContentEditable) outline.setLocation(node);
   if (current.rangeCount) selection = current.getRangeAt(0).cloneRange();
   const startStyle = paragraphAt(node)?.localName || 'p';
@@ -255,6 +310,28 @@ function insertParagraphAfter(block) {
   page.getSelection().collapse(paragraph, 0);
   paragraph.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   rememberSelection();
+  schedule();
+}
+
+function canEditTable() {
+  return Boolean(readBody && !conflict && !canvas.inert);
+}
+
+function focusTableCell(cell) {
+  if (!cell) return;
+  page.body.focus({ preventScroll: true });
+  page.getSelection().collapse(cell, 0);
+  cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  rememberSelection();
+}
+
+function applyTableEdit(cell, action, alignment) {
+  if (!canEditTable() || !page.body.contains(cell) || !cell.isContentEditable) return;
+  const table = cell.closest('table');
+  if (!table) return;
+  const next = editHtmlTable(readTableGrid(table), cell, action, alignment);
+  focusTableCell(next);
+  tableControls.refresh();
   schedule();
 }
 
@@ -422,7 +499,14 @@ function flush() {
   sendEdit(body);
 }
 
-function requestSave(event) {
+function requestEditorShortcut(event) {
+  if (!event.isComposing && event.shiftKey && event.altKey && !event.ctrlKey && !event.metaKey &&
+      (event.code === 'KeyC' || event.key.toLowerCase() === 'c')) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) vscode.postMessage({ type: 'copyPath' });
+    return;
+  }
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 's') return;
   event.preventDefault();
   if (conflict) return;
@@ -445,7 +529,7 @@ function useHeadingShortcut(event) {
   formatParagraph(block?.localName === heading ? 'p' : heading);
 }
 
-document.addEventListener('keydown', requestSave);
+document.addEventListener('keydown', requestEditorShortcut);
 
 function sendEdit(body, raw = false) {
   inFlight = { body, raw };
@@ -468,7 +552,7 @@ function showConflict() {
 
 window.addEventListener('message', ({ data: message }) => {
   if (message.type === 'snapshot') {
-    if (message.version < loadingVersion) return;
+    if (message.version <= version) return;
     if (conflict || inFlight || (readBody && readBody() !== acknowledgedBody)) showConflict();
     else displayDocument(message);
   } else if (message.type === 'reload') {
@@ -731,13 +815,20 @@ button(insert, 'Media', 'Insert video or audio', () => {
     if (src) insertMarkup(/\.(mp3|ogg|wav|m4a|aac|flac)(?:[?#]|$)/i.test(src) ? 'audio' : 'video', { src, controls: '' });
   });
 });
-button(insert, 'Table', 'Insert table', () => {
+button(insert, '', 'Insert table', () => {
   dialogForm('Insert table', [{ label: 'Rows', type: 'number', value: '2', min: 1, max: 30, required: true },
     { label: 'Columns', type: 'number', value: '2', min: 1, max: 20, required: true }], (rows, columns) => {
-    const cell = '<td><br></td>';
-    command('insertHTML', '<table><tbody>' + ('<tr>' + cell.repeat(Number(columns)) + '</tr>').repeat(Number(rows)) + '</tbody></table>');
+    if (!canEditTable()) return;
+    const tables = new Set(page.body.querySelectorAll('table'));
+    command('insertHTML', createHtmlTable(page, Number(rows), Number(columns)).outerHTML);
+    const added = [...page.body.querySelectorAll('table')].find(table => !tables.has(table));
+    if (added) {
+      // Chromium discards styles that match the page when it inserts HTML.
+      styleInsertedTable(added);
+      focusTableCell(added.rows[0]?.cells[0]);
+    }
   });
-});
+}).classList.add('compact-tool', 'table-icon');
 select(insert, 'Symbols', [...'©®™€£¥¢§¶°±×÷→←✓…—'].map(character => [character, character]),
   value => command('insertText', value));
 button(insert, '', 'Normalize all H1–H5 headings', normalizeHeadings).classList.add('compact-tool', 'normalize-headings');
@@ -778,6 +869,6 @@ byId('copy').addEventListener('click', async () => {
   }
 });
 byId('reload').addEventListener('click', () => vscode.postMessage({ type: 'reload' }));
-vscode.postMessage({ type: 'ready' });
+initializeCanvas();
 
 
