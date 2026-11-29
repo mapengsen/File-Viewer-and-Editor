@@ -7,9 +7,10 @@ function createTableControls(canvas, handle, menu, canEdit, applyEdit) {
   let menuCell;
   let frameRequest;
   const sections = [
-    ['Row', 'row', [['Insert above', 'before'], ['Insert below', 'after'], ['Delete row', 'delete']]],
-    ['Column', 'column', [['Insert left', 'before'], ['Insert right', 'after'], ['Delete column', 'delete']]]
+    ['行', 'row', [['在上方插入一行', 'before'], ['在下方插入一行', 'after'], ['删除行', 'delete']]],
+    ['列', 'column', [['在左侧插入一列', 'before'], ['在右侧插入一列', 'after'], ['删除列', 'delete']]]
   ];
+  const alignments = [['居左', 'left'], ['居中', 'center'], ['居右', 'right']];
   for (const [label, axis, actions] of sections) {
     const section = document.createElement('div');
     section.className = 'table-menu-section';
@@ -23,10 +24,10 @@ function createTableControls(canvas, handle, menu, canEdit, applyEdit) {
     }
     const alignment = document.createElement('div');
     alignment.className = 'table-menu-alignment';
-    for (const position of ['left', 'center', 'right']) {
-      const item = menuButton(position, axis + '-align');
+    for (const [caption, position] of alignments) {
+      const item = menuButton(caption, axis + '-align');
       item.dataset.alignment = position;
-      item.setAttribute('aria-label', 'Align ' + axis + ' ' + position);
+      item.setAttribute('aria-label', '整' + label + caption + '对齐');
       alignment.append(item);
     }
     section.append(alignment);

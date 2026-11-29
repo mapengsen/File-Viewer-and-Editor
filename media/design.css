@@ -38,6 +38,29 @@ body {
   padding-inline-end: 7px;
 }
 .tool-group:last-child { border: 0; }
+#find-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #f8faff;
+}
+#find-query {
+  flex: 0 1 240px;
+  min-width: 64px;
+  height: 27px;
+  padding: 3px 7px;
+  border: 1px solid #cbd8ee;
+  border-radius: 5px;
+  background: var(--button);
+  color: var(--ink);
+  font: inherit;
+}
+#find-count { min-width: 45px; color: var(--muted); text-align: center; white-space: nowrap; }
+#find-bar button { min-width: 27px; padding-inline: 4px; }
+#find-bar button:disabled { opacity: .45; cursor: default; }
 button, select, .outline-depth-control, .compact-select, #zoom-actual {
   background: var(--button);
   color: var(--ink);

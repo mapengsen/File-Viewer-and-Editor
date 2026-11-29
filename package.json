@@ -2,7 +2,7 @@
   "name": "vscode-visual-html-designer",
   "displayName": "VSCode File Editor",
   "description": "Edit HTML visually and modify text in PowerPoint presentations in Visual Studio Code.",
-  "version": "0.2.19",
+  "version": "0.2.22",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
@@ -93,6 +93,7 @@
     "@xmldom/xmldom": "^0.9.12",
     "diff": "^8.0.0",
     "fflate": "^0.8.3",
+    "markdown-it": "^15.0.3",
     "parse5": "^7.3.0"
   },
   "devDependencies": {

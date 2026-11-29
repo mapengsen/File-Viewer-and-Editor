@@ -34,13 +34,16 @@ function styleInsertedTable(table) {
   table.style.cssText = 'width: 100%; border-collapse: collapse;';
   for (const row of table.rows) {
     for (const cell of row.cells) {
+      const alignment = cell.style.textAlign;
       cell.style.cssText = 'border: 1px solid #ccc; padding: 8px 12px; vertical-align: middle;';
       if (cell.localName === 'th') {
+        if (!cell.scope) cell.scope = 'col';
         cell.style.backgroundColor = '#f1f1f1';
         cell.style.color = '#202124';
         cell.style.textAlign = 'center';
         cell.style.fontWeight = 'bold';
       }
+      if (alignment) cell.style.textAlign = alignment;
     }
   }
 }

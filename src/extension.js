@@ -45,7 +45,8 @@ function openDesign(context, initialDocument, panel) {
   const workspace = vscode.workspace.getWorkspaceFolder(uri)?.uri;
   const scrollPositionKey = directory && 'htmlDesign.scrollPosition:' + uriKey;
   const media = vscode.Uri.joinPath(context.extensionUri, 'media');
-  const webviewOptions = { enableScripts: true, localResourceRoots: [media, directory, workspace].filter(Boolean) };
+  const markdown = vscode.Uri.joinPath(context.extensionUri, 'node_modules', 'markdown-it', 'dist', 'browser');
+  const webviewOptions = { enableScripts: true, localResourceRoots: [media, markdown, directory, workspace].filter(Boolean) };
   if (panel) panel.webview.options = webviewOptions;
   else panel = vscode.window.createWebviewPanel('htmlDesign', 'Design · ' + filename, vscode.ViewColumn.Beside,
     { ...webviewOptions, retainContextWhenHidden: true });
@@ -155,7 +156,7 @@ function openDesign(context, initialDocument, panel) {
     saveScrollPosition();
     subscriptions.forEach(item => item.dispose());
   });
-  webview.html = shell(webview, media, context.globalState.get(outlineDepthKey, defaultOutlineDepth));
+  webview.html = shell(webview, media, markdown, context.globalState.get(outlineDepthKey, defaultOutlineDepth));
   return panel;
 
   function acknowledge(document, raw) {
@@ -225,7 +226,7 @@ function openDesign(context, initialDocument, panel) {
   }
 }
 
-function shell(webview, media, outlineDepth) {
+function shell(webview, media, markdown, outlineDepth) {
   const nonce = randomBytes(18).toString('base64');
   const asset = filename => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(media, filename)).toString());
   const source = webview.cspSource;
@@ -249,14 +250,20 @@ function shell(webview, media, outlineDepth) {
     '</select></label></div></nav>',
     '<aside id="conflict" hidden><span>The HTML source changed while you were editing. Copy your draft before reloading if you want to keep it.</span>',
     '<button id="copy" type="button">Copy draft</button><button id="reload" type="button">Reload source</button></aside>',
+    '<div id="find-bar" role="search" lang="zh-CN" aria-label="查找 HTML 正文" hidden>',
+    '<input id="find-query" type="search" placeholder="查找正文" aria-label="查找正文" autocomplete="off" spellcheck="false">',
+    '<span id="find-count" role="status"></span>',
+    '<button id="find-previous" type="button" aria-label="上一个匹配" title="上一个（Shift+Enter）" disabled>↑</button>',
+    '<button id="find-next" type="button" aria-label="下一个匹配" title="下一个（Enter）" disabled>↓</button>',
+    '<button id="find-close" type="button" aria-label="关闭查找" title="关闭（Esc）">×</button></div>',
     '<div class="design-workspace">',
     '<nav id="outline" aria-label="Document outline">',
     '<div class="outline-scroll"><p id="outline-empty">No headings to show</p><ul id="outline-entries" class="outline-list"></ul></div></nav>',
     '<div id="outline-divider" role="separator" tabindex="0" aria-label="Outline width" aria-orientation="vertical" aria-controls="outline" title="Drag to resize the outline"></div>',
     '<main id="canvas" aria-label="Design canvas"></main>',
     '<button id="paragraph-add" class="compact-tool" type="button" aria-label="Add a paragraph below" title="Add a paragraph below" hidden>+</button>',
-    '<button id="table-actions" class="compact-tool" type="button" aria-label="Edit table row or column" title="Edit table row or column" aria-controls="table-menu" aria-expanded="false" hidden>⋯</button>',
-    '<div id="table-menu" role="group" aria-label="Table editing" hidden></div></div>',
+    '<button id="table-actions" class="compact-tool" type="button" lang="zh-CN" aria-label="编辑表格行列" title="编辑表格行列" aria-controls="table-menu" aria-expanded="false" hidden>⋯</button>',
+    '<div id="table-menu" role="group" lang="zh-CN" aria-label="表格编辑" hidden></div></div>',
     '<footer><span id="filename"></span>',
     '<div class="document-status"><span id="breadcrumb" aria-label="Element path">body</span><span id="status" role="status">Loading…</span></div>',
     '<div class="zoom-controls" role="group" aria-label="Page zoom">',
@@ -276,6 +283,10 @@ function shell(webview, media, outlineDepth) {
     '<script nonce="' + nonce + '" src="' + asset('html-outline.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('paragraph-insert.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-paste.js') + '"></script>',
+    '<script nonce="' + nonce + '" src="' +
+      escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(markdown, 'markdown-it.umd.min.js')).toString()) + '"></script>',
+    '<script nonce="' + nonce + '" src="' + asset('markdown-paste.js') + '"></script>',
+    '<script nonce="' + nonce + '" src="' + asset('html-find.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-table.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('table-controls.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('design.js') + '"></script></body></html>'

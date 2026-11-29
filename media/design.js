@@ -1,4 +1,7 @@
-/* global acquireVsCodeApi, sourceTree, createResources, headingLevelForShortcut, createHeadingOutline, createParagraphInsert, matchingPaste */
+/* global acquireVsCodeApi, sourceTree, createResources, headingLevelForShortcut, createHeadingOutline, createParagraphInsert */
+/* global matchingPaste, styledClipboardSelection */
+/* global renderClipboardMarkdown */
+/* global createHtmlFind */
 /* global createTableControls, createHtmlTable, styleInsertedTable, readTableGrid, editHtmlTable */
 'use strict';
 
@@ -17,6 +20,7 @@ const outline = createHeadingOutline(byId('outline'), byId('outline-toggle'), by
   byId('outline-depth'), depth => vscode.postMessage({ type: 'outlineDepth', depth }));
 const paragraphInsert = createParagraphInsert(byId('paragraph-add'), canvas, paragraphAt, insertParagraphAfter);
 const tableControls = createTableControls(canvas, byId('table-actions'), byId('table-menu'), canEditTable, applyTableEdit);
+const findBar = createHtmlFind(byId('find-bar'));
 const blockSelector = 'p, h1, h2, h3, h4, h5, h6, blockquote, pre';
 const paragraphSizes = { p: 1, h1: 2, h2: 1.55, h3: 1.35, h4: 1.2, h5: 1.1, h6: 1.05 };
 
@@ -157,11 +161,13 @@ function initializeCanvas() {
     setZoom(zoom);
     paragraphInsert.attach(frame);
     tableControls.attach(frame);
+    findBar.attach(page);
     page.addEventListener('input', event => {
       if (!event.isComposing) schedule();
     });
     page.addEventListener('compositionend', schedule);
     page.addEventListener('selectionchange', rememberSelection);
+    page.addEventListener('copy', copyStyledText);
     page.addEventListener('paste', pasteStyledText);
     page.addEventListener('pointerdown', closeColorPicker);
     page.addEventListener('click', followDocumentLink);
@@ -253,23 +259,48 @@ function followDocumentLink(event) {
   else if (!name || name.toLowerCase() === 'top') owner.defaultView.scrollTo(0, 0);
 }
 
+function copyStyledText(event) {
+  if (!readBody || !event.clipboardData || event.target.closest?.('input, textarea')) return;
+  const selection = page.getSelection();
+  if (!selection.rangeCount || selection.isCollapsed) return;
+  const html = styledClipboardSelection(page, selection.getRangeAt(0), resources.originalValue);
+  if (!html) return;
+  event.clipboardData.setData('text/plain', selection.toString());
+  event.clipboardData.setData('text/html', html);
+  event.preventDefault();
+}
+
 function pasteStyledText(event) {
   if (!readBody || conflict || !event.target.isContentEditable || event.target.closest('input, textarea, select')) return;
-  const html = event.clipboardData?.getData('text/html');
+  const clipboard = event.clipboardData;
   const current = page.getSelection();
-  if (!html || !current.rangeCount) return;
+  if (!clipboard || !current.rangeCount) return;
   const node = current.getRangeAt(0).startContainer;
   if (!page.body.contains(node)) return;
-  const block = paragraphAt(node);
   let destination = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-  if (block && !block.textContent.trim()) {
-    destination = [block.previousElementSibling, block.nextElementSibling]
-      .find(sibling => sibling?.matches('p, div') && sibling.textContent.trim()) || block;
+  const html = clipboard.getData('text/html');
+  const markdown = !destination.closest('pre, code') && renderClipboardMarkdown(page, clipboard, html);
+  let content = markdown;
+  if (!content && html) {
+    const block = paragraphAt(node);
+    if (block && !block.textContent.trim()) {
+      destination = [block.previousElementSibling, block.nextElementSibling]
+        .find(sibling => sibling?.matches('p, div') && sibling.textContent.trim()) || block;
+    }
+    content = matchingPaste(page, html, page.defaultView.getComputedStyle(destination));
   }
-  const content = matchingPaste(page, html, page.defaultView.getComputedStyle(destination));
   if (!content) return;
   event.preventDefault();
+  const formattedBlocks = 'h1, h2, h3, h4, h5, h6, table';
+  const existing = markdown && new Set(page.body.querySelectorAll(formattedBlocks));
   if (page.execCommand('insertHTML', false, content)) {
+    if (existing) {
+      for (const block of page.body.querySelectorAll(formattedBlocks)) {
+        if (existing.has(block)) continue;
+        if (block.localName === 'table') styleInsertedTable(block);
+        else applyParagraphTypography(block);
+      }
+    }
     rememberSelection();
     schedule();
   }
@@ -500,6 +531,7 @@ function flush() {
 }
 
 function requestEditorShortcut(event) {
+  if (!dialog.open && findBar.handleShortcut(event)) return;
   if (!event.isComposing && event.shiftKey && event.altKey && !event.ctrlKey && !event.metaKey &&
       (event.code === 'KeyC' || event.key.toLowerCase() === 'c')) {
     event.preventDefault();
@@ -630,8 +662,11 @@ function group() {
   return element;
 }
 
-function dialogForm(title, fields, apply) {
+function dialogForm(title, fields, apply, { cancelLabel = 'Cancel', applyLabel = 'Apply', lang = 'en' } = {}) {
+  dialog.lang = lang;
   byId('dialog-title').textContent = title;
+  dialog.querySelector('button[value="cancel"]').textContent = cancelLabel;
+  dialog.querySelector('button[value="apply"]').textContent = applyLabel;
   const container = byId('fields');
   container.replaceChildren();
   const inputs = fields.map(field => {
@@ -815,9 +850,9 @@ button(insert, 'Media', 'Insert video or audio', () => {
     if (src) insertMarkup(/\.(mp3|ogg|wav|m4a|aac|flac)(?:[?#]|$)/i.test(src) ? 'audio' : 'video', { src, controls: '' });
   });
 });
-button(insert, '', 'Insert table', () => {
-  dialogForm('Insert table', [{ label: 'Rows', type: 'number', value: '2', min: 1, max: 30, required: true },
-    { label: 'Columns', type: 'number', value: '2', min: 1, max: 20, required: true }], (rows, columns) => {
+const tableButton = button(insert, '', '插入表格', () => {
+  dialogForm('插入表格', [{ label: '行数', type: 'number', value: '2', min: 1, max: 30, required: true },
+    { label: '列数', type: 'number', value: '2', min: 1, max: 20, required: true }], (rows, columns) => {
     if (!canEditTable()) return;
     const tables = new Set(page.body.querySelectorAll('table'));
     command('insertHTML', createHtmlTable(page, Number(rows), Number(columns)).outerHTML);
@@ -827,8 +862,10 @@ button(insert, '', 'Insert table', () => {
       styleInsertedTable(added);
       focusTableCell(added.rows[0]?.cells[0]);
     }
-  });
-}).classList.add('compact-tool', 'table-icon');
+  }, { cancelLabel: '取消', applyLabel: '插入', lang: 'zh-CN' });
+});
+tableButton.lang = 'zh-CN';
+tableButton.classList.add('compact-tool', 'table-icon');
 select(insert, 'Symbols', [...'©®™€£¥¢§¶°±×÷→←✓…—'].map(character => [character, character]),
   value => command('insertText', value));
 button(insert, '', 'Normalize all H1–H5 headings', normalizeHeadings).classList.add('compact-tool', 'normalize-headings');
