@@ -1,4 +1,4 @@
-/* global acquireVsCodeApi, sourceTree, createResources, headingLevelForShortcut, createHeadingOutline, createParagraphInsert */
+/* global acquireVsCodeApi, sourceTree, createResources, headingLevelForShortcut, createHeadingOutline, createParagraphInsert, createBlockControls */
 /* global matchingPaste, styledClipboardSelection */
 /* global renderClipboardMarkdown */
 /* global createHtmlFind */
@@ -19,10 +19,18 @@ const maxZoom = Number(zoomSlider.max);
 const outline = createHeadingOutline(byId('outline'), byId('outline-toggle'), byId('outline-divider'),
   byId('outline-depth'), depth => vscode.postMessage({ type: 'outlineDepth', depth }));
 const paragraphInsert = createParagraphInsert(byId('paragraph-add'), canvas, paragraphAt, insertParagraphAfter);
-const tableControls = createTableControls(canvas, byId('table-actions'), byId('table-menu'), canEditTable, applyTableEdit);
-const findBar = createHtmlFind(byId('find-bar'));
+const deleteCodeButton = byId('code-delete');
+const codeControls = createBlockControls(byId('code-actions'), canvas, codeBlockAt, {
+  inside: true,
+  canShow: () => true,
+  onShow: block => { deleteCodeButton.disabled = !canEditCanvas() || !block.isContentEditable; }
+});
+const tableControls = createTableControls(canvas, byId('table-actions'), byId('table-menu'), canEditCanvas, applyTableEdit);
+const findBar = createHtmlFind(byId('find-bar'), canEditCanvas);
 const blockSelector = 'p, h1, h2, h3, h4, h5, h6, blockquote, pre';
+const codeBlockSelector = 'figure[data-file-editor-code-block]';
 const paragraphSizes = { p: 1, h1: 2, h2: 1.55, h3: 1.35, h4: 1.2, h5: 1.1, h6: 1.05 };
+const normalizedHeadingColor = '#956fe7';
 
 let page;
 let baseElement;
@@ -109,6 +117,8 @@ function displayDocument(message) {
     view.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
   }
   paragraphInsert.setCaret(undefined);
+  codeControls.clearHover();
+  codeControls.setCaret(undefined);
   tableControls.reset();
   toolbar.inert = false;
   status.textContent = 'Synced';
@@ -160,6 +170,7 @@ function initializeCanvas() {
     page.head.append(zoomStyle);
     setZoom(zoom);
     paragraphInsert.attach(frame);
+    codeControls.attach(frame);
     tableControls.attach(frame);
     findBar.attach(page);
     page.addEventListener('input', event => {
@@ -195,6 +206,7 @@ function setZoom(value) {
   byId('zoom-out').disabled = zoom === minZoom;
   byId('zoom-in').disabled = zoom === maxZoom;
   paragraphInsert.refresh();
+  codeControls.refresh();
   tableControls.refresh();
 }
 
@@ -278,6 +290,15 @@ function pasteStyledText(event) {
   const node = current.getRangeAt(0).startContainer;
   if (!page.body.contains(node)) return;
   let destination = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  if (destination.closest(codeBlockSelector)) {
+    event.preventDefault();
+    const text = clipboard.getData('text/plain');
+    if (text && page.execCommand('insertText', false, text)) {
+      rememberSelection();
+      schedule();
+    }
+    return;
+  }
   const html = clipboard.getData('text/html');
   const markdown = !destination.closest('pre, code') && renderClipboardMarkdown(page, clipboard, html);
   let content = markdown;
@@ -311,6 +332,7 @@ function rememberSelection() {
   const current = page.getSelection();
   let node = current.anchorNode;
   paragraphInsert.setCaret(current.isCollapsed ? paragraphAt(node) : undefined);
+  codeControls.setCaret(codeBlockAt(node));
   const anchor = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
   tableControls.setCell(anchor?.closest('td, th'));
   if (!node || !page.body.contains(node)) return;
@@ -332,11 +354,39 @@ function paragraphAt(node) {
   return (node?.nodeType === 1 ? node : node?.parentElement)?.closest(blockSelector);
 }
 
+function codeBlockAt(node) {
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  return element?.closest(codeBlockSelector) || element?.closest('pre');
+}
+
+function codeBlockText(block) {
+  const pre = block?.matches('pre') ? block : block?.querySelector('pre');
+  return pre?.textContent ? pre.innerText : '';
+}
+
+byId('code-copy').addEventListener('click', () => {
+  const text = codeBlockText(codeControls.target);
+  if (text) vscode.postMessage({ type: 'copyCode', text });
+});
+
+deleteCodeButton.addEventListener('click', () => {
+  const block = codeControls.target;
+  if (!canEditCanvas() || !block?.isContentEditable) return;
+  const parent = block.parentNode;
+  const offset = [...parent.childNodes].indexOf(block);
+  page.body.focus({ preventScroll: true });
+  block.remove();
+  page.getSelection().collapse(parent, offset);
+  codeControls.clearHover();
+  rememberSelection();
+  schedule();
+});
+
 function insertParagraphAfter(block) {
   if (!readBody || conflict || canvas.inert || !page.body.contains(block) || !block.isContentEditable) return;
   const paragraph = page.createElement('p');
   paragraph.append(page.createElement('br'));
-  block.after(paragraph);
+  (block.closest(codeBlockSelector) || block).after(paragraph);
   page.body.focus({ preventScroll: true });
   page.getSelection().collapse(paragraph, 0);
   paragraph.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -344,7 +394,7 @@ function insertParagraphAfter(block) {
   schedule();
 }
 
-function canEditTable() {
+function canEditCanvas() {
   return Boolean(readBody && !conflict && !canvas.inert);
 }
 
@@ -357,7 +407,7 @@ function focusTableCell(cell) {
 }
 
 function applyTableEdit(cell, action, alignment) {
-  if (!canEditTable() || !page.body.contains(cell) || !cell.isContentEditable) return;
+  if (!canEditCanvas() || !page.body.contains(cell) || !cell.isContentEditable) return;
   const table = cell.closest('table');
   if (!table) return;
   const next = editHtmlTable(readTableGrid(table), cell, action, alignment);
@@ -470,7 +520,20 @@ function normalizeHeadings() {
     status.textContent = 'No H1–H5 headings';
     return;
   }
-  headings.forEach(applyParagraphTypography);
+  const view = page.defaultView;
+  for (const heading of headings) {
+    applyParagraphTypography(heading);
+    heading.style.setProperty('color', normalizedHeadingColor, 'important');
+    const color = view.getComputedStyle(heading).color;
+    for (const element of [heading, ...heading.querySelectorAll('*')]) {
+      if (!(element instanceof view.HTMLElement)) continue;
+      const style = view.getComputedStyle(element);
+      if (style.color !== color) element.style.setProperty('color', 'inherit', 'important');
+      if (style.webkitTextFillColor && style.webkitTextFillColor !== color) {
+        element.style.setProperty('-webkit-text-fill-color', 'currentColor', 'important');
+      }
+    }
+  }
   schedule();
 }
 
@@ -579,6 +642,8 @@ function showConflict() {
   canvas.inert = false;
   toolbar.inert = false;
   conflict = true;
+  codeControls.refresh();
+  findBar.updateControls();
   status.textContent = 'Source changed';
 }
 
@@ -615,6 +680,8 @@ window.addEventListener('message', ({ data: message }) => {
     }
   } else if (message.type === 'config') {
     delay = message.delay;
+  } else if (message.type === 'codeCopied') {
+    status.textContent = '已复制代码';
   }
 });
 
@@ -699,6 +766,74 @@ function insertMarkup(tag, attrs, content = '') {
   command('insertHTML', element.outerHTML);
 }
 
+function openCodeBlockDialog() {
+  if (!canEditCanvas() || dialog.open) return;
+  const range = selection?.cloneRange();
+  const origin = range?.startContainer;
+  const anchor = origin?.nodeType === Node.ELEMENT_NODE ? origin : origin?.parentElement;
+  const figure = anchor?.closest(codeBlockSelector);
+  const existing = figure?.contains(range.endContainer) ? figure : undefined;
+  const pre = anchor?.closest('pre');
+  dialogForm(existing ? '编辑代码块' : '插入代码块', [
+    { label: '语言（可选）', value: existing?.querySelector('figcaption')?.textContent },
+    { label: '代码', value: existing ? codeBlockText(existing) : range?.toString(), multiline: true }
+  ], (language, text) => {
+    if (!canEditCanvas() || (origin && !page.body.contains(origin)) || !focusSelection()) return;
+    const current = page.getSelection();
+    const block = createCodeBlock(language.trim(), text);
+    let added = block;
+    if (existing) {
+      existing.replaceWith(block);
+    } else {
+      if (range) {
+        if (pre?.contains(range.endContainer)) {
+          range.setStartAfter(pre);
+          range.collapse(true);
+        }
+        current.removeAllRanges();
+        current.addRange(range);
+      }
+      const before = new Set(page.body.querySelectorAll(codeBlockSelector));
+      // Treat the figure as a unit while Chromium inserts it beside existing blocks.
+      block.contentEditable = 'false';
+      if (!page.execCommand('insertHTML', false, block.outerHTML)) return;
+      added = [...page.body.querySelectorAll(codeBlockSelector)].find(item => !before.has(item));
+      added?.removeAttribute('contenteditable');
+    }
+    const inserted = added?.querySelector('code');
+    if (inserted) current.collapse(inserted, inserted.textContent ? inserted.childNodes.length : 0);
+    rememberSelection();
+    schedule();
+  }, { cancelLabel: '取消', applyLabel: existing ? '应用' : '插入', lang: 'zh-CN' });
+}
+
+function createCodeBlock(language, text) {
+  const figure = page.createElement('figure');
+  figure.setAttribute('data-file-editor-code-block', '');
+  figure.style.cssText = 'box-sizing: border-box; margin: 1em 0; padding: 12px 16px; max-width: 100%; ' +
+    'border-radius: 8px; background: #f2f4f7; color: #243343; font-family: ui-monospace, Consolas, monospace;';
+  const pre = page.createElement('pre');
+  pre.style.cssText = 'margin: 0; padding: 0; border: 0; background: transparent; color: inherit; ' +
+    'font: inherit; line-height: 1.5; white-space: pre; overflow-x: auto;';
+  const code = page.createElement('code');
+  code.style.cssText = 'padding: 0; background: transparent; color: inherit; font: inherit; white-space: inherit;';
+  if (language) {
+    const caption = page.createElement('figcaption');
+    caption.contentEditable = 'false';
+    caption.textContent = language;
+    caption.style.cssText = 'display: inline-block; margin: 0 0 8px; padding: 2px 8px; border-radius: 4px; ' +
+      'background: #fff; color: #243343; font-size: .85em;';
+    const name = language.toLowerCase().replace(/[^a-z0-9+#.-]+/g, '-');
+    if (name) code.className = 'language-' + name;
+    figure.append(caption);
+  }
+  if (text) code.textContent = text;
+  else code.append(page.createElement('br'));
+  pre.append(code);
+  figure.append(pre);
+  return figure;
+}
+
 function allowedUrl(value, image = false) {
   const text = value.trim();
   if (!text) return '';
@@ -749,7 +884,8 @@ for (const color of [
   '#a00000', '#ff0000', '#ff9900', '#ffff00', '#00cc00', '#00cccc', '#3877d6',
   '#0000ff', '#8b00ff', '#ff00ff', '#e7b5a6', '#f4c7c3', '#fce5cd', '#fff2cc',
   '#d9ead3', '#d0e0e3', '#c9daf8', '#cfe2f3', '#d9d2e9', '#ead1dc', '#dd7e6b',
-  '#ea9999', '#f9cb9c', '#ffe599', '#b6d7a8', '#a2c4c9', '#a4c2f4', '#9fc5e8'
+  '#ea9999', '#f9cb9c', '#ffe599', '#b6d7a8', '#a2c4c9', '#a4c2f4', '#9fc5e8',
+  normalizedHeadingColor
 ]) {
   const item = button(swatches, '', color.toUpperCase(), () => applyColor(color));
   item.style.setProperty('--swatch', color);
@@ -853,7 +989,7 @@ button(insert, 'Media', 'Insert video or audio', () => {
 const tableButton = button(insert, '', '插入表格', () => {
   dialogForm('插入表格', [{ label: '行数', type: 'number', value: '2', min: 1, max: 30, required: true },
     { label: '列数', type: 'number', value: '2', min: 1, max: 20, required: true }], (rows, columns) => {
-    if (!canEditTable()) return;
+    if (!canEditCanvas()) return;
     const tables = new Set(page.body.querySelectorAll('table'));
     command('insertHTML', createHtmlTable(page, Number(rows), Number(columns)).outerHTML);
     const added = [...page.body.querySelectorAll('table')].find(table => !tables.has(table));
@@ -866,6 +1002,9 @@ const tableButton = button(insert, '', '插入表格', () => {
 });
 tableButton.lang = 'zh-CN';
 tableButton.classList.add('compact-tool', 'table-icon');
+const codeButton = button(insert, '</>', '插入代码块', openCodeBlockDialog);
+codeButton.lang = 'zh-CN';
+codeButton.classList.add('compact-tool', 'toolbar-glyph', 'code-icon');
 select(insert, 'Symbols', [...'©®™€£¥¢§¶°±×÷→←✓…—'].map(character => [character, character]),
   value => command('insertText', value));
 button(insert, '', 'Normalize all H1–H5 headings', normalizeHeadings).classList.add('compact-tool', 'normalize-headings');

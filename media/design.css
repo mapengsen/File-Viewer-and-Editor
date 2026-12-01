@@ -39,17 +39,31 @@ body {
 }
 .tool-group:last-child { border: 0; }
 #find-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  padding: 5px 12px;
-  border-bottom: 1px solid var(--line);
-  background: #f8faff;
+  position: absolute;
+  z-index: 4;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  width: min(474px, calc(100% - 26px));
+  max-height: calc(100% - 28px);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--button);
+  box-shadow: 0 4px 16px #14254130;
 }
-#find-query {
-  flex: 0 1 240px;
-  min-width: 64px;
+.find-row, .find-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.find-controls { justify-content: flex-end; }
+#find-replace-row { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+#find-bar input {
+  flex: 1 1 100px;
+  min-width: 40px;
+  max-width: 100%;
   height: 27px;
   padding: 3px 7px;
   border: 1px solid #cbd8ee;
@@ -60,6 +74,11 @@ body {
 }
 #find-count { min-width: 45px; color: var(--muted); text-align: center; white-space: nowrap; }
 #find-bar button { min-width: 27px; padding-inline: 4px; }
+#find-bar button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  color: var(--accent);
+  background: var(--outline-current);
+  border-color: var(--accent);
+}
 #find-bar button:disabled { opacity: .45; cursor: default; }
 button, select, .outline-depth-control, .compact-select, #zoom-actual {
   background: var(--button);
@@ -101,6 +120,7 @@ button:hover, select:hover, .compact-select:hover { background: #e6efff; }
 .toolbar-glyph.italic { font-family: Georgia, serif; font-style: italic; }
 .toolbar-glyph.underline { text-decoration: underline; }
 .toolbar-glyph.strikeThrough { text-decoration: line-through; }
+.toolbar-glyph.code-icon { font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
 .link-icon {
   background: linear-gradient(currentColor, currentColor) center / 6px 1.5px no-repeat;
 }
@@ -174,6 +194,44 @@ button:hover, select:hover, .compact-select:hover { background: #e6efff; }
   border-top: 1px solid var(--line);
 }
 .table-menu-alignment button { padding-inline: 2px; text-align: center; text-transform: capitalize; font-size: 11px; }
+#code-actions {
+  position: fixed;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+#code-actions button {
+  width: 26px;
+  height: 25px;
+  min-height: 0;
+}
+#code-actions button::before, #code-actions button::after { position: absolute; content: ''; }
+#code-delete { color: #ad2727; }
+#code-delete::before {
+  width: 8px;
+  height: 9px;
+  top: 9px;
+  border: 1px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(currentColor, currentColor) center / 1px 6px no-repeat;
+}
+#code-delete::after {
+  width: 12px;
+  height: 3px;
+  top: 5px;
+  border-bottom: 1px solid currentColor;
+  background: linear-gradient(currentColor, currentColor) center top / 5px 1px no-repeat;
+}
+#code-copy::before, #code-copy::after {
+  width: 8px;
+  height: 10px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: inherit;
+}
+#code-copy::before { top: 5px; left: 7px; }
+#code-copy::after { top: 8px; left: 10px; }
 .color-trigger {
   position: relative;
   min-width: 28px;
@@ -230,6 +288,7 @@ button.primary, #print { background: var(--accent); color: #fff; border-color: v
 button.primary:hover, #print:hover { background: #194aa8; }
 .design-workspace { flex: 1; min-height: 0; display: flex; }
 main { flex: 1; min-width: 0; padding: 10px 10px 10px 32px; display: flex; }
+#canvas { position: relative; }
 iframe { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
 #paragraph-add {
   position: fixed;
@@ -309,6 +368,7 @@ iframe { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7p
 .resizing-outline #canvas,
 .resizing-outline #outline { pointer-events: none; }
 .resizing-outline #paragraph-add,
+.resizing-outline #code-actions,
 .resizing-outline #table-actions { visibility: hidden; }
 .outline-scroll { flex: 1; min-height: 0; overflow: auto; padding: 6px 5px 8px; }
 #outline-empty { margin: 5px 8px; color: var(--muted); }

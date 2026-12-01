@@ -136,6 +136,9 @@ function openDesign(context, initialDocument, panel) {
           await vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
         } else if (message.type === 'copyPath' && !initialDocument.isUntitled) {
           await vscode.commands.executeCommand('copyFilePath', uri);
+        } else if (message.type === 'copyCode' && typeof message.text === 'string') {
+          await vscode.env.clipboard.writeText(message.text);
+          await post({ type: 'codeCopied' });
         } else if (message.type === 'outlineDepth' && outlineDepths.includes(message.depth)) {
           await context.globalState.update(outlineDepthKey, message.depth);
         } else if (message.type === 'scrollPosition' && scrollPositionKey &&
@@ -236,7 +239,7 @@ function shell(webview, media, markdown, outlineDepth) {
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-' + nonce +
       '\'; style-src ' + source + ' \'unsafe-inline\' https: http: blob:; img-src ' + source +
       ' data: https: http: blob:; connect-src ' + source + '; font-src ' + source + ' data: blob: https: http:; media-src ' + source +
-      ' https: http: data: blob:; frame-src about:; base-uri ' + source + ' https: http:;">',
+      ' https: http: data: blob:; frame-src about:; worker-src blob:; base-uri ' + source + ' https: http:;">',
     '<link rel="stylesheet" href="' + asset('design.css') + '"><title>HTML Design View</title></head>',
     '<body data-resource-origin="' + escapeAttribute(source) + '">',
     '<nav id="tools" aria-label="Formatting"><div class="tool-group">',
@@ -250,18 +253,32 @@ function shell(webview, media, markdown, outlineDepth) {
     '</select></label></div></nav>',
     '<aside id="conflict" hidden><span>The HTML source changed while you were editing. Copy your draft before reloading if you want to keep it.</span>',
     '<button id="copy" type="button">Copy draft</button><button id="reload" type="button">Reload source</button></aside>',
-    '<div id="find-bar" role="search" lang="zh-CN" aria-label="查找 HTML 正文" hidden>',
-    '<input id="find-query" type="search" placeholder="查找正文" aria-label="查找正文" autocomplete="off" spellcheck="false">',
-    '<span id="find-count" role="status"></span>',
-    '<button id="find-previous" type="button" aria-label="上一个匹配" title="上一个（Shift+Enter）" disabled>↑</button>',
-    '<button id="find-next" type="button" aria-label="下一个匹配" title="下一个（Enter）" disabled>↓</button>',
-    '<button id="find-close" type="button" aria-label="关闭查找" title="关闭（Esc）">×</button></div>',
     '<div class="design-workspace">',
     '<nav id="outline" aria-label="Document outline">',
     '<div class="outline-scroll"><p id="outline-empty">No headings to show</p><ul id="outline-entries" class="outline-list"></ul></div></nav>',
     '<div id="outline-divider" role="separator" tabindex="0" aria-label="Outline width" aria-orientation="vertical" aria-controls="outline" title="Drag to resize the outline"></div>',
-    '<main id="canvas" aria-label="Design canvas"></main>',
+    '<main id="canvas" aria-label="Design canvas">',
+    '<div id="find-bar" role="search" lang="zh-CN" aria-label="查找 HTML 正文" hidden>',
+    '<div class="find-row">',
+    '<input id="find-query" type="search" placeholder="在文档中搜索…" aria-label="在文档中搜索" autocomplete="off" spellcheck="false">',
+    '<span id="find-count" role="status"></span>',
+    '<div class="find-controls">',
+    '<button id="find-case" type="button" aria-label="区分大小写" title="区分大小写" aria-pressed="false">Aa</button>',
+    '<button id="find-word" type="button" aria-label="全词匹配" title="全词匹配" aria-pressed="false">W</button>',
+    '<button id="find-regex" type="button" aria-label="使用正则表达式" title="使用正则表达式" aria-pressed="false">.*</button>',
+    '<button id="find-replace-toggle" type="button" aria-label="显示替换" title="显示替换" aria-expanded="false" aria-controls="find-replace-row">R</button>',
+    '<button id="find-previous" type="button" aria-label="上一个匹配" title="上一个（Shift+Enter）" disabled>↑</button>',
+    '<button id="find-next" type="button" aria-label="下一个匹配" title="下一个（Enter）" disabled>↓</button>',
+    '<button id="find-close" type="button" aria-label="关闭查找" title="关闭（Esc）">×</button></div></div>',
+    '<div id="find-replace-row" class="find-row" hidden>',
+    '<input id="find-replacement" type="text" placeholder="替换为…" aria-label="替换为" autocomplete="off" spellcheck="false">',
+    '<button id="find-replace-one" type="button" disabled>替换</button>',
+    '<button id="find-replace-all" type="button" disabled>全部替换</button>',
+    '</div></div></main>',
     '<button id="paragraph-add" class="compact-tool" type="button" aria-label="Add a paragraph below" title="Add a paragraph below" hidden>+</button>',
+    '<div id="code-actions" role="group" lang="zh-CN" aria-label="代码块操作" hidden>',
+    '<button id="code-delete" class="compact-tool" type="button" aria-label="删除代码块" title="删除代码块"></button>',
+    '<button id="code-copy" class="compact-tool" type="button" aria-label="复制代码" title="复制代码"></button></div>',
     '<button id="table-actions" class="compact-tool" type="button" lang="zh-CN" aria-label="编辑表格行列" title="编辑表格行列" aria-controls="table-menu" aria-expanded="false" hidden>⋯</button>',
     '<div id="table-menu" role="group" lang="zh-CN" aria-label="表格编辑" hidden></div></div>',
     '<footer><span id="filename"></span>',
@@ -281,7 +298,7 @@ function shell(webview, media, markdown, outlineDepth) {
     '<script nonce="' + nonce + '" src="' + asset('resources.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('heading-shortcuts.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-outline.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('paragraph-insert.js') + '"></script>',
+    '<script nonce="' + nonce + '" src="' + asset('block-controls.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-paste.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' +
       escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(markdown, 'markdown-it.umd.min.js')).toString()) + '"></script>',
