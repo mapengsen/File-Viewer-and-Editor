@@ -30,7 +30,7 @@ Markdown 支持源码和可视化模式、目录、表格、公式和图表，�
 
 1. 在 VS Code 连接 Remote SSH 主机，打开服务器上的项目目录。
 2. 在已连接的远程窗口打开扩展视图，选择 **Views and More Actions → Install from VSIX...**，选中发布包。确认扩展出现在 **SSH: 主机名** 下。
-3. 如果使用服务器终端安装，可先把 VSIX 上传至服务器，再在 VS Code 远程集成终端运行 `code --install-extension ./file-viewer-and-editor-0.3.1.vsix`。
+3. 如果使用服务器终端安装，可先把 VSIX 上传至服务器，再在 VS Code 远程集成终端运行 `code --install-extension ./file-viewer-and-editor-0.3.2.vsix`。
 
 扩展进程在工作区所在的主机运行，可视化界面由桌面 VS Code 显示。打印时通过 VS Code 的端口转发打开浏览器。
 
