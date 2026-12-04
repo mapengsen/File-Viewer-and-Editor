@@ -1,8 +1,8 @@
 {
   "name": "vscode-visual-html-designer",
-  "displayName": "VSCode File Editor",
+  "displayName": "File Viewer and Editor",
   "description": "Free visual file editor for HTML, PowerPoint, Markdown, Word, spreadsheets, images, and other file formats.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
@@ -85,7 +85,7 @@
     },
     "configuration": [
       {
-        "title": "VSCode File Editor",
+        "title": "File Viewer and Editor",
         "properties": {
           "htmlDesign.syncDelay": {
             "type": "number",
@@ -264,7 +264,7 @@
     "customEditors": [
       {
         "viewType": "fileEditor.html",
-        "displayName": "VSCode File Editor (HTML)",
+        "displayName": "File Viewer and Editor (HTML)",
         "selector": [
           {
             "filenamePattern": "*.html"
@@ -287,7 +287,7 @@
       },
       {
         "viewType": "fileEditor.officeViewer",
-        "displayName": "VSCode File Editor (Office & eBooks)",
+        "displayName": "File Viewer and Editor (Office & eBooks)",
         "selector": [
           {
             "filenamePattern": "*.xls"
@@ -347,7 +347,7 @@
       },
       {
         "viewType": "fileEditor.svgEditor",
-        "displayName": "VSCode File Editor (SVG Editor)",
+        "displayName": "File Viewer and Editor (SVG Editor)",
         "selector": [
           {
             "filenamePattern": "*.svg"
@@ -444,7 +444,7 @@
       },
       {
         "viewType": "fileEditor.imageDetails.viewer",
-        "displayName": "VSCode File Editor (Image Details)",
+        "displayName": "File Viewer and Editor (Image Details)",
         "selector": [
           {
             "filenamePattern": "*.png"
@@ -629,7 +629,7 @@
     "iconThemes": [
       {
         "id": "file-editor-material-icon-theme",
-        "label": "Material Icon Theme (VSCode File Editor)",
+        "label": "Material Icon Theme (File Viewer and Editor)",
         "path": "./integrations/office-viewer/theme/material-icons.json",
         "_watch": true
       }
@@ -658,11 +658,11 @@
   "icon": "media/marketplace-icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mapengsen/VSCode-File-Editor.git"
+    "url": "https://github.com/mapengsen/File-Viewer-and-Editor.git"
   },
-  "homepage": "https://github.com/mapengsen/VSCode-File-Editor#readme",
+  "homepage": "https://github.com/mapengsen/File-Viewer-and-Editor#readme",
   "bugs": {
-    "url": "https://github.com/mapengsen/VSCode-File-Editor/issues"
+    "url": "https://github.com/mapengsen/File-Viewer-and-Editor/issues"
   },
   "keywords": [
     "html",

@@ -1,4 +1,4 @@
-# VSCode File Editor
+# File Viewer and Editor
 
 **免费，永久免费。** 扩展的文件预览和编辑功能无需订阅、激活码或登录。
 
@@ -24,13 +24,13 @@ Markdown 支持源码和可视化模式、目录、表格、公式和图表，�
 
 ## 安装
 
-在扩展视图搜索 **VSCode File Editor**，或在 VS Code 快速打开窗口运行 `ext install pengsen.vscode-visual-html-designer`。使用 Remote SSH 时，在已连接的窗口选择将扩展安装到远程主机。
+在扩展视图搜索 **File Viewer and Editor**，或在 VS Code 快速打开窗口运行 `ext install pengsen.vscode-visual-html-designer`。使用 Remote SSH 时，在已连接的窗口选择将扩展安装到远程主机。
 
 ### 使用 VSIX 安装到 Remote SSH 服务器
 
 1. 在 VS Code 连接 Remote SSH 主机，打开服务器上的项目目录。
 2. 在已连接的远程窗口打开扩展视图，选择 **Views and More Actions → Install from VSIX...**，选中发布包。确认扩展出现在 **SSH: 主机名** 下。
-3. 如果使用服务器终端安装，可先把 VSIX 上传至服务器，再在 VS Code 远程集成终端运行 `code --install-extension ./vscode-visual-html-designer-0.3.0.vsix`。
+3. 如果使用服务器终端安装，可先把 VSIX 上传至服务器，再在 VS Code 远程集成终端运行 `code --install-extension ./file-viewer-and-editor-0.3.1.vsix`。
 
 扩展进程在工作区所在的主机运行，可视化界面由桌面 VS Code 显示。打印时通过 VS Code 的端口转发打开浏览器。
 
@@ -55,7 +55,7 @@ Markdown 支持源码和可视化模式、目录、表格、公式和图表，�
 
 ## 编辑 HTML
 
-- 在资源管理器右键单击 `.html` 或 `.htm`，选择 **打开方式… → VSCode File Editor (HTML)**。要设为默认，选择同一列表里的 **配置默认编辑器…**，再选 **VSCode File Editor (HTML)**。
+- 在资源管理器右键单击 `.html` 或 `.htm`，选择 **打开方式… → File Viewer and Editor (HTML)**。要设为默认，选择同一列表里的 **配置默认编辑器…**，再选 **File Viewer and Editor (HTML)**。
 - 打开 HTML 文件，点击编辑器右上角的预览按钮，或执行 **HTML Editor: Open Design View**。设计视图默认最大化。
 - 在 HTML 可视化编辑器中按 `Shift+Alt+C` 可复制当前文件路径。
 - 按 `Ctrl+F` 打开浮动查找框。用 **Aa** 区分大小写、**W** 匹配全词、**.*** 使用正则表达式、**R** 显示替换。按 `Enter` 跳到下一处，`Shift+Enter` 跳到上一处，`Esc` 关闭查找。
