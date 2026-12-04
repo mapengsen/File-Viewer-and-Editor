@@ -1,5 +1,7 @@
 # File Viewer and Editor
 
+**[在 VS Code 插件市场安装 File Viewer and Editor](https://marketplace.visualstudio.com/items?itemName=pengsen.vscode-visual-html-designer)**
+
 **免费，永久免费。** 扩展的文件预览和编辑功能无需订阅、激活码或登录。
 
 在 VS Code 中打开、预览和编辑网页、演示文稿、文档、表格、图片及其他文件。支持桌面 VS Code 和 Remote SSH 工作区。
