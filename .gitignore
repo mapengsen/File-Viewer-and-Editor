@@ -1,2 +1,7 @@
 node_modules/
 *.vsix
+/integrations/office-viewer/out/
+/integrations/office-viewer/resource/markdown/dist/
+/integrations/office-viewer/vditor/dist/
+/integrations/image-details/dist/
+/integrations/third-party-notices.txt

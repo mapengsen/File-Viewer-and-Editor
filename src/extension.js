@@ -5,12 +5,13 @@ const { diffChars } = require('diff');
 const { parseSource, escapeAttribute } = require('./html');
 const { printDocument } = require('./print');
 const { registerPowerPoint } = require('./powerpoint');
+const { registerFileIntegrations } = require('./integrations');
 const defaultHtmlZoom = 85;
 const defaultOutlineDepth = 3;
 const outlineDepths = [6, 1, 2, 3, 4];
 const outlineDepthKey = 'htmlDesign.outlineDepth';
 
-function activate(context) {
+async function activate(context) {
   registerPowerPoint(context);
   context.subscriptions.push(vscode.window.registerCustomEditorProvider('fileEditor.html', {
     resolveCustomTextEditor(document, panel) {
@@ -35,6 +36,7 @@ function activate(context) {
     await vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
   }));
   context.subscriptions.push({ dispose: () => panels.forEach(panel => panel.dispose()) });
+  await registerFileIntegrations(context);
 }
 
 function openDesign(context, initialDocument, panel) {
@@ -311,5 +313,3 @@ function shell(webview, media, markdown, outlineDepth) {
 }
 
 exports.activate = activate;
-
-

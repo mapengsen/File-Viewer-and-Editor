@@ -3,4 +3,16 @@ test/**
 .gitignore
 *.vsix
 
-/icon.png
+*.png
+!media/marketplace-icon.png
+integrations/*/src/**
+integrations/*/node_modules/**
+integrations/*/build.mjs
+integrations/*/package-lock.json
+integrations/*/tsconfig.json
+integrations/office-viewer/index.html
+integrations/office-viewer/vite.config.ts
+integrations/office-viewer/vditor/**
+integrations/office-viewer/template/**
+integrations/office-viewer/public/**
+scripts/**

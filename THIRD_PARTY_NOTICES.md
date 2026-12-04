@@ -1,0 +1,10 @@
+# Third-party notices
+
+- [Office Viewer](https://github.com/cweijan/vscode-office/tree/2755c6fb1c17bd35c11295af38a648f4f9917be7) by Weijan Chen. The adapted components and the original MIT license are under [integrations/office-viewer](integrations/office-viewer/LICENSE).
+- [Image Details](https://github.com/NeuronioAzul/vscode-ext_img-details/tree/3b706fc0209fc4a023f168c654ec5db1f046c355) by NeuronioAzul. The adapted components and the original MIT license are under [integrations/image-details](integrations/image-details/LICENSE).
+- Office Viewer’s Markdown UI uses [Vditor](https://github.com/Vanessa219/vditor), which includes [Lute](https://github.com/88250/lute), Mermaid, KaTeX, and their assets. The office viewer also uses [PDF.js](https://github.com/mozilla/pdf.js) and [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme). The PDF font and CMap notices are next to those resources.
+- The 7-Zip 24.09 WebAssembly decoder is from [7z-wasm 1.2.0](https://github.com/use-strict/7z-wasm/tree/521d2cf93f5964f4e77b01049e19f1b29305c454) under LGPL and the unRAR restriction. Its build scripts and patches are in that source tree, with the corresponding [7-Zip source archive](https://www.7-zip.org/a/7z2409-src.tar.xz). The VSIX loads `integrations/office-viewer/out/7zz.wasm` separately from the bundled JavaScript.
+- The RAR decoder is from [node-unrar-js 2.0.2](https://github.com/YuJianrong/node-unrar.js/tree/b8a26b187d03a33506af778fa8c8e0adc60b7755) and loads `integrations/office-viewer/out/unrar.wasm` separately. Its upstream repository includes the UnRAR source and build scripts.
+- The HEIF preview uses [heic2any 0.0.4](https://github.com/alexcorvi/heic2any/tree/3222e591896ce72cf293a37f5a083cde5fc348c7), which contains a JavaScript build of [libheif](https://github.com/strukturag/libheif). The bundled decoder is licensed under LGPL.
+
+The exact versions of bundled npm dependencies are recorded in the integration lockfiles. The VSIX includes their license texts and notices in `integrations/third-party-notices.txt`.

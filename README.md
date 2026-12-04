@@ -1,6 +1,26 @@
 # VSCode File Editor
 
-在 VS Code 中可视化编辑 HTML 源码，也可以打开 PowerPoint 演示文稿并修改其中的文字。保存由 VS Code 管理。
+**免费，永久免费。** 扩展的文件预览和编辑功能无需订阅、激活码或登录。
+
+在 VS Code 中打开、预览和编辑网页、演示文稿、文档、表格、图片及其他文件。支持桌面 VS Code 和 Remote SSH 工作区。
+
+## 支持的文件
+
+| 类型 | 格式与操作 |
+| --- | --- |
+| 网页 | `.html`、`.htm` 可视化编辑，`.xhtml` 预览 |
+| 演示文稿 | `.pptx` 可视化编辑，`.pptm` 预览 |
+| 文档 | `.md`、`.markdown` 所见即所得编辑，`.docx`、`.dotx` 编辑 |
+| 表格与数据 | `.xlsx`、`.xls`、`.ods`、`.csv`、`.tsv` 表格编辑，`.xlsm` 可查看和改动网格并另存为 `.xlsx`，`.parquet` 可浏览和编辑支持的列 |
+| 阅读 | `.pdf`、`.epub` |
+| 图片详情 | `.png`、`.jpg`、`.jpeg`、`.gif`、`.bmp`、`.webp`、`.svg`、`.ico`、`.apng`、`.cur`、`.pjpeg`、`.pjp`、`.tif`、`.tiff`、`.heic`、`.heif` |
+| 设计文件 | `.svg` 源码编辑和预览，`.xmind` 导图编辑，`.psd`、`.icns` 预览 |
+| 字体 | `.ttf`、`.otf`、`.woff`、`.woff2` |
+| 压缩包 | `.zip`、`.rar`、`.7z`、`.tar`、`.tar.gz`、`.tgz`、`.jar`、`.apk`、`.vsix`、`.crx` 浏览与解包 |
+
+在 VS Code 的资源管理器中右键文件，使用 **打开方式…** 切换编辑器。SVG 可在 **图片详情** 和 **SVG Editor** 之间切换。图片详情提供缩放、元数据和 EXIF、JSON、复制字段、调整大小和清理元数据。调整大小和清理元数据可用于界面中显示对应按钮的格式，保存前会保留备份。
+
+Markdown 支持源码和可视化模式、目录、表格、公式和图表，以及导出 HTML、DOCX 和 PDF。Markdown 导出 PDF 使用工作区主机上的 Chromium，可通过 `fileEditor.chromiumPath` 指定。
 
 ## 安装
 
@@ -10,7 +30,7 @@
 
 1. 在 VS Code 连接 Remote SSH 主机，打开服务器上的项目目录。
 2. 在已连接的远程窗口打开扩展视图，选择 **Views and More Actions → Install from VSIX...**，选中发布包。确认扩展出现在 **SSH: 主机名** 下。
-3. 如果使用服务器终端安装，可先把 VSIX 上传至服务器，再在 VS Code 远程集成终端运行 `code --install-extension ./pengsen.vscode-visual-html-designer-0.2.17.vsix`。
+3. 如果使用服务器终端安装，可先把 VSIX 上传至服务器，再在 VS Code 远程集成终端运行 `code --install-extension ./vscode-visual-html-designer-0.3.0.vsix`。
 
 扩展进程在工作区所在的主机运行，可视化界面由桌面 VS Code 显示。打印时通过 VS Code 的端口转发打开浏览器。
 
@@ -66,5 +86,8 @@
 
 ## 开发
 
-在此目录运行 `npm ci`。在 VS Code 中打开此目录并按 F5 启动扩展开发宿主。运行 `npm test` 执行测试，运行 `npm run package` 生成 VSIX。
+使用 Node.js 22.12 或更新版本。在此目录运行 `npm ci`、`npm run setup` 和 `npm run build`，再按 F5 启动扩展开发宿主。运行 `npm test` 执行测试，运行 `npm run package` 生成 VSIX。
 
+## 第三方组件
+
+办公文件编辑和预览集成自 Office Viewer，图片详情集成自 Image Details。源码来源及附带资源的许可见 [第三方声明](THIRD_PARTY_NOTICES.md)。

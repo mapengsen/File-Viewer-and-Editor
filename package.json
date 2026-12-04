@@ -1,22 +1,25 @@
 {
   "name": "vscode-visual-html-designer",
   "displayName": "VSCode File Editor",
-  "description": "Edit HTML visually and modify text in PowerPoint presentations in Visual Studio Code.",
-  "version": "0.2.28",
+  "description": "Free visual file editor for HTML, PowerPoint, Markdown, Word, spreadsheets, images, and other file formats.",
+  "version": "0.3.0",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "Programming Languages",
-    "Other"
+    "Other",
+    "Visualization"
   ],
   "main": "./src/extension.js",
   "activationEvents": [
     "onCommand:htmlDesign.open",
     "onCustomEditor:fileEditor.html",
     "onCustomEditor:fileEditor.powerpoint",
-    "onCommand:fileEditor.openPowerPoint"
+    "onCommand:fileEditor.openPowerPoint",
+    "onLanguage:yaml",
+    "onLanguage:xml"
   ],
   "contributes": {
     "commands": [
@@ -28,6 +31,25 @@
       {
         "command": "fileEditor.openPowerPoint",
         "title": "PowerPoint Editor: Open Presentation"
+      },
+      {
+        "command": "fileEditor.markdown.switch",
+        "title": "Switch markdown editor",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "fileEditor.csv.switch",
+        "title": "Switch CSV editor",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "fileEditor.markdown.paste",
+        "title": "Enhance paste in markdown",
+        "enablement": "!fileEditor.extensionHost.web"
+      },
+      {
+        "command": "fileEditor.imageDetails.openWith",
+        "title": "Open with Image Details Viewer"
       }
     ],
     "menus": {
@@ -36,6 +58,16 @@
           "command": "htmlDesign.open",
           "when": "editorLangId == html",
           "group": "navigation"
+        },
+        {
+          "command": "fileEditor.markdown.switch",
+          "when": "resourceExtname == '.md' || resourceExtname == '.markdown'",
+          "group": "navigation@-2"
+        },
+        {
+          "command": "fileEditor.csv.switch",
+          "when": "resourceExtname == '.csv' || resourceExtname == '.tsv'",
+          "group": "navigation@-2"
         }
       ],
       "explorer/context": [
@@ -43,22 +75,192 @@
           "command": "fileEditor.openPowerPoint",
           "when": "resourceExtname =~ /^\\.pptx$/i",
           "group": "navigation"
+        },
+        {
+          "command": "fileEditor.imageDetails.openWith",
+          "when": "resourceExtname =~ /\\.(png|jpg|jpeg|gif|bmp|webp|svg|ico|apng|cur|pjpeg|pjp|heic|heif|tif|tiff)$/i",
+          "group": "navigation"
         }
       ]
     },
-    "configuration": {
-      "title": "VSCode File Editor",
-      "properties": {
-        "htmlDesign.syncDelay": {
-          "type": "number",
-          "default": 300,
-          "minimum": 100,
-          "maximum": 2000,
-          "description": "Delay in milliseconds before visual changes are applied to the HTML source.",
-          "scope": "resource"
+    "configuration": [
+      {
+        "title": "VSCode File Editor",
+        "properties": {
+          "htmlDesign.syncDelay": {
+            "type": "number",
+            "default": 300,
+            "minimum": 100,
+            "maximum": 2000,
+            "description": "Delay in milliseconds before visual changes are applied to the HTML source.",
+            "scope": "resource"
+          }
+        }
+      },
+      {
+        "title": "Markdown",
+        "order": 1,
+        "properties": {
+          "fileEditor.preventMacOptionKey": {
+            "type": "boolean",
+            "default": true,
+            "description": "Prevent MacOS option key in the markdown editor."
+          },
+          "fileEditor.editorTheme": {
+            "type": "string",
+            "enum": [
+              "Auto",
+              "Light",
+              "Solarized",
+              "Warm Light",
+              "Dim Light",
+              "One Dark",
+              "Github Dark",
+              "Nord",
+              "Monokai",
+              "Dracula"
+            ],
+            "default": "Auto",
+            "markdownDescription": "The theme for the Markdown editor."
+          },
+          "fileEditor.codeMirrorTheme": {
+            "type": "string",
+            "enum": [
+              "Auto",
+              "Github",
+              "Solarized Light",
+              "Material Light",
+              "Quiet Light",
+              "One Light",
+              "Dracula",
+              "Monokai",
+              "One Dark",
+              "Solarized Dark",
+              "Material Dark"
+            ],
+            "default": "Auto",
+            "markdownDescription": "CodeMirror syntax theme for code blocks in the Markdown editor."
+          },
+          "fileEditor.mermaidTheme": {
+            "type": "string",
+            "enum": [
+              "Auto",
+              "Light",
+              "Forest",
+              "Ocean",
+              "Sunset",
+              "Dark",
+              "Dracula",
+              "Monokai",
+              "Nord"
+            ],
+            "default": "Auto",
+            "markdownDescription": "Mermaid diagram theme in the Markdown editor. Auto follows the editor theme."
+          },
+          "fileEditor.editMode": {
+            "type": "string",
+            "enum": [
+              "wysiwyg",
+              "ir"
+            ],
+            "default": "wysiwyg",
+            "markdownDescription": "Default edit mode for the Markdown editor."
+          },
+          "fileEditor.restoreViewState": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Restore caret focus when opening a Markdown file. Scroll position is always restored."
+          },
+          "fileEditor.workspacePathAsImageBasePath": {
+            "type": "boolean",
+            "default": false,
+            "description": "Using workspace path as markdown image base path."
+          },
+          "fileEditor.pasteImageToWorkspacePath": {
+            "type": "boolean",
+            "default": false,
+            "description": "Paste markdown images into the workspace path and insert image links with a leading slash."
+          },
+          "fileEditor.pasterImgPath": {
+            "type": "string",
+            "default": "image/${fileName}/${now}.${ext}",
+            "description": "Markdown paste image path, variables: workspaceDir, fileName, now, date (YYYYMMDD), uuid, ext (file extension)."
+          }
+        }
+      },
+      {
+        "title": "Markdown PDF",
+        "order": 2,
+        "properties": {
+          "fileEditor.chromiumPath": {
+            "type": "string",
+            "description": "Set the chromium browser location for exporting markdown pdf."
+          },
+          "fileEditor.puppeteerArgs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "Additional arguments to pass to Puppeteer/Chromium when exporting PDF. Example: [\"--no-sandbox\", \"--disable-setuid-sandbox\"] for Linux servers running as root."
+          },
+          "fileEditor.pdfMarginTop": {
+            "type": "integer",
+            "default": 25,
+            "description": "Printed pdf default top margin."
+          }
+        }
+      },
+      {
+        "title": "Image Details",
+        "properties": {
+          "fileEditor.imageDetails.defaultDisplayMode": {
+            "type": "string",
+            "enum": [
+              "accordion",
+              "list"
+            ],
+            "enumDescriptions": [
+              "Collapsible sections (accordion mode)",
+              "Simple list with all sections always visible"
+            ],
+            "default": "accordion",
+            "description": "Default display mode for metadata sections"
+          },
+          "fileEditor.imageDetails.defaultSectionStates": {
+            "type": "object",
+            "properties": {
+              "basicInfo": {
+                "type": "boolean",
+                "default": true,
+                "description": "Basic Information section expanded by default"
+              },
+              "colorInfo": {
+                "type": "boolean",
+                "default": false,
+                "description": "Color Information section expanded by default"
+              },
+              "exifData": {
+                "type": "boolean",
+                "default": false,
+                "description": "EXIF Data section expanded by default"
+              }
+            },
+            "default": {
+              "basicInfo": true,
+              "colorInfo": false,
+              "exifData": false
+            },
+            "description": "Default state for each metadata section (expanded/collapsed)"
+          },
+          "fileEditor.imageDetails.rememberSectionStates": {
+            "type": "boolean",
+            "default": true,
+            "description": "Remember section states (expanded/collapsed) between sessions"
+          }
         }
       }
-    },
+    ],
     "customEditors": [
       {
         "viewType": "fileEditor.html",
@@ -82,12 +284,363 @@
           }
         ],
         "priority": "default"
+      },
+      {
+        "viewType": "fileEditor.officeViewer",
+        "displayName": "VSCode File Editor (Office & eBooks)",
+        "selector": [
+          {
+            "filenamePattern": "*.xls"
+          },
+          {
+            "filenamePattern": "*.xlsx"
+          },
+          {
+            "filenamePattern": "*.xlsm"
+          },
+          {
+            "filenamePattern": "*.tsv"
+          },
+          {
+            "filenamePattern": "*.ods"
+          },
+          {
+            "filenamePattern": "*.dotx"
+          },
+          {
+            "filenamePattern": "*.pptm"
+          },
+          {
+            "filenamePattern": "*.pdf"
+          },
+          {
+            "filenamePattern": "*.epub"
+          },
+          {
+            "filenamePattern": "*.ttf"
+          },
+          {
+            "filenamePattern": "*.woff"
+          },
+          {
+            "filenamePattern": "*.woff2"
+          },
+          {
+            "filenamePattern": "*.otf"
+          },
+          {
+            "filenamePattern": "*.icns"
+          },
+          {
+            "filenamePattern": "*.psd"
+          },
+          {
+            "filenamePattern": "*.xmind"
+          },
+          {
+            "filenamePattern": "*.csv"
+          },
+          {
+            "filenamePattern": "*.docx"
+          }
+        ]
+      },
+      {
+        "viewType": "fileEditor.svgEditor",
+        "displayName": "VSCode File Editor (SVG Editor)",
+        "selector": [
+          {
+            "filenamePattern": "*.svg"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "fileEditor.archiveViewer",
+        "displayName": "Archive Viewer",
+        "selector": [
+          {
+            "filenamePattern": "*.jar"
+          },
+          {
+            "filenamePattern": "*.zip"
+          },
+          {
+            "filenamePattern": "*.7z"
+          },
+          {
+            "filenamePattern": "*.rar"
+          },
+          {
+            "filenamePattern": "*.tar.gz"
+          },
+          {
+            "filenamePattern": "*.tgz"
+          },
+          {
+            "filenamePattern": "*.tar"
+          },
+          {
+            "filenamePattern": "*.apk"
+          },
+          {
+            "filenamePattern": "*.vsix"
+          },
+          {
+            "filenamePattern": "*.crx"
+          }
+        ]
+      },
+      {
+        "viewType": "fileEditor.markdownViewer",
+        "displayName": "Markdown Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.md"
+          },
+          {
+            "filenamePattern": "*.markdown"
+          }
+        ]
+      },
+      {
+        "viewType": "fileEditor.xhtmlViewer",
+        "displayName": "XHTML Preview",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.xhtml"
+          }
+        ]
+      },
+      {
+        "viewType": "fileEditor.parquetViewer",
+        "displayName": "Parquet Viewer",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.parquet"
+          }
+        ]
+      },
+      {
+        "viewType": "fileEditor.imageGallery",
+        "displayName": "Image Gallery",
+        "selector": [
+          {
+            "filenamePattern": "*.tiff"
+          },
+          {
+            "filenamePattern": "*.tif"
+          },
+          {
+            "filenamePattern": "*.heif"
+          },
+          {
+            "filenamePattern": "*.heic"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "fileEditor.imageDetails.viewer",
+        "displayName": "VSCode File Editor (Image Details)",
+        "selector": [
+          {
+            "filenamePattern": "*.png"
+          },
+          {
+            "filenamePattern": "*.jpg"
+          },
+          {
+            "filenamePattern": "*.jpeg"
+          },
+          {
+            "filenamePattern": "*.gif"
+          },
+          {
+            "filenamePattern": "*.bmp"
+          },
+          {
+            "filenamePattern": "*.webp"
+          },
+          {
+            "filenamePattern": "*.svg"
+          },
+          {
+            "filenamePattern": "*.ico"
+          },
+          {
+            "filenamePattern": "*.apng"
+          },
+          {
+            "filenamePattern": "*.cur"
+          },
+          {
+            "filenamePattern": "*.pjpeg"
+          },
+          {
+            "filenamePattern": "*.pjp"
+          },
+          {
+            "filenamePattern": "*.tiff"
+          },
+          {
+            "filenamePattern": "*.tif"
+          },
+          {
+            "filenamePattern": "*.heif"
+          },
+          {
+            "filenamePattern": "*.heic"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "fileEditor.markdown.paste",
+        "key": "ctrl+v",
+        "mac": "cmd+v",
+        "when": "editorTextFocus && resourceLangId == markdown"
+      },
+      {
+        "command": "fileEditor.markdown.switch",
+        "key": "ctrl+alt+e",
+        "mac": "ctrl+cmd+e",
+        "when": "editorTextFocus && editorLangId == markdown"
+      }
+    ],
+    "languages": [
+      {
+        "id": "nginx",
+        "aliases": [
+          "NGINX Conf",
+          "NGINX",
+          "nginx"
+        ],
+        "extensions": [
+          ".conf",
+          ".conf.default",
+          ".conf.template",
+          "mime.types",
+          "fastcgi_params",
+          "scgi_params",
+          "uwsgi_params",
+          "nginx.conf",
+          ".nginx"
+        ],
+        "configuration": "./integrations/office-viewer/syntaxes/nginx.configuration.json"
+      },
+      {
+        "id": "kotlin",
+        "aliases": [
+          "Kotlin"
+        ],
+        "extensions": [
+          ".kt",
+          ".kts"
+        ],
+        "configuration": "./integrations/office-viewer/syntaxes/kotlin-language-configuration.json"
+      },
+      {
+        "id": "reg",
+        "aliases": [
+          "REG",
+          "reg"
+        ],
+        "extensions": [
+          ".reg",
+          ".REG"
+        ],
+        "configuration": "./integrations/office-viewer/syntaxes/reg-language-configuration.json"
+      },
+      {
+        "id": "toml",
+        "aliases": [
+          "TOML",
+          "Toml",
+          "toml"
+        ],
+        "extensions": [
+          ".toml"
+        ],
+        "configuration": "./integrations/office-viewer/syntaxes/toml-language-configuration.json"
+      },
+      {
+        "id": "kusto",
+        "aliases": [
+          "Kusto",
+          "kusto",
+          "KQL",
+          "kql"
+        ],
+        "extensions": [
+          ".csl",
+          ".kusto",
+          ".kql"
+        ],
+        "configuration": "./integrations/office-viewer/syntaxes/kusto-language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "nginx",
+        "scopeName": "source.nginx",
+        "path": "./integrations/office-viewer/syntaxes/nginx.tmLanguage",
+        "embeddedLanguages": {
+          "meta.embedded.block.lua": "lua"
+        }
+      },
+      {
+        "language": "kotlin",
+        "scopeName": "source.kotlin",
+        "path": "./integrations/office-viewer/syntaxes/kotlin.tmLanguage.json"
+      },
+      {
+        "language": "reg",
+        "scopeName": "source.reg",
+        "path": "./integrations/office-viewer/syntaxes/reg.tmLanguage"
+      },
+      {
+        "language": "toml",
+        "scopeName": "source.toml",
+        "path": "./integrations/office-viewer/syntaxes/toml.tmLanguage.json"
+      },
+      {
+        "language": "kusto",
+        "scopeName": "source.kusto",
+        "path": "./integrations/office-viewer/syntaxes/kusto.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "One Dark Modern",
+        "uiTheme": "vs-dark",
+        "path": "./integrations/office-viewer/theme/onedark-modern.json"
+      },
+      {
+        "label": "One Dark Modern Classic",
+        "uiTheme": "vs-dark",
+        "path": "./integrations/office-viewer/theme/onedark-modern-classic.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "file-editor-material-icon-theme",
+        "label": "Material Icon Theme (VSCode File Editor)",
+        "path": "./integrations/office-viewer/theme/material-icons.json",
+        "_watch": true
       }
     ]
   },
   "scripts": {
     "test": "node --test",
-    "package": "vsce package"
+    "package": "vsce package",
+    "setup": "npm ci --prefix integrations/office-viewer && npm ci --prefix integrations/image-details",
+    "build": "npm run build --prefix integrations/office-viewer && npm run build --prefix integrations/image-details && node scripts/third-party-notices.mjs",
+    "vscode:prepublish": "npm run build"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
@@ -118,6 +671,13 @@
     "html editor",
     "remote ssh",
     "powerpoint",
-    "pptx"
+    "pptx",
+    "markdown",
+    "word",
+    "excel",
+    "pdf",
+    "image metadata",
+    "archive",
+    "parquet"
   ]
 }
