@@ -1,95 +1,79 @@
 # File Viewer and Editor
 
-**[在 VS Code 插件市场安装 File Viewer and Editor](https://marketplace.visualstudio.com/items?itemName=pengsen.vscode-visual-html-designer)**
+**[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=pengsen.vscode-visual-html-designer)** · English · [简体中文](https://github.com/mapengsen/File-Viewer-and-Editor/blob/main/README.zh-CN.md)
 
-**免费，永久免费。** 扩展的文件预览和编辑功能无需订阅、激活码或登录。
+**Free, forever.**
 
-在 VS Code 中打开、预览和编辑网页、演示文稿、文档、表格、图片及其他文件。支持桌面 VS Code 和 Remote SSH 工作区。
+Open, preview, and edit web pages, presentations, documents, spreadsheets, images, and more in desktop VS Code and Remote SSH workspaces.
 
-## 支持的文件
+## Supported files
 
-| 类型 | 格式与操作 |
+| Type | Formats and capabilities |
 | --- | --- |
-| 网页 | `.html`、`.htm` 可视化编辑，`.xhtml` 预览 |
-| 演示文稿 | `.pptx` 可视化编辑，`.pptm` 预览 |
-| 文档 | `.md`、`.markdown` 所见即所得编辑，`.docx`、`.dotx` 编辑 |
-| 表格与数据 | `.xlsx`、`.xls`、`.ods`、`.csv`、`.tsv` 表格编辑，`.xlsm` 可查看和改动网格并另存为 `.xlsx`，`.parquet` 可浏览和编辑支持的列 |
-| 阅读 | `.pdf`、`.epub` |
-| 图片详情 | `.png`、`.jpg`、`.jpeg`、`.gif`、`.bmp`、`.webp`、`.svg`、`.ico`、`.apng`、`.cur`、`.pjpeg`、`.pjp`、`.tif`、`.tiff`、`.heic`、`.heif` |
-| 设计文件 | `.svg` 源码编辑和预览，`.xmind` 导图编辑，`.psd`、`.icns` 预览 |
-| 字体 | `.ttf`、`.otf`、`.woff`、`.woff2` |
-| 压缩包 | `.zip`、`.rar`、`.7z`、`.tar`、`.tar.gz`、`.tgz`、`.jar`、`.apk`、`.vsix`、`.crx` 浏览与解包 |
+| Web pages | Visually edit `.html` and `.htm`. Preview `.xhtml`. |
+| Presentations | Visually edit `.pptx`. Preview `.pptm`. |
+| Documents | Visually edit Markdown (`.md`, `.markdown`) and Word (`.docx`, `.dotx`). |
+| Spreadsheets and data | Edit `.xlsx`, `.xls`, `.ods`, `.csv`, and `.tsv`. View and edit `.xlsm` grids and export a copy as `.xlsx`. Browse `.parquet` files and edit supported columns. |
+| Reading | View `.pdf` and `.epub`. |
+| Image details | `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp`, `.svg`, `.ico`, `.apng`, `.cur`, `.pjpeg`, `.pjp`, `.tif`, `.tiff`, `.heic`, and `.heif`. |
+| Design files | Edit and preview SVG source, edit XMind mind maps, and preview `.psd` and `.icns`. |
+| Fonts | Preview `.ttf`, `.otf`, `.woff`, and `.woff2`. |
+| Archives | Browse and extract `.zip`, `.rar`, `.7z`, `.tar`, `.tar.gz`, `.tgz`, `.jar`, `.apk`, `.vsix`, and `.crx`. |
 
-在 VS Code 的资源管理器中右键文件，使用 **打开方式…** 切换编辑器。SVG 可在 **图片详情** 和 **SVG Editor** 之间切换。图片详情提供缩放、元数据和 EXIF、JSON、复制字段、调整大小和清理元数据。调整大小和清理元数据可用于界面中显示对应按钮的格式，保存前会保留备份。
+Right-click a file in Explorer and select **Open With…** to choose an editor. For SVG, choose between **Image Details** and **SVG Editor**. Image Details provides zoom, metadata, EXIF, JSON, field copying, resizing, and metadata removal. Formats that support resizing or metadata removal show the corresponding buttons. These operations save a backup first.
 
-Markdown 支持源码和可视化模式、目录、表格、公式和图表，以及导出 HTML、DOCX 和 PDF。Markdown 导出 PDF 使用工作区主机上的 Chromium，可通过 `fileEditor.chromiumPath` 指定。
+The Markdown editor offers source and visual modes, an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 
-## 安装
+## Installation
 
-在扩展视图搜索 **File Viewer and Editor**，或在 VS Code 快速打开窗口运行 `ext install pengsen.vscode-visual-html-designer`。使用 Remote SSH 时，在已连接的窗口选择将扩展安装到远程主机。
+Search for **File Viewer and Editor** in the Extensions view or run `ext install pengsen.vscode-visual-html-designer` from Quick Open. For Remote SSH, install the extension on the remote host from the connected VS Code window.
 
-### 使用 VSIX 安装到 Remote SSH 服务器
+### Install a VSIX on a Remote SSH host
 
-1. 在 VS Code 连接 Remote SSH 主机，打开服务器上的项目目录。
-2. 在已连接的远程窗口打开扩展视图，选择 **Views and More Actions → Install from VSIX...**，选中发布包。确认扩展出现在 **SSH: 主机名** 下。
-3. 如果使用服务器终端安装，可先把 VSIX 上传至服务器，再在 VS Code 远程集成终端运行 `code --install-extension ./file-viewer-and-editor-0.3.3.vsix`。
+1. Connect to the SSH host in VS Code and open your project folder.
+2. In the Extensions view, choose **Views and More Actions → Install from VSIX…** and select the [latest VSIX](https://github.com/mapengsen/File-Viewer-and-Editor/releases/latest). Check that the extension appears under **SSH: hostname**.
+3. To install from the server terminal, upload the VSIX and run `code --install-extension <path-to-vsix>` in the remote integrated terminal.
 
-扩展进程在工作区所在的主机运行，可视化界面由桌面 VS Code 显示。打印时通过 VS Code 的端口转发打开浏览器。
+The extension runs on the workspace host and displays its editors in desktop VS Code. Printing opens a browser through VS Code port forwarding.
 
-## 标题快捷键
+## Heading shortcuts
 
-在 HTML 或 PowerPoint 的编辑画布中，将光标放在段落里，按 `Ctrl+Alt+1` 到 `Ctrl+Alt+6` 可应用对应级别的标题。再按一次相同的组合键可恢复正文。HTML 使用 H1 到 H6 标签，PowerPoint 使用对应的加粗字号。
+In the HTML or PowerPoint canvas, place the cursor in a paragraph and press `Ctrl+Alt+1` through `Ctrl+Alt+6` to apply the corresponding heading level. Press the same shortcut again to restore body text. HTML uses H1 through H6 tags. PowerPoint applies the corresponding bold font size.
 
-## 编辑 PowerPoint
+## Edit PowerPoint
 
-1. 在资源管理器右键单击 `.pptx`，选择 **PowerPoint Editor: Open Presentation**。也可以从 **打开方式…** 中选择 **PowerPoint Editor**。
-2. 上下滚动左侧缩略图并点击切换幻灯片，也可以用方向键或 Page Up / Page Down 翻页。
-3. 单击画布中的标题、正文或表格文字，即可在光标处输入、删除、粘贴或换行。用顶部工具栏调整光标所在段落的字体、字号、粗体、斜体、下划线、删除线、颜色、高亮和对齐。**Edit text** 可打开侧栏文字字段。
-4. 使用 **Save** 或 VS Code 的保存快捷键把文字和样式写回原 `.pptx`。可通过 VS Code 撤销、重做或另存为。
+1. Right-click a `.pptx` file and select **PowerPoint Editor: Open Presentation**, or choose **PowerPoint Editor** under **Open With…**.
+2. Use the thumbnails, arrow keys, or Page Up and Page Down to switch slides.
+3. Click a heading, paragraph, or table cell to edit it in place. The toolbar controls font, size, bold, italic, underline, strikethrough, color, highlighting, and alignment. **Edit text** opens the text fields in the side panel.
+4. Use **Save** or the VS Code save shortcut to write your edits to the original `.pptx`. The editor supports Undo, Redo, and Save As.
 
-底栏支持滑块、加减按钮和 **Fit**。点击百分比可恢复到 100%，也可以在幻灯片画布上按住 Ctrl（macOS 为 Command）滚动鼠标滚轮缩放。
+Use the bottom toolbar to zoom or fit the slide. Click the percentage to reset to 100%, or hold Ctrl (Command on macOS) and scroll over the canvas.
 
-- 顶部 **Insert** 可插入文本框、矩形、圆角矩形、圆、椭圆、三角形、菱形和右箭头。选择后单击放置，或拖动指定大小。
-- 双击幻灯片空白处会新建文本框并立即进入输入。顶部还支持增减字号、上下标、项目符号、数字编号、缩进和行距。
-- 点顶部 **Select** 显示对象边界，拖动框住要选中的对象，或在 **Objects** 列表勾选。可批量删除空文本框、隐藏对象和普通形状，按 **Delete** 或点顶部 **Delete** 即可删除，支持撤销。
+- **Insert** offers text boxes, rectangles, rounded rectangles, circles, ellipses, triangles, diamonds, and right arrows. Click to place the shape or drag to size it.
+- Double-click blank space on a slide to add a text box and start typing. The toolbar also offers font size adjustments, superscript, subscript, bullets, numbering, indentation, and line spacing.
+- Use **Select** to show object boundaries and drag to select objects, or select them in **Objects**. Press Delete to remove selected shapes, empty text boxes, or hidden objects. Undo restores them.
 
-幻灯片画布用于定位文字，复杂图表、动画和母版效果请在 PowerPoint 中查看。编辑器保留原文稿中的这些内容以及备注和媒体文件。旧版 `.ppt` 请先用 PowerPoint 或 LibreOffice 另存为 `.pptx`。
+For complex charts, animations, and slide master effects, use PowerPoint. The editor preserves those presentation parts, notes, and media. Convert legacy `.ppt` files to `.pptx` in PowerPoint or LibreOffice.
 
-## 编辑 HTML
+## Edit HTML
 
-- 在资源管理器右键单击 `.html` 或 `.htm`，选择 **打开方式… → File Viewer and Editor (HTML)**。要设为默认，选择同一列表里的 **配置默认编辑器…**，再选 **File Viewer and Editor (HTML)**。
-- 打开 HTML 文件，点击编辑器右上角的预览按钮，或执行 **HTML Editor: Open Design View**。设计视图默认最大化。
-- 在 HTML 可视化编辑器中按 `Shift+Alt+C` 可复制当前文件路径。
-- 按 `Ctrl+F` 打开浮动查找框。用 **Aa** 区分大小写、**W** 匹配全词、**.*** 使用正则表达式、**R** 显示替换。按 `Enter` 跳到下一处，`Shift+Enter` 跳到上一处，`Esc` 关闭查找。
-- 点击画布即可编辑。工具栏支持段落样式、字体、字号、文本格式、对齐、列表、颜色、插入链接、图片、媒体、表格和符号。
-- 将鼠标移到段落或标题上，或把光标放进去，点击左侧的 **+** 可在该段下方插入空白段落并开始输入。
-- 从 HTML 画布复制文字会保留原来的字体、字号、颜色和强调格式。从其他应用粘贴富文本时沿用当前位置的字体、字号和颜色，同时保留段落、列表、表格及加粗、斜体等格式。
-- 从 Markdown 源码复制内容并粘贴到 HTML 正文时，会自动转换为可编辑的标题、引用、列表、表格和行内格式。
-- 点击网格图标并输入总行数和列数可插入表格。新表格的首行是灰底居中表头，单元格使用细灰边框。
-- 点进单元格即可编辑文字。点击单元格里的 **⋯** 或右键打开表格菜单，可在上下插行、左右插列、删除所在行列，或调整整行整列的文字对齐。
-- 点击工具栏的 **</>** 插入代码块，可填写语言标签并保留代码缩进与换行。选中的文字会填入代码框。将光标放进已插入的代码块，再点 **</>** 可以修改内容和语言。
-- 将鼠标移到代码块上，或把光标放进去，可以用右上角的按钮复制代码或删除整个代码块。
-- 段落图标显示光标所在的标题级别。点击图标可选择 H1 至 H6 或 Normal，同时修改段落标签、字号和粗细。
-- 工具栏末尾的统一标题图标会把当前页面所有 H1 至 H5 的字号和粗细统一为插件对应级别的样式，并把标题文字设为紫色（`#956FE7`）。
-- 点击字号图标并选择 **Custom…** 可输入像素字号。选中文字时应用到选区，光标停在段落里时应用到当前段落。
-- 左侧目录按正文顺序列出 H1 至 H6，并根据级别嵌套。点击标题可跳到正文，点击箭头可折叠子标题，工具栏左侧的目录按钮可收起整个侧栏。
-- 目录会高亮编辑光标所在的章节。子标题被折叠时会高亮可见的上级章节。
-- 左右拖动目录和正文之间的分隔线可以调整目录宽度。分隔线获得焦点后也可以用左右方向键调整。
-- 目录默认显示 H1 至 H3。用目录按钮旁的筛选图标可调整显示层级，选择会记到下次打开 HTML。
-- 单击目录中的页内链接即可跳到对应标题。
-- HTML 默认以 85% 显示。在画布上按住 Shift 滚动鼠标滚轮可缩放页面。底栏支持直接输入百分比、拖动滑块和加减。点击重置图标可恢复到 85%。
-- 点击工具栏上的字体颜色或文字背景色图标可打开色板。两种色板的最后一行提供标题紫色（`#956FE7`）。点击色块或输入完整的六位十六进制色值后立即应用。
-- 底栏的 **HTML** 打开正文 HTML 编辑框，**Full screen** 切换最大化和并排布局，**Print / PDF** 打开浏览器的打印对话框。
-- `htmlDesign.syncDelay` 可以调整可视化修改写回源码的延时，默认 300 毫秒。
-- 静态页面会加载文档头部的样式以及相对路径资源。画布与打印视图禁用页面自身的脚本。
-- Codex、Claude 或其他编辑器修改 HTML 后，已打开的画布和目录会自动刷新，并尽量保留原滚动位置。
-- 关闭 HTML 标签页后重新打开，可视化编辑器会恢复该文件上次的滚动位置。
-- 源码在可视编辑尚未同步时被修改，设计视图会保留草稿。可以复制草稿，再重新加载最新源码。
+- Right-click a `.html` or `.htm` file and select **Open With… → File Viewer and Editor (HTML)**. To make it the default, choose **Configure Default Editor…** from the same menu.
+- From the HTML source editor, click the preview icon or run **HTML Editor: Open Design View**. Design View opens maximized.
+- Press `Shift+Alt+C` to copy the current file path. Press `Ctrl+F` for floating Find and Replace. **Aa** toggles case sensitivity, **W** matches whole words, **`.*`** uses a regular expression, and **R** opens Replace. Use Enter and Shift+Enter to navigate matches and Esc to close.
+- Click the canvas to edit. The toolbar supports paragraph styles, fonts, font sizes, alignment, lists, colors, links, images, media, tables, and symbols. Use **+** next to a paragraph or heading to insert a blank paragraph below it.
+- Copying from the canvas preserves font, size, color, and emphasis. Rich text pasted from other apps adopts the destination font, size, and color while keeping structure and emphasis. Pasted Markdown source becomes editable headings, quotes, lists, tables, and inline formatting.
+- Use the table icon to specify rows and columns. New tables use a centered gray header row and thin gray borders. Click a cell to edit it, or use its **⋯** or context menu to insert, delete, or align rows and columns.
+- Use **</>** to insert or edit a code block with a language label. Selected text is filled in automatically. Hover over or focus a code block to reveal its copy and delete buttons.
+- The paragraph control shows the current heading level and lets you select H1 through H6 or Normal. The final toolbar control standardizes H1 through H5 across the page and applies purple (`#956FE7`). Use **Custom…** in the font size menu to enter a pixel size.
+- The outline lists headings in document order, highlights the section containing the cursor, and jumps to a heading when clicked. Collapse sections with the arrows or hide the outline with the toolbar button. Drag the divider or focus it and use the arrow keys to resize it. The default depth is H3, and the depth filter remembers your selection.
+- HTML opens at 85% zoom. Hold Shift and scroll over the canvas, or use the bottom zoom controls. Enter a percentage directly or reset to 85%. The font and highlight palettes apply a swatch or a complete six-digit hex color immediately.
+- The bottom toolbar provides **HTML** for editing body source, **Full screen** for switching layout, and **Print / PDF** for browser printing. The `htmlDesign.syncDelay` setting controls the delay before visual edits are written to source. It defaults to 300 ms.
+- The canvas loads the page’s styles and relative assets with page scripts disabled. External edits refresh the canvas and outline while keeping the scroll position where possible. Reopening a file restores its last position. If the source changes during a pending visual edit, the editor keeps the draft so you can copy it before reloading.
 
-## 开发
+## Development
 
-使用 Node.js 22.12 或更新版本。在此目录运行 `npm ci`、`npm run setup` 和 `npm run build`，再按 F5 启动扩展开发宿主。运行 `npm test` 执行测试，运行 `npm run package` 生成 VSIX。
+Use Node.js 22.12 or newer. Run `npm ci`, `npm run setup`, and `npm run build`, then press F5 to start the extension development host. Run `npm test` for tests and `npm run package` to build a VSIX.
 
-## 第三方组件
+## Third-party components
 
-办公文件编辑和预览集成自 Office Viewer，图片详情集成自 Image Details。源码来源及附带资源的许可见 [第三方声明](THIRD_PARTY_NOTICES.md)。
+Office file editing and previews are integrated from Office Viewer. Image Details is integrated from Image Details. See the [third-party notices](THIRD_PARTY_NOTICES.md) for source and license information.
