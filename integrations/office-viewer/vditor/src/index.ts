@@ -15,7 +15,7 @@ import { input as irInput } from "./ts/ir/input";
 import { processAfterRender } from "./ts/ir/process";
 import { getHTML } from "./ts/markdown/getHTML";
 import { getMarkdown } from "./ts/markdown/getMarkdown";
-import { applyInlineColor } from "./ts/markdown/inlineColors";
+import { applyInlineColor, clearInlineFormatting, getInlineColors } from "./ts/markdown/inlineColors";
 import { setLute } from "./ts/markdown/setLute";
 import { Outline } from "./ts/outline/index";
 import { Tip } from "./ts/tip/index";
@@ -329,6 +329,14 @@ class Vditor {
 
     public applyTextColor(range: Range, property: "color" | "background-color", color: string) {
         return applyInlineColor(this.vditor, range, property, color);
+    }
+
+    public getTextColors(range?: Range) {
+        return getInlineColors(this.vditor, range);
+    }
+
+    public clearTextFormatting(range: Range) {
+        return clearInlineFormatting(this.vditor, range);
     }
 
     /** 删除选中内容 */

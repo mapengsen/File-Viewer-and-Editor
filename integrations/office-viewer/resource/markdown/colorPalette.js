@@ -7,6 +7,36 @@ const swatches = [
     '#956fe7',
 ];
 
+const colorButtons = [
+    {name: 'font-color', property: 'color', labels: ['Font color', '字体颜色'], icon: 'A', initial: '#3877d6'},
+    {name: 'background-color', property: 'background-color', labels: ['Text background color', '文字背景色'], icon: '◆', initial: '#ffe599'},
+];
+
+const selectedRange = () => {
+    const selection = document.getSelection();
+    return selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined;
+};
+
+export function bindColorControls(editor) {
+    const toolbar = editor.vditor.toolbar.element;
+    const buttons = colorButtons.map(control => ({
+        ...control, button: toolbar.querySelector('[data-type="' + control.name + '"]'),
+    }));
+    for (const {button} of buttons) {
+        button.setAttribute('aria-expanded', 'false');
+        button.addEventListener('mousedown', event => event.preventDefault());
+    }
+    toolbar.querySelector('[data-type="clear-formatting"]').addEventListener('mousedown', event => event.preventDefault());
+    const update = () => {
+        const colors = editor.getTextColors(selectedRange());
+        for (const {button, initial, property} of buttons) {
+            button.style.setProperty('--mark-color', colors[property] || initial);
+        }
+    };
+    document.addEventListener('selectionchange', update);
+    update();
+}
+
 export function createColorControls(getEditor, language) {
     const zh = language?.toLowerCase().startsWith('zh');
     let closePalette;
@@ -17,7 +47,7 @@ export function createColorControls(getEditor, language) {
         if (wasOpen) return;
         const editor = getEditor();
         const selection = document.getSelection();
-        const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined;
+        const range = selectedRange();
         const editable = editor.vditor[editor.vditor.currentMode].element;
         if (!range || range.collapsed || !editable.contains(range.commonAncestorContainer)) {
             editor.tip(zh ? '请先选中要设置颜色的文字。' : 'Select the text you want to color first.');
@@ -31,6 +61,9 @@ export function createColorControls(getEditor, language) {
         const preview = document.createElement('div');
         preview.className = 'markdown-color-preview';
         preview.textContent = selection.toString().trim().slice(0, 80);
+        const colors = editor.getTextColors(range);
+        if (colors.color) preview.style.color = colors.color;
+        if (colors['background-color']) preview.style.backgroundColor = colors['background-color'];
         const grid = document.createElement('div');
         grid.className = 'markdown-color-swatches';
         const input = document.createElement('input');
@@ -81,13 +114,24 @@ export function createColorControls(getEditor, language) {
         }, {signal: events.signal});
         window.addEventListener('resize', () => closePalette?.(), {signal: events.signal});
     };
-    return [
-        {name: 'font-color', property: 'color', label: zh ? '字体颜色' : 'Font color', icon: 'symbol-color'},
-        {name: 'background-color', property: 'background-color', label: zh ? '文字背景色' : 'Text background color', icon: 'paintcan'},
-    ].map(({name, property, label, icon}) => ({
+    const controls = colorButtons.map(({name, property, labels, icon}) => ({
         name,
-        tip: label,
-        icon: '<span class="codicon codicon-' + icon + '" aria-hidden="true"></span>',
-        click: event => open(event, property, label),
+        tip: labels[zh ? 1 : 0],
+        icon: '<span class="markdown-color-icon" aria-hidden="true">' + icon + '</span>',
+        click: event => open(event, property, labels[zh ? 1 : 0]),
     }));
+    controls.push({
+        name: 'clear-formatting',
+        tip: zh ? '清除格式' : 'Clear formatting',
+        icon: '<span aria-hidden="true">Clear</span>',
+        click: () => {
+            closePalette?.();
+            const range = selectedRange();
+            const editor = getEditor();
+            if (!range || !editor.clearTextFormatting(range)) {
+                editor.tip(zh ? '请先选中要清除格式的文字。' : 'Select the text you want to clear first.');
+            }
+        },
+    });
+    return controls;
 }

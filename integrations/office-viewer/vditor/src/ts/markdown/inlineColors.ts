@@ -3,7 +3,8 @@ import {recordHistoryChange, recordHistoryPosition} from "../util/instantHistory
 const colorAttribute = "data-file-editor-color";
 const colorSelector = "[" + colorAttribute + "]";
 const hex = /^#[0-9a-f]{6}$/i;
-const colorSpan = /<span style="((?:(?:color|background-color):#[0-9a-f]{6};?){1,2})">([^<>]*)<\/span>/gi;
+const colorSpan = /<span\s+style\s*=\s*(["'])([^"'<>]*)\1\s*>([^<>]*)<\/span\s*>/gi;
+const colorValue = /^(?:#[0-9a-f]{3,8}|[a-z]+|(?:rgb|rgba|hsl|hsla)\([\d.%+\-/ ,]+\))$/i;
 const literalContext = "pre, code, [data-type='code-block'], [data-type='html-block']";
 
 type ColorProperty = "color" | "background-color";
@@ -25,15 +26,30 @@ function textNodes(root: Node): Text[] {
     return nodes;
 }
 
-function colorsFor(node: Text): Colors {
+function parseColorStyle(style: string): Colors | undefined {
     const colors: Colors = {};
-    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-        if (!parent.hasAttribute(colorAttribute)) continue;
-        for (const part of (parent.getAttribute("style") || "").split(";")) {
-            const [property, value] = part.split(":").map(item => item.trim());
-            if ((property === "color" || property === "background-color") && !colors[property] && hex.test(value)) {
-                colors[property] = value;
-            }
+    for (const declaration of style.split(";")) {
+        if (!declaration.trim()) continue;
+        const match = declaration.match(/^\s*(color|background-color|background)\s*:\s*(.*?)\s*$/i);
+        if (!match) return;
+        const name = match[1].toLowerCase();
+        const property = name === "color" ? "color" : "background-color";
+        const value = match[2].toLowerCase();
+        if (!colorValue.test(value) || !CSS.supports(property, value)) return;
+        colors[property] = value;
+    }
+    return colors;
+}
+
+function colorsFor(node: Node): Colors {
+    const colors: Colors = {};
+    for (let parent = node.nodeType === Node.ELEMENT_NODE ? node as HTMLElement : node.parentElement; parent; parent = parent.parentElement) {
+        const style = parent.getAttribute(colorAttribute);
+        if (!style) continue;
+        const own = parseColorStyle(style);
+        if (!own) continue;
+        for (const property of ["color", "background-color"] as const) {
+            if (own[property]) colors[property] ??= own[property];
         }
     }
     return colors;
@@ -43,10 +59,15 @@ function styleText(colors: Colors): string {
     return Object.entries(colors).map(([property, value]) => property + ":" + value).join(";");
 }
 
+function setColorStyle(span: HTMLElement, style: string) {
+    // An input pass strips transient inline styles before the editor DOM is rebuilt.
+    span.setAttribute(colorAttribute, style);
+    span.setAttribute("style", style);
+}
+
 function colorElement(style: string): HTMLSpanElement {
     const span = document.createElement("span");
-    span.setAttribute(colorAttribute, "");
-    span.setAttribute("style", style);
+    setColorStyle(span, style);
     return span;
 }
 
@@ -70,8 +91,11 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
         return token;
     };
     if (input === "markdown") {
-        value = value.replace(colorSpan, (source, style: string, encoded: string) =>
-            protect(source, style, editorTemplate(encoded).content.textContent || ""));
+        value = value.replace(colorSpan, (source, _quote: string, style: string, encoded: string) => {
+            const colors = parseColorStyle(style);
+            const normalized = colors && styleText(colors);
+            return normalized ? protect(source, normalized, editorTemplate(encoded).content.textContent || "") : source;
+        });
     } else {
         const template = editorTemplate(value);
         for (const node of textNodes(template.content)) {
@@ -133,48 +157,132 @@ export function bindInlineColorRendering(lute: Lute) {
     for (const method of ["VditorDOM2HTML", "VditorIRDOM2HTML"] as const) wrap(method, "editor", "html");
 }
 
-export function applyInlineColor(vditor: IVditor, range: Range, property: ColorProperty, value: string): boolean {
-    if (range.collapsed || !hex.test(value)) return false;
-    const editor = vditor[vditor.currentMode].element;
-    if (!editor.contains(range.commonAncestorContainer)) return false;
-    recordHistoryPosition(vditor);
-    const regions: Region[] = [];
-    for (const text of textNodes(range.commonAncestorContainer.nodeType === Node.TEXT_NODE
-        ? range.commonAncestorContainer.parentNode ?? editor : range.commonAncestorContainer)) {
-        const blocked = text.parentElement?.closest(
-            literalContext + ", [contenteditable='false'], .vditor-ir__marker, .vditor-ir__preview"
-        );
-        if (!range.intersectsNode(text) || (blocked && blocked !== editor && editor.contains(blocked))) continue;
-        const left = text === range.startContainer ? range.startOffset : 0;
-        const right = text === range.endContainer ? range.endOffset : text.length;
-        const selected = text.data.slice(left, right);
-        const visible = selected.replace(/^[\s\u200b]+|[\s\u200b]+$/g, "");
-        if (!visible) continue;
-        const start = left + selected.indexOf(visible);
-        regions.push({text, start, end: start + visible.length});
-    }
-    if (!regions.length) return false;
+const inlineFormat = [
+    colorSelector, "b", "strong", "i", "em", "s", "strike", "del", "u", "mark", "sub",
+    "sup:not([data-type='footnotes-ref'])",
+    ".vditor-ir__node[data-type='strong']", ".vditor-ir__node[data-type='em']",
+    ".vditor-ir__node[data-type='s']", ".vditor-ir__node[data-type='strike']",
+    ".vditor-ir__node[data-type='mark']",
+].join(", ");
+const editorMarkers = ".vditor-ir__marker, .vditor-ir__preview";
+const properties = ["color", "background-color"] as const;
 
-    const selection = document.createRange();
-    for (const [index, {text, start, end}] of regions.entries()) {
-        const colors = colorsFor(text);
-        colors[property] = value;
-        if (end < text.length) text.splitText(end);
-        const selected = start ? text.splitText(start) : text;
-        const parent = selected.parentElement;
-        if (parent?.hasAttribute(colorAttribute) && !parent.childElementCount && parent.textContent === selected.data) {
-            parent.setAttribute("style", styleText(colors));
-        } else {
-            const span = colorElement(styleText(colors));
-            selected.replaceWith(span);
-            span.append(selected);
-        }
-        if (index === 0) selection.setStart(selected, 0);
-        if (index === regions.length - 1) selection.setEnd(selected, selected.length);
+function selectedRegions(editor: HTMLElement, range: Range): Region[] {
+    const root = range.commonAncestorContainer;
+    const regions: Region[] = [];
+    for (const text of textNodes(root.nodeType === Node.TEXT_NODE ? root.parentNode ?? editor : root)) {
+        const blocked = text.parentElement?.closest(literalContext + ", [contenteditable='false'], " + editorMarkers);
+        if (!range.intersectsNode(text) || (blocked && blocked !== editor && editor.contains(blocked))) continue;
+        const start = text === range.startContainer ? range.startOffset : 0;
+        const end = text === range.endContainer ? range.endOffset : text.length;
+        if (end > start) regions.push({text, start, end});
     }
+    return regions;
+}
+
+export function getInlineColors(vditor: IVditor, range?: Range) {
+    const editor = vditor[vditor.currentMode].element;
+    if (!range || !editor.contains(range.commonAncestorContainer)) return {};
+    if (range.collapsed) return colorsFor(range.startContainer);
+    const colors = selectedRegions(editor, range).filter(({text, start, end}) =>
+        text.data.slice(start, end).replace(/\u200b/g, "").trim()
+    ).map(({text}) => colorsFor(text));
+    const first = colors[0];
+    if (!first) return {};
+    return Object.fromEntries(properties.map(property => [
+        property, colors.every(color => color[property] === first[property]) ? first[property] : "transparent",
+    ]));
+}
+
+function editSelection(vditor: IVditor, range: Range, transform: (text: Text) => void, trim = false): boolean {
+    const editor = vditor[vditor.currentMode].element;
+    if (range.collapsed || !editor.contains(range.commonAncestorContainer)) return false;
+    recordHistoryPosition(vditor);
+    const regions = selectedRegions(editor, range);
+    const selection = document.createRange();
+    let first: Text | undefined;
+    let last: Text | undefined;
+    for (const {text, start, end} of regions) {
+        const part = text.data.slice(start, end);
+        const visible = trim ? part.replace(/^[\s\u200b]+|[\s\u200b]+$/g, "") : part;
+        if (!visible) continue;
+        const left = start + (trim ? part.indexOf(visible) : 0);
+        const right = left + visible.length;
+        if (right < text.length) text.splitText(right);
+        const selected = left ? text.splitText(left) : text;
+        transform(selected);
+        first ??= selected;
+        last = selected;
+    }
+    if (!first || !last) return false;
+    selection.setStart(first, 0);
+    selection.setEnd(last, last.length);
     editor.focus({preventScroll: true});
     document.getSelection()?.removeAllRanges();
     document.getSelection()?.addRange(selection);
     recordHistoryChange(vditor);
     return true;
+}
+
+export function applyInlineColor(vditor: IVditor, range: Range, property: ColorProperty, value: string): boolean {
+    if (!hex.test(value)) return false;
+    return editSelection(vditor, range, selected => {
+        const colors = colorsFor(selected);
+        colors[property] = value;
+        const parent = selected.parentElement;
+        if (parent?.hasAttribute(colorAttribute) && !parent.childElementCount && parent.textContent === selected.data) {
+            setColorStyle(parent, styleText(colors));
+        } else {
+            const span = colorElement(styleText(colors));
+            selected.replaceWith(span);
+            span.append(selected);
+        }
+    }, true);
+}
+
+function isEditorMarker(node: Node): boolean {
+    return node instanceof Element && node.matches(editorMarkers);
+}
+
+function splitInlineElement(element: HTMLElement, center: Node): Node {
+    const siblings = Array.from(element.childNodes);
+    const index = siblings.indexOf(center as ChildNode);
+    const left = siblings.slice(0, index);
+    const right = siblings.slice(index + 1);
+    const wrap = (nodes: Node[]) => {
+        const copy = element.cloneNode(false) as HTMLElement;
+        copy.append(...left.filter(isEditorMarker).map(node => node.cloneNode(true)), ...nodes,
+            ...right.filter(isEditorMarker).map(node => node.cloneNode(true)));
+        return copy;
+    };
+
+    const remainder = (nodes: Node[]) => {
+        const content = nodes.filter(node => !isEditorMarker(node));
+        return content.some(node => node.nodeType === Node.ELEMENT_NODE || node.textContent?.replace(/\u200b/g, ""))
+            ? [wrap(content)] : content;
+    };
+
+    const before = remainder(left);
+    const after = remainder(right);
+    const replacement = element.matches(inlineFormat) ? center : wrap([center]);
+    element.replaceWith(...before, replacement, ...after);
+    return replacement;
+}
+
+export function clearInlineFormatting(vditor: IVditor, range: Range): boolean {
+    const editor = vditor[vditor.currentMode].element;
+    return editSelection(vditor, range, text => {
+        let outer: HTMLElement | undefined;
+        for (let element = text.parentElement; element && element !== editor; element = element.parentElement) {
+            if (element.matches(inlineFormat)) outer = element;
+        }
+        if (!outer) return;
+        // Split only the inline ancestors of this text slice so the surrounding formatting survives.
+        let center: Node = text;
+        while (center.parentElement) {
+            const parent = center.parentElement;
+            center = splitInlineElement(parent, center);
+            if (parent === outer) break;
+        }
+    });
 }

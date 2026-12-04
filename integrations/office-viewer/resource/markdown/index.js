@@ -1,7 +1,7 @@
 import { getToolbar, bindShortcut, createContextMenu, } from "./util.js";
 import { observeWorkspaceAbsoluteImages, createMarkdownValueReader, restoreWorkspaceBaseUrls, } from "./imagePath.js";
 import { mapVscodeLanguageToVditorLang } from "./lang.js";
-import { createColorControls } from "./colorPalette.js";
+import { bindColorControls, createColorControls } from "./colorPalette.js";
 import { bindLinkErrors } from "./linkError.js";
 
 handler.on("open", async (md) => {
@@ -110,10 +110,7 @@ handler.on("open", async (md) => {
     },
     after() {
       bindLinkErrors(handler, editor);
-      for (const button of editor.vditor.toolbar.element.querySelectorAll('[data-type="font-color"], [data-type="background-color"]')) {
-        button.setAttribute('aria-expanded', 'false');
-        button.addEventListener('mousedown', event => event.preventDefault());
-      }
+      bindColorControls(editor);
       const { viewerSettings } = md;
       observeWorkspaceAbsoluteImages(document.getElementById('vditor'), workspaceBaseUrl);
       if (viewerSettings?.enabled) {

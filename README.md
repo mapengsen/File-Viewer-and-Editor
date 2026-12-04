@@ -24,7 +24,7 @@ Right-click a file in Explorer and select **Open With…** to choose an editor. 
 
 The Markdown editor offers source and visual modes, an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 
-Select text in the Markdown editor to apply a font color or text background color from the toolbar. Pick a swatch or enter a six-digit hex value to apply it immediately. Colors are saved with the Markdown file.
+Drag to select text in the Markdown editor, including text that already has a color. The **A** and **◆** toolbar buttons show the selection's font and background colors. Pick a swatch or enter a six-digit hex value to recolor the selection, or click **Clear** to remove its inline formatting. Colors are saved with the Markdown file.
 
 ## Installation
 
