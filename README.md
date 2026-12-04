@@ -24,6 +24,8 @@ Right-click a file in Explorer and select **Open With…** to choose an editor. 
 
 The Markdown editor offers source and visual modes, an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 
+Select text in the Markdown editor to apply a font color or text background color from the toolbar. Pick a swatch or enter a six-digit hex value to apply it immediately. Colors are saved with the Markdown file.
+
 ## Installation
 
 Search for **File Viewer and Editor** in the Extensions view or run `ext install pengsen.vscode-visual-html-designer` from Quick Open. For Remote SSH, install the extension on the remote host from the connected VS Code window.

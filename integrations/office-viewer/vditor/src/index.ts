@@ -15,6 +15,7 @@ import { input as irInput } from "./ts/ir/input";
 import { processAfterRender } from "./ts/ir/process";
 import { getHTML } from "./ts/markdown/getHTML";
 import { getMarkdown } from "./ts/markdown/getMarkdown";
+import { applyInlineColor } from "./ts/markdown/inlineColors";
 import { setLute } from "./ts/markdown/setLute";
 import { Outline } from "./ts/outline/index";
 import { Tip } from "./ts/tip/index";
@@ -324,6 +325,10 @@ class Vditor {
 
     public toast(text: string, time = 4000, type: "success" | "error" = "success", position: "top-right" | "bottom-right" = "top-right") {
         showToast(this.vditor, text, time, type, position);
+    }
+
+    public applyTextColor(range: Range, property: "color" | "background-color", color: string) {
+        return applyInlineColor(this.vditor, range, property, color);
     }
 
     /** 删除选中内容 */

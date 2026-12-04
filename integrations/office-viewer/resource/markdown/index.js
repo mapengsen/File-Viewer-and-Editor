@@ -1,6 +1,7 @@
-import { getToolbar, bindShortcut, createContextMenu, setAIAvailable, } from "./util.js";
+import { getToolbar, bindShortcut, createContextMenu, } from "./util.js";
 import { observeWorkspaceAbsoluteImages, createMarkdownValueReader, restoreWorkspaceBaseUrls, } from "./imagePath.js";
 import { mapVscodeLanguageToVditorLang } from "./lang.js";
+import { createColorControls } from "./colorPalette.js";
 import { bindLinkErrors } from "./linkError.js";
 
 handler.on("open", async (md) => {
@@ -34,10 +35,7 @@ handler.on("open", async (md) => {
     mermaidTheme,
     lang: mapVscodeLanguageToVditorLang(language),
     tab: '\t',
-    toolbar: await getToolbar(rootPath, () => {
-      handler.emit('doSave', getMarkdownValue());
-      editor?.markSaved();
-    }),
+    toolbar: getToolbar(createColorControls(() => editor, language)),
     onAboutOpen: () => handler.emit('openAbout'),
 
     onLinkClick(payload, event) {
@@ -105,14 +103,6 @@ handler.on("open", async (md) => {
     onTelemetry(event, properties) {
 
     },
-    ai: {
-      onPolish(markdown, apply, options) {
-        handler.emit('aiPolish', { markdown, options })
-      },
-      onCancelPolish() {
-        handler.emit('aiPolishCancel')
-      }
-    },
     preview: {
       math: {
         macros: markdown?.math?.macros ?? {},
@@ -120,6 +110,10 @@ handler.on("open", async (md) => {
     },
     after() {
       bindLinkErrors(handler, editor);
+      for (const button of editor.vditor.toolbar.element.querySelectorAll('[data-type="font-color"], [data-type="background-color"]')) {
+        button.setAttribute('aria-expanded', 'false');
+        button.addEventListener('mousedown', event => event.preventDefault());
+      }
       const { viewerSettings } = md;
       observeWorkspaceAbsoluteImages(document.getElementById('vditor'), workspaceBaseUrl);
       if (viewerSettings?.enabled) {
@@ -170,21 +164,6 @@ handler.on("open", async (md) => {
         }
       })
 
-      handler.on("aiAvailable", (available) => {
-        setAIAvailable(available, editor)
-        if (available) {
-          handler.emit('queryVSCodeModels')
-        }
-      })
-      handler.on("vscodeModels", (models) => {
-        editor.setVSCodeModels(models)
-      })
-      handler.on('aiPolishChunk', (chunk) => {
-        editor.streamAIChunk(chunk)
-      })
-      handler.on('aiPolishEnd', () => {
-        editor.endAIStream()
-      })
       editor.restoreDocumentSession(true, !!shouldRestoreFocus)
       if (pendingFragment) {
         editor.scrollToBlock(pendingFragment);

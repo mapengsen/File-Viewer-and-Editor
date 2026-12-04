@@ -160,10 +160,6 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
     color: var(--ctx-icon-folder);
 }
 
-.vditor-context-menu__item[data-action="aiPolish"] .codicon {
-    color: var(--vscode-textLink-foreground, #4a90d9);
-}
-
 .vditor-context-menu__label {
     flex: 1;
     overflow: hidden;
@@ -236,4 +232,59 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
 
 .vditor-help-sponsor-text a:hover {
     text-decoration: underline;
+}
+
+.markdown-color-palette {
+    position: fixed;
+    z-index: 100;
+    box-sizing: border-box;
+    width: min(270px, calc(100vw - 12px));
+    padding: 10px;
+    border: 1px solid var(--vscode-editorWidget-border, #ccc);
+    border-radius: 10px;
+    background: var(--vscode-editorWidget-background, #fff);
+    color: var(--vscode-editorWidget-foreground, inherit);
+    box-shadow: 0 4px 16px var(--vscode-widget-shadow, #0003);
+}
+
+.markdown-color-preview {
+    overflow: hidden;
+    margin-bottom: 8px;
+    padding: 5px;
+    border: 1px solid var(--vscode-editorWidget-border, #ccc);
+    border-radius: 6px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.markdown-color-swatches {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 8px;
+}
+
+.markdown-color-swatches button {
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px solid #8885;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.markdown-color-swatches button:hover,
+.markdown-color-swatches button:focus-visible {
+    outline: 2px solid var(--vscode-focusBorder, #2684ff);
+    outline-offset: 1px;
+}
+
+.markdown-color-palette input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 5px;
+    border: 1px solid var(--vscode-input-border, #8885);
+    border-radius: 4px;
+    background: var(--vscode-input-background, #fff);
+    color: var(--vscode-input-foreground, inherit);
 }

@@ -24,6 +24,8 @@
 
 Markdown 支持源码和可视化模式、目录、表格、公式和图表，以及导出 HTML、DOCX 和 PDF。Markdown 导出 PDF 使用工作区主机上的 Chromium，可通过 `fileEditor.chromiumPath` 指定。
 
+在 Markdown 编辑器中选中文字，可从工具栏设置字体颜色或文字背景色。点击色块或输入六位十六进制色值即可应用，颜色会随 Markdown 文件保存。
+
 ## 安装
 
 在扩展视图搜索 **File Viewer and Editor**，或在 VS Code 快速打开窗口运行 `ext install pengsen.vscode-visual-html-designer`。使用 Remote SSH 时，在已连接的窗口选择将扩展安装到远程主机。

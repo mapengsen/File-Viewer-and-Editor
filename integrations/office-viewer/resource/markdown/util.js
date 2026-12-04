@@ -1,14 +1,8 @@
 import { createMarkdownValueReader } from "./imagePath.js";
 
-function loadRes(url) {
-    return fetch(url).then(r => r.text())
-}
-
 const isMac = navigator.userAgent.includes('Mac OS');
-const shortcutTip = isMac ? '⌘ ^ E' : 'Ctrl Alt E';
 
-export async function getToolbar(resPath, onSave = null) {
-    const codicon = (name) => `<span class="codicon codicon-${name}" aria-hidden="true"></span>`;
+export function getToolbar(colors) {
     return [
         'outline',
         "headings",
@@ -17,24 +11,7 @@ export async function getToolbar(resPath, onSave = null) {
         "strike",
         "link",
         "|",
-        {
-            name: 'edit-in-vscode',
-            tip: `Edit In VSCode (${shortcutTip})`,
-            className: 'right',
-            icon: codicon('vscode'),
-            click() {
-                handler.emit("editInVSCode", true)
-            }
-        },
-        {
-            name: 'save',
-            tip: 'Save',
-            className: 'right',
-            icon: codicon('save'),
-            click() {
-                onSave?.()
-            }
-        },
+        ...colors,
         'upload',
         "|",
         "editor-theme",
@@ -54,7 +31,6 @@ export async function getToolbar(resPath, onSave = null) {
         "redo",
         "|",
         "find",
-        "ai-settings",
         "settings"
     ]
 }
@@ -159,10 +135,6 @@ const copyPlainText = async (text) => {
     textarea.remove()
 }
 
-export const setAIAvailable = (available, editor) => {
-    editor?.setCopilotAvailable?.(available);
-}
-
 export const createContextMenu = (editor) => {
     const menu = document.getElementById('context-menu')
 
@@ -219,9 +191,6 @@ export const createContextMenu = (editor) => {
                 break
             case 'insertImage':
                 vscodeEvent.emit('insertImage')
-                break
-            case 'aiPolish':
-                editor.openAIPolishDialog()
                 break
         }
     })
