@@ -1,6 +1,7 @@
 import { markOutlineEditing } from "../outline/updateOutlineActive";
 import { isCmCodeBlock, isInsideCodeMirror } from "../codeBlock/codeMirrorManager";
 import { input as IRInput } from "../ir/input";
+import { paintPastedText } from "../markdown/inlineColors";
 import { processAfterRender } from "../ir/process";
 import { uploadFiles } from "../upload/index";
 import { setHeaders } from "../upload/setHeaders";
@@ -1700,6 +1701,7 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
     event.stopPropagation();
     event.preventDefault();
     clearPendingHistoryTimeout(vditor);
+    const insertPastedHTML = (html: string) => insertHTML(paintPastedText(vditor, html), vditor);
     let textHTML;
     let textPlain;
     let files;
@@ -1846,11 +1848,11 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
             if (vditor.currentMode === "ir") {
                 renderers.HTML2VditorIRDOM = { renderLinkDest };
                 vditor.lute.SetJSRenderers({ renderers });
-                insertHTML(vditor.lute.HTML2VditorIRDOM(tempElement.innerHTML), vditor);
+                insertPastedHTML(vditor.lute.HTML2VditorIRDOM(tempElement.innerHTML));
             } else if (vditor.currentMode === "wysiwyg") {
                 renderers.HTML2VditorDOM = { renderLinkDest };
                 vditor.lute.SetJSRenderers({ renderers });
-                insertHTML(vditor.lute.HTML2VditorDOM(tempElement.innerHTML), vditor);
+                insertPastedHTML(vditor.lute.HTML2VditorDOM(tempElement.innerHTML));
             }
             markOutlineEditing(vditor);
             vditor.outline.render(vditor);
@@ -1885,11 +1887,11 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
             if (vditor.currentMode === "ir") {
                 renderers.Md2VditorIRDOM = { renderLinkDest };
                 vditor.lute.SetJSRenderers({ renderers });
-                insertHTML(vditor.lute.Md2VditorIRDOM(textPlain), vditor);
+                insertPastedHTML(vditor.lute.Md2VditorIRDOM(textPlain));
             } else if (vditor.currentMode === "wysiwyg") {
                 renderers.Md2VditorDOM = { renderLinkDest };
                 vditor.lute.SetJSRenderers({ renderers });
-                insertHTML(vditor.lute.Md2VditorDOM(textPlain), vditor);
+                insertPastedHTML(vditor.lute.Md2VditorDOM(textPlain));
             }
             markOutlineEditing(vditor);
             vditor.outline.render(vditor);

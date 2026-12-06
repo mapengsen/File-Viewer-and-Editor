@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { handler, vscodeApi } from "../../util/vscode.ts";
 import { isVscodeEditorDark, observeVscodeThemeChange } from "../../util/vscodeTheme.ts";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent.ts";
+import { useFindShortcut } from "../../util/findShortcut";
 import './Excel.less';
 import { MIN_VIEW_COLS, MIN_VIEW_ROWS } from "./excel_meta.ts";
 import { detectCsvEncoding } from "./csvEncoding.ts";
@@ -283,6 +284,12 @@ function ExcelViewer() {
         }
     }, []);
 
+    const openFind = useCallback(() => {
+        setFindPanel('find');
+        findReplacePanelRef.current?.focusFindInput(true);
+    }, []);
+    useFindShortcut(openFind);
+
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
             if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
@@ -291,18 +298,6 @@ function ExcelViewer() {
                     void handleSaveAs();
                 } else {
                     void handleSave();
-                }
-                return;
-            }
-            if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF') {
-                e.preventDefault();
-                if (findPanelRef.current) {
-                    if (findPanelRef.current !== 'find') {
-                        setFindPanel('find');
-                    }
-                    findReplacePanelRef.current?.focusFindInput(true);
-                } else {
-                    setFindPanel('find');
                 }
                 return;
             }

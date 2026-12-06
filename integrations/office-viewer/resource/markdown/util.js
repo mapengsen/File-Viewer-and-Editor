@@ -1,4 +1,5 @@
 import { createMarkdownValueReader } from "./imagePath.js";
+import { stripImageRenderSources } from "./imageRenderSource.js";
 
 const isMac = navigator.userAgent.includes('Mac OS');
 
@@ -60,6 +61,7 @@ const getSelectedHtml = () => {
     for (let i = 0; i < selection.rangeCount; i++) {
         container.appendChild(selection.getRangeAt(i).cloneContents())
     }
+    stripImageRenderSources(container)
     return container.innerHTML
 }
 

@@ -1,5 +1,6 @@
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab } from '@codemirror/commands';
 import { html } from '@codemirror/lang-html';
+import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState } from '@codemirror/state';
 import {
     EditorView,
@@ -8,7 +9,8 @@ import {
     keymap,
     lineNumbers,
 } from '@codemirror/view';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useFindShortcut } from '../../util/findShortcut';
 import { svgEditorTheme, svgSyntaxHighlighting } from './svgCodeMirrorTheme';
 
 interface SvgCodeEditorProps {
@@ -32,6 +34,11 @@ export default function SvgCodeEditor({ value, onChange, lineWrap = false }: Svg
     const lineWrapCompartmentRef = useRef(new Compartment());
     const initialValueRef = useRef(value);
     const initialLineWrapRef = useRef(lineWrap);
+
+    useFindShortcut(useCallback(() => {
+        const view = viewRef.current;
+        if (view) openSearchPanel(view);
+    }, []));
 
     useEffect(() => {
         onChangeRef.current = onChange;
@@ -57,7 +64,8 @@ export default function SvgCodeEditor({ value, onChange, lineWrap = false }: Svg
                 EditorView.domEventHandlers({
                     keydown: handleTabKey,
                 }),
-                keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+                search({ top: true }),
+                keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
                 html(),
                 svgEditorTheme,
                 svgSyntaxHighlighting,

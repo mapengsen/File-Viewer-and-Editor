@@ -1,4 +1,5 @@
 import {recordHistoryChange, recordHistoryPosition} from "../util/instantHistory";
+import {getSelectionRangeInEditor} from "../util/selection";
 
 const colorAttribute = "data-file-editor-color";
 const colorSelector = "[" + colorAttribute + "]";
@@ -6,6 +7,8 @@ const hex = /^#[0-9a-f]{6}$/i;
 const colorSpan = /<span\s+style\s*=\s*(["'])([^"'<>]*)\1\s*>([^<>]*)<\/span\s*>/gi;
 const colorValue = /^(?:#[0-9a-f]{3,8}|[a-z]+|(?:rgb|rgba|hsl|hsla)\([\d.%+\-/ ,]+\))$/i;
 const literalContext = "pre, code, [data-type='code-block'], [data-type='html-block']";
+const red = "#ff0000";
+const redEditing = new WeakMap<IVditor, "on" | "release">();
 
 type ColorProperty = "color" | "background-color";
 type Colors = Partial<Record<ColorProperty, string>>;
@@ -166,6 +169,63 @@ const inlineFormat = [
 ].join(", ");
 const editorMarkers = ".vditor-ir__marker, .vditor-ir__preview";
 const properties = ["color", "background-color"] as const;
+const uncoloredInput = literalContext + ", [contenteditable='false'], [data-type='math-inline'], " + editorMarkers;
+
+function paintText(text: Text, property: ColorProperty, value: string) {
+    const colors = colorsFor(text);
+    if (colors[property] === value) return;
+    colors[property] = value;
+    const parent = text.parentElement;
+    if (parent?.hasAttribute(colorAttribute) && !parent.childElementCount && parent.textContent === text.data) {
+        setColorStyle(parent, styleText(colors));
+        return;
+    }
+    const span = colorElement(styleText(colors));
+    text.replaceWith(span);
+    span.append(text);
+}
+
+export function setRedEditing(vditor: IVditor, enabled: boolean) {
+    redEditing.set(vditor, enabled ? "on" : "release");
+}
+
+export function paintPastedText(vditor: IVditor, html: string) {
+    if (redEditing.get(vditor) !== "on") return html;
+    const template = editorTemplate(html);
+    for (const text of textNodes(template.content)) {
+        if (text.data.trim() && !text.parentElement?.closest(uncoloredInput)) {
+            paintText(text, "color", red);
+        }
+    }
+    return template.innerHTML;
+}
+
+export function paintTypedText(vditor: IVditor, value: string, inputType = "insertText") {
+    const mode = redEditing.get(vditor);
+    if (!mode || !value?.trim() || !["insertText", "insertReplacementText", "insertCompositionText"].includes(inputType)) return;
+    const editor = vditor[vditor.currentMode].element;
+    const range = getSelectionRangeInEditor(editor);
+    if (!range?.collapsed || !(range.startContainer instanceof Text)) return;
+    const text = range.startContainer;
+    const start = range.startOffset - value.length;
+    const blocked = text.parentElement?.closest(uncoloredInput);
+    if (start < 0 || text.data.slice(start, range.startOffset) !== value || (blocked && blocked !== editor)) return;
+    if (mode === "release") {
+        redEditing.delete(vditor);
+        if (colorsFor(text).color !== red) return;
+    } else if (colorsFor(text).color === red) {
+        return;
+    } else if (/^[#>*_~`|\[\]\\!+\-]+$/.test(value)) {
+        // Let Markdown markers reach the editor parser as literal text.
+        return;
+    }
+
+    if (range.startOffset < text.length) text.splitText(range.startOffset);
+    const inserted = start ? text.splitText(start) : text;
+    if (mode === "on") paintText(inserted, "color", red);
+    else releaseRed(inserted, editor);
+    document.getSelection()?.setPosition(inserted, inserted.length);
+}
 
 function selectedRegions(editor: HTMLElement, range: Range): Region[] {
     const root = range.commonAncestorContainer;
@@ -226,25 +286,14 @@ function editSelection(vditor: IVditor, range: Range, transform: (text: Text) =>
 
 export function applyInlineColor(vditor: IVditor, range: Range, property: ColorProperty, value: string): boolean {
     if (!hex.test(value)) return false;
-    return editSelection(vditor, range, selected => {
-        const colors = colorsFor(selected);
-        colors[property] = value;
-        const parent = selected.parentElement;
-        if (parent?.hasAttribute(colorAttribute) && !parent.childElementCount && parent.textContent === selected.data) {
-            setColorStyle(parent, styleText(colors));
-        } else {
-            const span = colorElement(styleText(colors));
-            selected.replaceWith(span);
-            span.append(selected);
-        }
-    }, true);
+    return editSelection(vditor, range, selected => paintText(selected, property, value), true);
 }
 
 function isEditorMarker(node: Node): boolean {
     return node instanceof Element && node.matches(editorMarkers);
 }
 
-function splitInlineElement(element: HTMLElement, center: Node): Node {
+function splitInlineElement(element: HTMLElement, center: Node, keepCenter = !element.matches(inlineFormat)): Node {
     const siblings = Array.from(element.childNodes);
     const index = siblings.indexOf(center as ChildNode);
     const left = siblings.slice(0, index);
@@ -264,9 +313,31 @@ function splitInlineElement(element: HTMLElement, center: Node): Node {
 
     const before = remainder(left);
     const after = remainder(right);
-    const replacement = element.matches(inlineFormat) ? center : wrap([center]);
+    const replacement = keepCenter ? wrap([center]) : center;
     element.replaceWith(...before, replacement, ...after);
     return replacement;
+}
+
+function releaseRed(text: Text, editor: HTMLElement) {
+    let outer: HTMLElement | undefined;
+    for (let element = text.parentElement; element && element !== editor; element = element.parentElement) {
+        if (parseColorStyle(element.getAttribute(colorAttribute) || "")?.color === red) outer = element;
+    }
+    if (!outer) return;
+    let center: Node = text;
+    while (center.parentElement) {
+        const parent = center.parentElement;
+        const colors = parseColorStyle(parent.getAttribute(colorAttribute) || "");
+        if (colors?.color === red) {
+            delete colors.color;
+            const style = styleText(colors);
+            center = splitInlineElement(parent, center, !!style);
+            if (style) setColorStyle(center as HTMLElement, style);
+        } else {
+            center = splitInlineElement(parent, center, true);
+        }
+        if (parent === outer) break;
+    }
 }
 
 export function clearInlineFormatting(vditor: IVditor, range: Range): boolean {

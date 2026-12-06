@@ -1594,6 +1594,7 @@ const PDFViewerApplication = {
       passive: false
     });
     window.addEventListener("click", webViewerClick);
+    document.addEventListener("keydown", webViewerFindKeyDown, true);
     window.addEventListener("keydown", webViewerKeyDown);
     window.addEventListener("resize", _boundEvents.windowResize);
     window.addEventListener("hashchange", _boundEvents.windowHashChange);
@@ -1694,6 +1695,7 @@ const PDFViewerApplication = {
     window.removeEventListener("visibilitychange", webViewerVisibilityChange);
     window.removeEventListener("wheel", webViewerWheel);
     window.removeEventListener("click", webViewerClick);
+    document.removeEventListener("keydown", webViewerFindKeyDown, true);
     window.removeEventListener("keydown", webViewerKeyDown);
     window.removeEventListener("resize", _boundEvents.windowResize);
     window.removeEventListener("hashchange", _boundEvents.windowHashChange);
@@ -2334,6 +2336,12 @@ function webViewerClick(evt) {
   }
 }
 
+function webViewerFindKeyDown(evt) {
+  if (evt.code === "KeyF" && (evt.ctrlKey || evt.metaKey) && !evt.altKey && !evt.shiftKey && !evt.isComposing) {
+    webViewerKeyDown(evt);
+  }
+}
+
 function webViewerKeyDown(evt) {
   if (PDFViewerApplication.overlayManager.active) {
     return;
@@ -2350,6 +2358,7 @@ function webViewerKeyDown(evt) {
       case 70:
         if (!PDFViewerApplication.supportsIntegratedFind) {
           PDFViewerApplication.findBar.open();
+          evt.stopPropagation();
           handled = true;
         }
 

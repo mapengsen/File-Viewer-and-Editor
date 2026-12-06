@@ -2,52 +2,50 @@ import {getEventName} from "../util/compatibility";
 import {FindBar} from "../ui/FindBar";
 import {MenuItem} from "./MenuItem";
 
+const findBars = new WeakMap<IVditor, FindBar>();
+
+export function openFind(vditor: IVditor, replace = false) {
+    let bar = findBars.get(vditor);
+    if (!bar) {
+        bar = new FindBar(vditor);
+        vditor.toolbar.element.appendChild(bar.element);
+        findBars.set(vditor, bar);
+    }
+
+    if (replace) {
+        if (bar.isVisible()) {
+            bar.focusReplaceInput();
+        } else {
+            bar.showReplace();
+        }
+    } else if (bar.isVisible()) {
+        bar.focusInput();
+    } else {
+        bar.show(true);
+    }
+}
+
 export class Find extends MenuItem {
     constructor(vditor: IVditor, menuItem: IMenuItem) {
         super(vditor, menuItem);
 
         const btn = this.element.children[0] as HTMLElement;
 
-        let findBar: FindBar | null = null;
-
-        const getOrCreateBar = () => {
-            if (!findBar) {
-                findBar = new FindBar(vditor);
-                vditor.toolbar.element.appendChild(findBar.element);
-            }
-            return findBar;
-        };
-
         btn.addEventListener(getEventName(), (e) => {
             e.preventDefault();
-            const bar = getOrCreateBar();
-            if (bar.isVisible()) {
-                bar.focusInput();
-            } else {
-                bar.show(true);
-            }
+            openFind(vditor);
         });
 
         document.addEventListener("keydown", (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === "f") {
                 e.preventDefault();
-                const bar = getOrCreateBar();
-                if (bar.isVisible()) {
-                    bar.focusInput();
-                } else {
-                    bar.show(true);
-                }
+                openFind(vditor);
                 return;
             }
 
             if ((e.ctrlKey || e.metaKey) && e.key === "r") {
                 e.preventDefault();
-                const bar = getOrCreateBar();
-                if (bar.isVisible()) {
-                    bar.focusReplaceInput();
-                } else {
-                    bar.showReplace();
-                }
+                openFind(vditor, true);
             }
         });
     }

@@ -257,11 +257,30 @@ class Presentation {
     this.deletions = new Set();
   }
 
-  slide(index, thumbnail = false) {
-    if (!Number.isInteger(index) || index < 0 || index >= this.slides.length) return undefined;
+  slideData(index) {
     const part = this.slides[index];
     if (!this.documents.has(part)) this.documents.set(part, this.readSlide(part));
-    const { objects, color } = this.documents.get(part);
+    return this.documents.get(part);
+  }
+
+  findText(query) {
+    const term = query.trim().toLowerCase();
+    const matches = [];
+    if (!term) return matches;
+    for (let index = 0; index < this.slides.length; index++) {
+      for (const object of this.slideData(index).objects) {
+        if (object.hidden || !object.node.parentNode) continue;
+        if (object.paragraphs.some(line => line.map(field => this.value(field.key) ?? field.fixed ?? '').join('').toLowerCase().includes(term))) {
+          matches.push({ index, id: object.id });
+        }
+      }
+    }
+    return matches;
+  }
+
+  slide(index, thumbnail = false) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.slides.length) return undefined;
+    const { objects, color } = this.slideData(index);
     const toView = field => field.key != null
       ? { key: field.key, value: thumbnail ? this.value(field.key).slice(0, 240) : this.value(field.key), style: this.style(field) }
       : { value: field.fixed };

@@ -26,6 +26,10 @@ The Markdown editor offers source and visual modes, an outline, tables, formulas
 
 Drag to select text in the Markdown editor, including text that already has a color. The **A** and **◆** toolbar buttons show the selection's font and background colors. Pick a swatch or enter a six-digit hex value to recolor the selection, or click **Clear** to remove its inline formatting. Colors are saved with the Markdown file.
 
+Turn on **Red** in the Markdown toolbar to color new, pasted, and replacement text red. Turn it off to resume regular typing. Open Markdown editors also refresh local images when the underlying file is changed or replaced in place.
+
+Press **Ctrl+F** on Windows or Linux or **Cmd+F** on macOS to open search in supported editors and viewers. PowerPoint can navigate to a matching slide, and Parquet can jump to a matching row across pages.
+
 ## Installation
 
 Search for **File Viewer and Editor** in the Extensions view or run `ext install pengsen.vscode-visual-html-designer` from Quick Open. For Remote SSH, install the extension on the remote host from the connected VS Code window.

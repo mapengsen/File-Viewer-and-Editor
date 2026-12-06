@@ -1,5 +1,5 @@
 /* global acquireVsCodeApi, createInlineEditor, headingLevelForShortcut */
-'use strict';
+import { bindFileFind } from './file-find.mjs';
 
 const vscode = acquireVsCodeApi();
 const get = id => document.getElementById(id);
@@ -41,6 +41,41 @@ let placement;
 let lastInsert = 0;
 let objectMode = false;
 const selectedObjects = new Set();
+let findRequest = 0;
+let pendingFind;
+let matchedObject;
+
+function markFindMatch() {
+  preview.querySelector('.file-find-match')?.classList.remove('file-find-match');
+  if (matchedObject?.index !== slide?.index) return;
+  const element = canvasObjects.get(matchedObject?.id);
+  if (!element) return;
+  element.classList.add('file-find-match');
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+bindFileFind({
+  find(query, signal) {
+    return new Promise((resolve, reject) => {
+      const request = ++findRequest;
+      pendingFind = { request, resolve, reject };
+      signal.addEventListener('abort', () => {
+        if (pendingFind?.request === request) pendingFind = undefined;
+        resolve([]);
+      }, { once: true });
+      vscode.postMessage({ type: 'find', request, query });
+    });
+  },
+  reveal(match) {
+    matchedObject = match;
+    if (slide?.index === match.index) markFindMatch();
+    else switchSlide(match.index);
+  },
+  clear() {
+    matchedObject = undefined;
+    markFindMatch();
+  }
+});
 
 const inline = createInlineEditor(preview, {
   select(host, keys) {
@@ -774,6 +809,7 @@ function display(next, resetThumbnails, selection) {
   const previous = sameSlide && choices.some(object => object.id === selected);
   selectObject(objectMode ? undefined : previous ? selected : choices[0]?.id, previous ? selectedCell : undefined);
   resize();
+  markFindMatch();
   if (objectMode) {
     const available = new Set(slide.objects.map(object => object.id));
     for (const id of selectedObjects) if (!available.has(id)) selectedObjects.delete(id);
@@ -799,6 +835,11 @@ function display(next, resetThumbnails, selection) {
 
 window.addEventListener('message', ({ data }) => {
   if (data.type === 'render') display(data.slide, data.resetThumbnails, data.selection);
+  else if (data.type === 'findResults' && pendingFind?.request === data.request) {
+    if (Array.isArray(data.matches)) pendingFind.resolve(data.matches);
+    else pendingFind.reject(new Error('Unable to search the presentation'));
+    pendingFind = undefined;
+  }
   else if (data.type === 'thumbnail') {
     if (data.slide.index !== slide?.index) renderThumbnail(data.slide);
   } else if (data.type === 'error') status(data.message);

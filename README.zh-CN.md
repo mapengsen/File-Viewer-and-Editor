@@ -26,6 +26,10 @@ Markdown 支持源码和可视化模式、目录、表格、公式和图表，�
 
 在 Markdown 编辑器中拖动鼠标即可选中文字，已着色的文字也可以直接拖选。工具栏的 **A** 和 **◆** 按钮分别显示选区的字体颜色和背景色。点击色块或输入六位十六进制色值即可重新上色，点击 **Clear** 可清除选区的行内格式。颜色会随 Markdown 文件保存。
 
+开启 Markdown 工具栏的 **红字** 后，新输入、粘贴和替换的正文会自动标红。再次点击可恢复普通输入。本地图片被修改或同名替换后，已打开的 Markdown 会自动刷新图片。
+
+在支持的编辑器和查看器中，Windows 或 Linux 按 **Ctrl+F**，macOS 按 **⌘F** 打开搜索。PowerPoint 可以跳到匹配的幻灯片，Parquet 可以跨页定位到匹配行。
+
 ## 安装
 
 在扩展视图搜索 **File Viewer and Editor**，或在 VS Code 快速打开窗口运行 `ext install pengsen.vscode-visual-html-designer`。使用 Remote SSH 时，在已连接的窗口选择将扩展安装到远程主机。

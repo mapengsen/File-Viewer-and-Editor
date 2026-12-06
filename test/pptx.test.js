@@ -65,6 +65,18 @@ test('PPTX editing follows slide relationships and preserves runs, fields and un
   assert.deepEqual(deck.serialize(), bytes);
 });
 
+test('Find reads visible slide objects in presentation order and follows unsaved edits', () => {
+  const deck = new Presentation(fixture());
+  const first = deck.slide(0).objects[0];
+  const second = deck.slide(1).objects[0];
+  assert.deepEqual(deck.findText(' title oriGINAL '), [{ index: 0, id: first.id }]);
+  assert.deepEqual(deck.findText('unchanged'), [{ index: 1, id: second.id }]);
+  assert(deck.set(first.paragraphs[0][0].key, 'Revised title'));
+  assert.deepEqual(deck.findText('original'), []);
+  assert.deepEqual(deck.findText('revised'), [{ index: 0, id: first.id }]);
+  assert.deepEqual(deck.findText('  '), []);
+});
+
 test('insertions create native shapes and editable text boxes and are reversible', () => {
   const bytes = fixture();
   const deck = new Presentation(bytes);

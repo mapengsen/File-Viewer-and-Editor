@@ -2,6 +2,7 @@ import { indentLess, redo, redoDepth, undo, undoDepth } from "@codemirror/comman
 import { LanguageSupport } from "@codemirror/language";
 import { Compartment, EditorSelection, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
+import { stripImageRenderSources } from "../../../../resource/markdown/imageRenderSource.js";
 
 import { expandMarker } from "../ir/expandMarker";
 import { processAfterRender, recordHistory as recordIrHistory } from "../ir/process";
@@ -2106,6 +2107,7 @@ const sanitizeCopyBlockClone = (
 };
 
 const stripCopyFragmentChrome = (root: ParentNode) => {
+    stripImageRenderSources(root);
     (root as HTMLElement).querySelectorAll(
         ".vditor-cm-chrome, .vditor-mermaid-chrome, .vditor-plantuml-chrome, .cm-editor",
     ).forEach((el) => {
@@ -2179,6 +2181,7 @@ export const buildEditorHtmlForMarkdown = (vditor: IVditor) => {
         return "";
     }
     const clone = editor.cloneNode(true) as HTMLElement;
+    stripImageRenderSources(clone);
     for (const el of clone.querySelectorAll(".vditor-cm-chrome, .cm-editor, .vditor-editor-boundary")) {
         el.remove();
     }

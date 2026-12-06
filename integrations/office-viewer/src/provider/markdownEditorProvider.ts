@@ -18,6 +18,7 @@ import {
 import { ViewerSettingsService } from '@/service/viewerSettingsService';
 import { parseWebviewResourceUri } from '@/common/webviewUri';
 import { MarkdownDocumentSync } from '@/service/markdown/documentSync';
+import { MarkdownImageWatcher } from '@/service/markdown/imageWatcher';
 import { openLinkedFile } from '@/service/markdown/linkedFile';
 
 function getRuntimePlatform(): string {
@@ -120,17 +121,22 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const uri = document.uri;
         const webview = webviewPanel.webview;
         const folderPath = vscode.Uri.joinPath(uri, '..')
+        const imageRoots = [
+            folderPath,
+            ...(vscode.workspace.workspaceFolders?.map(folder => folder.uri) ?? []),
+            ...this.getFolders(),
+        ];
         webview.options = {
             enableScripts: true,
             localResourceRoots: [
                 ...getExtensionResourceRoots(this.context),
-                folderPath,
-                ...(vscode.workspace.workspaceFolders?.map(folder => folder.uri) ?? []),
-
-                ...this.getFolders(),
+                ...imageRoots,
             ],
         }
         const handler = Handler.bind(webviewPanel, uri);
+        const images = new MarkdownImageWatcher(webviewPanel, imageRoots);
+        webviewPanel.onDidDispose(() => images.dispose());
+        handler.on('imageSources', sources => images.setSources(sources));
         void this.handleMarkdown(document, handler, folderPath);
         handler.on('developerTool', () => vscode.commands.executeCommand('workbench.action.toggleDevTools'))
     }

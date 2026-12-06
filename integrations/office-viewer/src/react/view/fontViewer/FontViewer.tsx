@@ -1,8 +1,8 @@
-import { SearchOutlined } from '@ant-design/icons'
-import { Card, Flex, Input } from 'antd'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Card, Flex, Input, type InputRef } from 'antd'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWindowSize } from '../../util/reactUtils'
 import { handler } from '../../util/vscode'
+import { useFindShortcut } from '../../util/findShortcut'
 import './FontViewer.less'
 import { FontInfo, formatUnicode, loadFont, renderGlyphItem, renderGlyphPreview } from './fontViewerMain'
 
@@ -12,11 +12,14 @@ import { FontInfo, formatUnicode, loadFont, renderGlyphItem, renderGlyphPreview 
 export default function FontViewer() {
     const [font, setFont] = useState(null)
     const [search, setSearch] = useState('')
+    const searchInput = useRef<InputRef>(null)
     const fontInfoRef = useRef<FontInfo>(null)
     const [glyph, setGlyph] = useState(null)
     const [selectedKey, setSelectedKey] = useState<string | null>(null)
     const previewRef = useRef<HTMLCanvasElement>(null)
     const [_, height] = useWindowSize()
+
+    useFindShortcut(useCallback(() => searchInput.current?.focus({ cursor: 'all' }), []))
 
     useEffect(() => {
         handler.on("open", async (content) => {
@@ -32,10 +35,15 @@ export default function FontViewer() {
         if (!font) return []
         const keys = Object.keys(font.glyphs.glyphs)
         if (!search) return keys
-        const pattern = new RegExp(search, 'i')
+        let pattern: RegExp
+        try {
+            pattern = new RegExp(search, 'i')
+        } catch {
+            return []
+        }
         const filtered: string[] = []
         for (const key of keys) {
-            if (font.glyphs.glyphs[key].name.match(pattern)) {
+            if (pattern.test(font.glyphs.glyphs[key].name ?? '')) {
                 filtered.push(key)
             }
         }
@@ -84,8 +92,8 @@ export default function FontViewer() {
                 <div className="sidebar-content">
                     <Card className="sidebar-card" title="Search">
                         <Input
+                            ref={searchInput}
                             placeholder="Search by glyph name"
-                            prefix={<SearchOutlined />}
                             allowClear
                             autoFocus
                             value={search}

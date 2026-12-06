@@ -16,6 +16,7 @@ import {processCodeRender} from "../util/processCode";
 import {setRangeByWbr, setSelectionFocus} from "../util/selection";
 import {renderTocNow} from "../util/toc";
 import {formatMs, logPerf} from "../util/log";
+import {stripImageRenderSources} from "../../../../resource/markdown/imageRenderSource.js";
 
 interface IUndo {
     hasUndo: boolean;
@@ -261,6 +262,7 @@ class Undo {
         }
         // 移除数学公式、plantuml 渲染 https://github.com/siyuan-note/siyuan/issues/537
         const cloneElement = vditor[vditor.currentMode].element.cloneNode(true) as HTMLElement;
+        stripImageRenderSources(cloneElement);
         cloneElement.querySelectorAll(`.vditor-${vditor.currentMode}__preview[data-render='1']`)
             .forEach((item: HTMLElement) => {
                 if (!item.firstElementChild) {

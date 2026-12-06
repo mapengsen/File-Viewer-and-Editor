@@ -9,6 +9,7 @@ export function activate(context: vscode.ExtensionContext) {
         provider,
         {
             webviewOptions: {
+                enableFindWidget: true,
                 retainContextWhenHidden: true
             },
             supportsMultipleEditorsPerDocument: false

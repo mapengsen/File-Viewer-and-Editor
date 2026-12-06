@@ -1,5 +1,5 @@
 import { getToolbar, bindShortcut, createContextMenu, } from "./util.js";
-import { observeWorkspaceAbsoluteImages, createMarkdownValueReader, restoreWorkspaceBaseUrls, } from "./imagePath.js";
+import { observeMarkdownImages, createMarkdownValueReader, restoreWorkspaceBaseUrls } from "./imagePath.js";
 import { mapVscodeLanguageToVditorLang } from "./lang.js";
 import { bindColorControls, createColorControls } from "./colorPalette.js";
 import { bindLinkErrors } from "./linkError.js";
@@ -111,8 +111,16 @@ handler.on("open", async (md) => {
     after() {
       bindLinkErrors(handler, editor);
       bindColorControls(editor);
+      document.addEventListener('keydown', event => {
+        if (event.code === 'KeyF' && (event.ctrlKey || event.metaKey) &&
+          !event.altKey && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          editor.openFind();
+        }
+      }, true);
       const { viewerSettings } = md;
-      observeWorkspaceAbsoluteImages(document.getElementById('vditor'), workspaceBaseUrl);
+      observeMarkdownImages(document.getElementById('vditor'), workspaceBaseUrl, handler);
       if (viewerSettings?.enabled) {
         editor.setViewerSettingsSyncEnabled(true);
         if (viewerSettings.settings) {

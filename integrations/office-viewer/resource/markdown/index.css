@@ -245,7 +245,7 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
     text-decoration: underline;
 }
 
-#vditor > .vditor-toolbar > .vditor-toolbar__item > .vditor-tooltipped:is([data-type="font-color"], [data-type="background-color"], [data-type="clear-formatting"]) {
+#vditor > .vditor-toolbar > .vditor-toolbar__item > .vditor-tooltipped:is([data-type="font-color"], [data-type="background-color"], [data-type="clear-formatting"], [data-type="red-editing"]) {
     width: auto;
     min-width: 29px;
     padding-inline: 6px;
@@ -253,6 +253,12 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
     background-color: #fbfdff;
     font-size: 13px;
     line-height: 1;
+}
+
+#vditor .vditor-toolbar [data-type="red-editing"][aria-pressed="true"] {
+    border-color: #e57b84;
+    color: #b91c29;
+    background: #ffe8eb;
 }
 
 .markdown-color-icon {

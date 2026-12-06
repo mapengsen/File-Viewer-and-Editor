@@ -1,7 +1,6 @@
 import {
     InfoCircleOutlined,
     MenuOutlined,
-    SearchOutlined,
     SettingOutlined,
     UnorderedListOutlined,
 } from '@ant-design/icons';
@@ -10,6 +9,7 @@ import { Book, NavItem, Rendition } from 'epubjs';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { handler } from '../../util/vscode';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent';
+import { isFindShortcut, useFindShortcut } from '../../util/findShortcut';
 import {
     applyEpubTheme,
     bindReaderMetaKeyRelay,
@@ -123,6 +123,7 @@ export default function Epub() {
     const [atStart, setAtStart] = useState(true);
     const [atEnd, setAtEnd] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const searchInputRef = useRef<HTMLInputElement>(null);
     const [searching, setSearching] = useState(false);
     const [searchResults, setSearchResults] = useState<SearchHit[]>([]);
     const [searchResultProgress, setSearchResultProgress] = useState<Record<string, string>>({});
@@ -154,6 +155,22 @@ export default function Epub() {
         setSidebarOpen(true);
     }, []);
 
+    const openFind = useCallback(() => {
+        setSidebarTab('search');
+        setSidebarOpen(true);
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+    }, []);
+
+    useFindShortcut(openFind);
+
+    useEffect(() => {
+        if (sidebarOpen && sidebarTab === 'search') {
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+        }
+    }, [sidebarOpen, sidebarTab]);
+
     const handleReaderWheel = useCallback((rendition: Rendition, e: WheelEvent) => {
         e.preventDefault();
         const now = Date.now();
@@ -174,10 +191,16 @@ export default function Epub() {
             const doc = contents.document;
             if (doc) {
                 bindReaderMetaKeyRelay(doc);
+                doc.addEventListener('keydown', event => {
+                    if (!isFindShortcut(event)) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openFind();
+                }, true);
                 doc.onwheel = (e: WheelEvent) => handleReaderWheel(rendition, e);
             }
         });
-    }, [handleReaderWheel]);
+    }, [handleReaderWheel, openFind]);
 
     const onRelocated = useCallback((location: {
         start: { cfi: string; href: string; location?: number; percentage?: number };
@@ -474,7 +497,6 @@ export default function Epub() {
 
     const sidebarTabs: { key: SidebarTab; icon: ReactNode }[] = [
         { key: 'toc', icon: <UnorderedListOutlined /> },
-        { key: 'search', icon: <SearchOutlined /> },
         { key: 'info', icon: <InfoCircleOutlined /> },
         { key: 'settings', icon: <SettingOutlined /> },
     ];
@@ -525,6 +547,7 @@ export default function Epub() {
                             <div className="tab search">
                                 <div className="search-bar">
                                     <input
+                                        ref={searchInputRef}
                                         type="text"
                                         className="search-box"
                                         placeholder="Search book..."
@@ -533,11 +556,13 @@ export default function Epub() {
                                         onKeyDown={e => {
                                             if (e.key === 'Enter') {
                                                 runSearch();
+                                            } else if (e.key === 'Escape') {
+                                                setSidebarOpen(false);
                                             }
                                         }}
                                     />
                                     <button type="button" className="search-button" onClick={runSearch} disabled={searching}>
-                                        <span className="icon"><SearchOutlined /></span>
+                                        Find
                                     </button>
                                 </div>
                                 <div className="search-results">

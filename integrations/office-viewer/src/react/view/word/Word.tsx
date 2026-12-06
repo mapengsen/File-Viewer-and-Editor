@@ -5,9 +5,14 @@ import "@eigenpal/docx-editor-react/styles.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { handler, vscodeApi } from "../../util/vscode";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent";
+import { isFindShortcut } from "../../util/findShortcut";
 import "./Word.css";
 
 type WordColorMode = "light" | "adaptive";
+
+function keepFindInWord(event: KeyboardEvent) {
+    if (isFindShortcut(event)) event.stopPropagation();
+}
 
 const WORD_COLOR_MODE_KEY = "office-word-color-mode";
 
@@ -53,6 +58,11 @@ export default function Word() {
     const [error, setError] = useState<string | null>(null);
     const [readOnly, setReadOnly] = useState(false);
     const [documentBuffer, setDocumentBuffer] = useState<ArrayBuffer | undefined>(undefined);
+    useEffect(() => {
+        if (!documentBuffer) return;
+        document.addEventListener('keydown', keepFindInWord);
+        return () => document.removeEventListener('keydown', keepFindInWord);
+    }, [documentBuffer]);
     const [documentKey, setDocumentKey] = useState("");
     const [fileName, setFileName] = useState("");
     const [commentsSidebarOpen, setCommentsSidebarOpen] = useState(false);

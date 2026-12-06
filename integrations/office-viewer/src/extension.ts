@@ -22,6 +22,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	activateXml(context);
 
 	const viewOption = { webviewOptions: { retainContextWhenHidden: true } };
+	const searchableViewOption = { webviewOptions: { ...viewOption.webviewOptions, enableFindWidget: true } };
 	FileUtil.init(context)
 	ReactApp.init(context)
 	const markdownService = new MarkdownService(context);
@@ -36,9 +37,9 @@ export async function activate(context: vscode.ExtensionContext) {
 
 		vscode.window.registerCustomEditorProvider("fileEditor.markdownViewer", markdownEditorProvider, viewOption),
 		vscode.window.registerCustomEditorProvider("fileEditor.markdownPreview", markdownEditorProvider, viewOption),
-		archiveViewerInstance.bindCustomEditor(viewOption),
+		archiveViewerInstance.bindCustomEditor(searchableViewOption),
 
-		...viewerInstance.bindCustomEditors(viewOption)
+		...viewerInstance.bindCustomEditors(searchableViewOption)
 	);
 }
 

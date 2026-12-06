@@ -13,6 +13,7 @@ import {
     wheelZoomFontSizeEvent,
 } from "../util/editorCommonEvent";
 import { paste } from "../util/fixBrowserBehavior";
+import { paintTypedText } from "../markdown/inlineColors";
 import { insertPastedCode } from "../util/processCode";
 import { hasClosestByClassName } from "../util/hasClosest";
 import { isDeleteInput, recordHistoryChange } from "../util/instantHistory";
@@ -142,6 +143,7 @@ class IR {
                 return;
             }
             if (!isFirefox()) {
+                paintTypedText(vditor, event.data);
                 input(vditor, getSelection().getRangeAt(0).cloneRange());
             }
             this.composingLock = false;
@@ -168,6 +170,7 @@ class IR {
                 });
                 return;
             }
+            if (!this.composingLock && !event.isComposing) paintTypedText(vditor, event.data, event.inputType);
             if (this.composingLock || event.data === "‘" || event.data === "“" || event.data === "《") {
                 return;
             }

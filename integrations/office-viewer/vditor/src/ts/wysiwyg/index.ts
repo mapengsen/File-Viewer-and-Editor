@@ -14,6 +14,7 @@ import {
     wheelZoomFontSizeEvent,
 } from "../util/editorCommonEvent";
 import { isHeadingMD, isHrMD, paste, splitHeadingOnNewline } from "../util/fixBrowserBehavior";
+import { paintTypedText } from "../markdown/inlineColors";
 import { insertPastedCode } from "../util/processCode";
 import {
     hasClosestBlock, hasClosestByAttribute,
@@ -269,6 +270,7 @@ class WYSIWYG {
                 return;
             }
             if (!isFirefox()) {
+                paintTypedText(vditor, event.data);
                 input(vditor, getSelection().getRangeAt(0).cloneRange(), event);
             }
             this.composingLock = false;
@@ -291,6 +293,7 @@ class WYSIWYG {
                 afterRenderEvent(vditor);
                 return;
             }
+            if (!this.composingLock && !event.isComposing) paintTypedText(vditor, event.data, event.inputType);
             if (this.composingLock || event.data === "‘" || event.data === "“" || event.data === "《") {
                 afterRenderEvent(vditor);
                 return;

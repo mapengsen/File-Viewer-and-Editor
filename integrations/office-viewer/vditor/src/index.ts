@@ -15,7 +15,7 @@ import { input as irInput } from "./ts/ir/input";
 import { processAfterRender } from "./ts/ir/process";
 import { getHTML } from "./ts/markdown/getHTML";
 import { getMarkdown } from "./ts/markdown/getMarkdown";
-import { applyInlineColor, clearInlineFormatting, getInlineColors } from "./ts/markdown/inlineColors";
+import { applyInlineColor, clearInlineFormatting, getInlineColors, setRedEditing } from "./ts/markdown/inlineColors";
 import { setLute } from "./ts/markdown/setLute";
 import { Outline } from "./ts/outline/index";
 import { Tip } from "./ts/tip/index";
@@ -31,6 +31,7 @@ import { setCodeTheme } from "./ts/ui/setCodeTheme";
 import { setEditorTheme as applyEditorTheme } from "./ts/ui/setEditorTheme";
 import { applyMermaidTheme } from "./ts/ui/setMermaidTheme";
 import { setEditMode } from "./ts/toolbar/EditMode";
+import { openFind } from "./ts/toolbar/Find";
 import { setTheme } from "./ts/ui/setTheme";
 import { Undo } from "./ts/undo/index";
 import { Upload } from "./ts/upload/index";
@@ -195,6 +196,10 @@ class Vditor {
         return this.vditor.currentMode;
     }
 
+    public openFind() {
+        openFind(this.vditor);
+    }
+
     /** 聚焦到编辑器 */
     public focus() {
         if (this.vditor.currentMode === "wysiwyg") {
@@ -337,6 +342,10 @@ class Vditor {
 
     public clearTextFormatting(range: Range) {
         return clearInlineFormatting(this.vditor, range);
+    }
+
+    public setRedEditing(enabled: boolean) {
+        setRedEditing(this.vditor, enabled);
     }
 
     /** 删除选中内容 */

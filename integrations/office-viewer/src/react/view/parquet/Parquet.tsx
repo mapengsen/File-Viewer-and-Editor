@@ -6,6 +6,8 @@ import '@vscode/codicons/dist/codicon.css';
 import { $t } from '../../i18n/i18nConfig.ts';
 import { handler, vscodeApi } from '../../util/vscode.ts';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent.ts';
+import { bindFileFind } from '../../../../../../media/file-find.mjs';
+import '../../../../../../media/file-find.css';
 import {
     formatCellValue,
     getPageSize,
@@ -73,6 +75,7 @@ function ParquetViewer() {
     const [fileInfo, setFileInfo] = useState<ParquetFileInfo | null>(null);
     const [allRows, setAllRows] = useState<Record<string, unknown>[]>([]);
     const [page, setPage] = useState(0);
+    const [findRow, setFindRow] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [editingRow, setEditingRow] = useState<number | null>(null);
@@ -101,6 +104,35 @@ function ParquetViewer() {
             key: `${page}-${index}`,
         }));
     }, [allRows, page]);
+
+    useEffect(() => bindFileFind({
+        async find(query: string, signal: AbortSignal) {
+            const term = query.toLowerCase();
+            const rows = allRowsRef.current;
+            const names = (fileInfoRef.current?.columns ?? []).map(column => column.name);
+            const matches: number[] = [];
+            for (let index = 0; index < rows.length; index++) {
+                if (index > 0 && index % 500 === 0) {
+                    await new Promise(resolve => window.setTimeout(resolve, 0));
+                    if (signal.aborted || rows !== allRowsRef.current) return [];
+                }
+                if (names.some(name => formatCellValue(rows[index][name]).toLowerCase().includes(term))) {
+                    matches.push(index);
+                }
+            }
+            return matches;
+        },
+        reveal(index: number) {
+            setPage(Math.floor(index / PAGE_SIZE));
+            setFindRow(index);
+        },
+        clear: () => setFindRow(null),
+    }), []);
+
+    useEffect(() => {
+        if (findRow === null) return;
+        document.querySelector('.parquet-find-match')?.scrollIntoView({ block: 'nearest' });
+    }, [findRow, page]);
 
     const toggleTheme = () => {
         setVscodeTheme((prev) => {
@@ -181,6 +213,7 @@ function ParquetViewer() {
         setAllRows([]);
         allRowsRef.current = [];
         setPage(0);
+        setFindRow(null);
         cancelEdit();
         dirtyRef.current = false;
         setDirty(false);
@@ -381,6 +414,7 @@ function ParquetViewer() {
                             </div>
                             <div className="parquet-viewer__table-wrap">
                                 <Table<TableRow>
+                                    rowClassName={(_, index) => page * PAGE_SIZE + index === findRow ? 'parquet-find-match' : ''}
                                     className="parquet-table"
                                     dataSource={tableRows}
                                     columns={tableColumns}

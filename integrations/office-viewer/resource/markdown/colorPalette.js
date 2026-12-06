@@ -27,6 +27,9 @@ export function bindColorControls(editor) {
         button.addEventListener('mousedown', event => event.preventDefault());
     }
     toolbar.querySelector('[data-type="clear-formatting"]').addEventListener('mousedown', event => event.preventDefault());
+    const redEditing = toolbar.querySelector('[data-type="red-editing"]');
+    redEditing.setAttribute('aria-pressed', 'false');
+    redEditing.addEventListener('mousedown', event => event.preventDefault());
     const update = () => {
         const colors = editor.getTextColors(selectedRange());
         for (const {button, initial, property} of buttons) {
@@ -131,6 +134,18 @@ export function createColorControls(getEditor, language) {
             if (!range || !editor.clearTextFormatting(range)) {
                 editor.tip(zh ? '请先选中要清除格式的文字。' : 'Select the text you want to clear first.');
             }
+        },
+    });
+    controls.push({
+        name: 'red-editing',
+        tip: zh ? '红字编辑模式' : 'Red text editing mode',
+        icon: '<span aria-hidden="true">' + (zh ? '红字' : 'Red') + '</span>',
+        click: event => {
+            closePalette?.();
+            const button = event.currentTarget;
+            const enabled = button.getAttribute('aria-pressed') !== 'true';
+            getEditor().setRedEditing(enabled);
+            button.setAttribute('aria-pressed', String(enabled));
         },
     });
     return controls;

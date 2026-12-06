@@ -1,3 +1,5 @@
+import { clearImageRenderSource, hasOwnImageSourceSet, setImageRenderSource } from './imageRenderSource.js';
+
 const schemeReg = /^[a-z][a-z0-9+.-]*:/i;
 
 function isWorkspaceAbsoluteImagePath(src) {
@@ -27,23 +29,67 @@ function rewriteWorkspaceAbsoluteImages(root, workspaceBaseUrl) {
     root.querySelectorAll?.('img[src]').forEach(rewrite);
 }
 
-export function observeWorkspaceAbsoluteImages(root, workspaceBaseUrl) {
-    rewriteWorkspaceAbsoluteImages(root, workspaceBaseUrl);
-    if (!workspaceBaseUrl || !root) return;
-    const observer = new MutationObserver((mutations) => {
-        for (const mutation of mutations) {
-            if (mutation.type === 'attributes' && mutation.target instanceof HTMLImageElement) {
-                rewriteWorkspaceAbsoluteImages(mutation.target, workspaceBaseUrl);
+export function observeMarkdownImages(root, workspaceBaseUrl, handler) {
+    if (!root) return;
+    const origins = new Set([new URL(document.baseURI).origin]);
+    if (workspaceBaseUrl) origins.add(new URL(workspaceBaseUrl).origin);
+    const revisions = new Map();
+    let lastSources = '';
+    let timer;
+
+    const sync = () => {
+        rewriteWorkspaceAbsoluteImages(root, workspaceBaseUrl);
+        const sources = new Set();
+        for (const image of root.querySelectorAll('img')) {
+            const src = image.getAttribute('src');
+            if (!src || hasOwnImageSourceSet(image) || image.closest('picture')) {
+                clearImageRenderSource(image);
                 continue;
             }
-            for (const node of mutation.addedNodes) {
-                if (node instanceof Element) {
-                    rewriteWorkspaceAbsoluteImages(node, workspaceBaseUrl);
-                }
+            let url;
+            try {
+                url = new URL(src, document.baseURI);
+            } catch {
+                clearImageRenderSource(image);
+                continue;
+            }
+            if (!url || !origins.has(url.origin)) {
+                clearImageRenderSource(image);
+                continue;
+            }
+            const key = url.origin + url.pathname;
+            sources.add(key);
+            const revision = revisions.get(key);
+            if (revision) {
+                url.searchParams.append('__file_editor_image_revision', revision);
+                setImageRenderSource(image, url.href);
+            } else {
+                clearImageRenderSource(image);
             }
         }
+        const current = [...sources].sort();
+        const encoded = JSON.stringify(current);
+        if (encoded !== lastSources) {
+            lastSources = encoded;
+            handler.emit('imageSources', current);
+        }
+    };
+
+    const containsImage = node => node instanceof Element &&
+        (node instanceof HTMLImageElement || node.querySelector('img'));
+    const observer = new MutationObserver((mutations) => {
+        if (!mutations.some(mutation => mutation.target instanceof HTMLImageElement ||
+            Array.from(mutation.addedNodes).some(containsImage) ||
+            Array.from(mutation.removedNodes).some(containsImage))) return;
+        clearTimeout(timer);
+        timer = setTimeout(sync, 50);
     });
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset'] });
+    handler.on('refreshImages', ({ sources, revision }) => {
+        for (const source of sources) revisions.set(source, revision);
+        sync();
+    });
+    sync();
 }
 
 export function restoreWorkspaceBaseUrls(markdown, workspaceBaseUrl) {

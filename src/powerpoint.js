@@ -66,6 +66,14 @@ class PowerPointProvider {
     const listener = panel.webview.onDidReceiveMessage(async message => {
       try {
         if (message.type === 'ready') this.sendSlide(document, view, true);
+        else if (message.type === 'find' && typeof message.query === 'string') {
+          let matches;
+          try {
+            matches = document.presentation.findText(message.query);
+          } finally {
+            void panel.webview.postMessage({ type: 'findResults', request: message.request, matches });
+          }
+        }
         else if (message.type === 'slide' && Number.isInteger(message.index) &&
                  message.index >= 0 && message.index < document.presentation.slides.length) {
           view.slide = message.index;
@@ -275,8 +283,9 @@ function webviewHtml(webview, media) {
     '<!doctype html><html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-' + nonce +
-      '\'; style-src ' + webview.cspSource + ' \'unsafe-inline\'; img-src data:;">',
-    '<link rel="stylesheet" href="' + asset('powerpoint.css') + '"><title>PowerPoint Editor</title></head>',
+      '\' ' + webview.cspSource + '; style-src ' + webview.cspSource + ' \'unsafe-inline\'; img-src data:;">',
+    '<link rel="stylesheet" href="' + asset('powerpoint.css') + '">',
+    '<link rel="stylesheet" href="' + asset('file-find.css') + '"><title>PowerPoint Editor</title></head>',
     '<body><header><div class="tool-group"><button id="undo" title="Undo" aria-label="Undo" type="button">↶</button>',
     '<button id="redo" title="Redo" aria-label="Redo" type="button">↷</button>',
     '<select id="insert" aria-label="Insert shape or text box" disabled><option value="">Insert</option>',
@@ -324,7 +333,7 @@ function webviewHtml(webview, media) {
     '<button id="zoom-in" aria-label="Zoom in" title="Zoom in" type="button">+</button></footer>',
     '<script nonce="' + nonce + '" src="' + asset('powerpoint-inline.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('heading-shortcuts.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('powerpoint.js') + '"></script></body></html>'
+    '<script type="module" nonce="' + nonce + '" src="' + asset('powerpoint.js') + '"></script></body></html>'
   ].join('\n');
 }
 

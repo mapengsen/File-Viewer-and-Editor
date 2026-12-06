@@ -4,6 +4,9 @@ import { PPTXViewer } from "pptxviewjs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { handler, loadDarkMode, applyDarkMode } from "../../util/vscode";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent";
+import { bindFileFind } from "../../../../../../media/file-find.mjs";
+import "../../../../../../media/file-find.css";
+import { readSlideText } from "./slideText";
 import './PowerPoint.css';
 
 const { Sider, Content } = Layout;
@@ -81,6 +84,9 @@ export default function PowerPoint() {
     const mainPanelRef = useRef<HTMLDivElement>(null);
     const thumbListRef = useRef<HTMLDivElement>(null);
     const viewerRef = useRef<PPTXViewer | null>(null);
+    const slideSource = useRef<ArrayBuffer | undefined>(undefined);
+    const slideText = useRef<Promise<string[][]> | undefined>(undefined);
+    const requestedSlide = useRef(0);
     const thumbRefs = useRef<(HTMLDivElement | null)[]>([]);
     const wheelNavLockRef = useRef(0);
     const pinchStartRef = useRef<{ distance: number; zoom: number } | null>(null);
@@ -180,11 +186,29 @@ export default function PowerPoint() {
         if (!viewer || !canvas || index < 0 || index >= viewer.getSlideCount()) {
             return;
         }
+        requestedSlide.current = index;
         syncCanvasSize();
         await viewer.goToSlide(index, canvas);
         setCurrentIndex(index);
         resetView();
     }, [syncCanvasSize, resetView]);
+
+    useEffect(() => bindFileFind({
+        async find(query: string, signal: AbortSignal) {
+            if (!slideSource.current) return [];
+            slideText.current ??= readSlideText(slideSource.current);
+            const text = await slideText.current;
+            if (signal.aborted) return [];
+            const term = query.toLowerCase();
+            return text.flatMap((paragraphs, index) =>
+                paragraphs.some(paragraph => paragraph.includes(term)) ? [index] : []);
+        },
+        reveal: (index: number) => {
+            void selectSlide(index).catch(error => {
+                setError(error instanceof Error ? error.message : 'Failed to open slide');
+            });
+        },
+    }), [selectSlide]);
 
     const loadPresentation = useCallback(async (payload: { path?: string; buffer?: number[]; error?: string }) => {
         setLoading(true);
@@ -196,6 +220,8 @@ export default function PowerPoint() {
         resetView();
         viewerRef.current?.destroy();
         viewerRef.current = null;
+        slideSource.current = undefined;
+        slideText.current = undefined;
 
         try {
             const buffer = await loadOfficeBuffer(payload);
@@ -216,9 +242,11 @@ export default function PowerPoint() {
             });
             await viewer.loadFile(buffer);
             await viewer.render(canvas);
+            slideSource.current = buffer;
 
             const count = viewer.getSlideCount();
             const activeIndex = viewer.getCurrentSlideIndex();
+            requestedSlide.current = activeIndex;
             viewerRef.current = viewer;
             setSlideCount(count);
             setCurrentIndex(activeIndex);
@@ -227,9 +255,9 @@ export default function PowerPoint() {
             const urls = await generateThumbnails(viewer, count);
             setThumbnails(urls);
             applyCanvasSize(canvas, wrap.clientWidth, wrap.clientHeight);
-            await viewer.goToSlide(activeIndex, canvas);
-            await viewer.render(canvas);
-            setCurrentIndex(activeIndex);
+            const index = requestedSlide.current;
+            await viewer.goToSlide(index, canvas);
+            if (requestedSlide.current === index) setCurrentIndex(index);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Failed to load presentation');
             setLoading(false);
@@ -254,17 +282,18 @@ export default function PowerPoint() {
 
     useEffect(() => {
         const onKeyDown = async (e: KeyboardEvent) => {
+            if (e.target instanceof HTMLInputElement) return;
             const viewer = viewerRef.current;
             if (!viewer || loading) {
                 return;
             }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') {
                 e.preventDefault();
-                const next = Math.min(viewer.getCurrentSlideIndex() + 1, viewer.getSlideCount() - 1);
+                const next = Math.min(requestedSlide.current + 1, viewer.getSlideCount() - 1);
                 await selectSlide(next);
             } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
                 e.preventDefault();
-                const prev = Math.max(viewer.getCurrentSlideIndex() - 1, 0);
+                const prev = Math.max(requestedSlide.current - 1, 0);
                 await selectSlide(prev);
             }
         };

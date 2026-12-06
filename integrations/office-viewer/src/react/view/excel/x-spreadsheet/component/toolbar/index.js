@@ -25,7 +25,6 @@ import More from './more';
 import Save from './save';
 import SaveAs from './saveas';
 import EditInVSCode from './edit_in_vscode';
-import Find from './find';
 import Item from './item';
 
 import { h } from '../element';
@@ -166,7 +165,6 @@ export default class Toolbar {
       ],
       buildDivider(),
       [
-        this.findEl = new Find(),
         this.autofilterEl = new Autofilter(),
         this.formulaEl = new Formula(),
         this.freezeEl = new Freeze(),
