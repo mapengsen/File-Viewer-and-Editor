@@ -3,7 +3,6 @@ import {getSelectionRangeInEditor} from "../util/selection";
 
 const colorAttribute = "data-file-editor-color";
 const colorSelector = "[" + colorAttribute + "]";
-const hex = /^#[0-9a-f]{6}$/i;
 const colorSpan = /<span\s+style\s*=\s*(["'])([^"'<>]*)\1\s*>([^<>]*)<\/span\s*>/gi;
 const colorValue = /^(?:#[0-9a-f]{3,8}|[a-z]+|(?:rgb|rgba|hsl|hsla)\([\d.%+\-/ ,]+\))$/i;
 const literalContext = "pre, code, [data-type='code-block'], [data-type='html-block']";
@@ -13,6 +12,10 @@ const redEditing = new WeakMap<IVditor, "on" | "release">();
 type ColorProperty = "color" | "background-color";
 type Colors = Partial<Record<ColorProperty, string>>;
 type Region = { text: Text; start: number; end: number };
+
+function isSupportedColor(property: ColorProperty, value: string) {
+    return colorValue.test(value) && CSS.supports(property, value);
+}
 
 const editorTemplate = (html: string) => {
     const template = document.createElement("template");
@@ -38,7 +41,7 @@ function parseColorStyle(style: string): Colors | undefined {
         const name = match[1].toLowerCase();
         const property = name === "color" ? "color" : "background-color";
         const value = match[2].toLowerCase();
-        if (!colorValue.test(value) || !CSS.supports(property, value)) return;
+        if (!isSupportedColor(property, value)) return;
         colors[property] = value;
     }
     return colors;
@@ -285,7 +288,7 @@ function editSelection(vditor: IVditor, range: Range, transform: (text: Text) =>
 }
 
 export function applyInlineColor(vditor: IVditor, range: Range, property: ColorProperty, value: string): boolean {
-    if (!hex.test(value)) return false;
+    if (!isSupportedColor(property, value)) return false;
     return editSelection(vditor, range, selected => paintText(selected, property, value), true);
 }
 

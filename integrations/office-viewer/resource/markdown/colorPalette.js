@@ -17,6 +17,14 @@ const selectedRange = () => {
     return selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined;
 };
 
+function displayedColor({ property, initial }, button, colors) {
+    const selected = colors[property];
+    if (property === 'color' && (!selected || selected === 'transparent')) {
+        return button.dataset.lastColor || initial;
+    }
+    return selected || initial;
+}
+
 export function bindColorControls(editor) {
     const toolbar = editor.vditor.toolbar.element;
     const buttons = colorButtons.map(control => ({
@@ -32,8 +40,8 @@ export function bindColorControls(editor) {
     redEditing.addEventListener('mousedown', event => event.preventDefault());
     const update = () => {
         const colors = editor.getTextColors(selectedRange());
-        for (const {button, initial, property} of buttons) {
-            button.style.setProperty('--mark-color', colors[property] || initial);
+        for (const control of buttons) {
+            control.button.style.setProperty('--mark-color', displayedColor(control, control.button, colors));
         }
     };
     document.addEventListener('selectionchange', update);
@@ -43,8 +51,9 @@ export function bindColorControls(editor) {
 export function createColorControls(getEditor, language) {
     const zh = language?.toLowerCase().startsWith('zh');
     let closePalette;
-    const open = (event, property, label) => {
+    const open = (event, control, label) => {
         const button = event.currentTarget;
+        const { property } = control;
         const wasOpen = button.getAttribute('aria-expanded') === 'true';
         closePalette?.();
         if (wasOpen) return;
@@ -65,7 +74,9 @@ export function createColorControls(getEditor, language) {
         preview.className = 'markdown-color-preview';
         preview.textContent = selection.toString().trim().slice(0, 80);
         const colors = editor.getTextColors(range);
-        if (colors.color) preview.style.color = colors.color;
+        const currentColor = displayedColor(control, button, colors);
+        const previewColor = property === 'color' ? currentColor : colors.color;
+        if (previewColor) preview.style.color = previewColor;
         if (colors['background-color']) preview.style.backgroundColor = colors['background-color'];
         const grid = document.createElement('div');
         grid.className = 'markdown-color-swatches';
@@ -85,8 +96,14 @@ export function createColorControls(getEditor, language) {
         };
         const apply = color => {
             closePalette();
-            if (!editor.applyTextColor(range, property, color)) {
+            const value = color.toLowerCase();
+            if (editor.getTextColors(range)[property] !== value && !editor.applyTextColor(range, property, value)) {
                 editor.tip(zh ? '请选中可编辑的文字。' : 'Select editable text.');
+                return;
+            }
+            if (property === 'color') {
+                button.dataset.lastColor = value;
+                button.style.setProperty('--mark-color', value);
             }
         };
         for (const color of swatches) {
@@ -110,18 +127,23 @@ export function createColorControls(getEditor, language) {
         panel.style.top = (rect.bottom + 6) + 'px';
         button.setAttribute('aria-expanded', 'true');
         document.addEventListener('pointerdown', event => {
-            if (!panel.contains(event.target) && !button.contains(event.target)) closePalette?.();
+            if (panel.contains(event.target) || button.contains(event.target)) return;
+            if (property === 'color' && event.button === 0) {
+                apply(currentColor);
+            } else {
+                closePalette();
+            }
         }, {signal: events.signal});
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape') closePalette?.();
         }, {signal: events.signal});
         window.addEventListener('resize', () => closePalette?.(), {signal: events.signal});
     };
-    const controls = colorButtons.map(({name, property, labels, icon}) => ({
-        name,
-        tip: labels[zh ? 1 : 0],
-        icon: '<span class="markdown-color-icon" aria-hidden="true">' + icon + '</span>',
-        click: event => open(event, property, labels[zh ? 1 : 0]),
+    const controls = colorButtons.map(control => ({
+        name: control.name,
+        tip: control.labels[zh ? 1 : 0],
+        icon: '<span class="markdown-color-icon" aria-hidden="true">' + control.icon + '</span>',
+        click: event => open(event, control, control.labels[zh ? 1 : 0]),
     }));
     controls.push({
         name: 'clear-formatting',
