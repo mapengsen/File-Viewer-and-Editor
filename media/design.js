@@ -1,4 +1,4 @@
-/* global acquireVsCodeApi, sourceTree, createResources, headingLevelForShortcut, createHeadingOutline, createParagraphInsert, createBlockControls */
+/* global acquireVsCodeApi, sourceTree, createResources, headingLevelForShortcut, createHeadingOutline, createBlockControls */
 /* global matchingPaste, styledClipboardSelection */
 /* global renderClipboardMarkdown */
 /* global createHtmlFind */
@@ -17,8 +17,12 @@ const defaultZoom = Number(zoomSlider.defaultValue);
 const minZoom = Number(zoomSlider.min);
 const maxZoom = Number(zoomSlider.max);
 const outline = createHeadingOutline(byId('outline'), byId('outline-toggle'), byId('outline-divider'),
-  byId('outline-depth'), depth => vscode.postMessage({ type: 'outlineDepth', depth }));
-const paragraphInsert = createParagraphInsert(byId('paragraph-add'), canvas, paragraphAt, insertParagraphAfter);
+  byId('outline-depth'), depth => vscode.postMessage({ type: 'outlineDepth', depth }), focusOutlineHeading);
+const deleteTableButton = byId('table-delete');
+const paragraphControls = createBlockControls(byId('paragraph-actions'), canvas, insertionBlockAt, {
+  canShow: block => canEditCanvas() && block.isContentEditable,
+  onShow: block => { deleteTableButton.hidden = block.localName !== 'table'; }
+});
 const deleteCodeButton = byId('code-delete');
 const codeControls = createBlockControls(byId('code-actions'), canvas, codeBlockAt, {
   inside: true,
@@ -116,7 +120,7 @@ function displayDocument(message) {
   } else {
     view.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
   }
-  paragraphInsert.setCaret(undefined);
+  paragraphControls.setCaret(undefined);
   codeControls.clearHover();
   codeControls.setCaret(undefined);
   tableControls.reset();
@@ -169,7 +173,7 @@ function initializeCanvas() {
     zoomStyle = page.createElement('style');
     page.head.append(zoomStyle);
     setZoom(zoom);
-    paragraphInsert.attach(frame);
+    paragraphControls.attach(frame);
     codeControls.attach(frame);
     tableControls.attach(frame);
     findBar.attach(page);
@@ -177,11 +181,14 @@ function initializeCanvas() {
       if (!event.isComposing) schedule();
     });
     page.addEventListener('compositionend', schedule);
-    page.addEventListener('selectionchange', rememberSelection);
+    page.addEventListener('selectionchange', () => rememberSelection());
     page.addEventListener('copy', copyStyledText);
     page.addEventListener('paste', pasteStyledText);
-    page.addEventListener('pointerdown', closeColorPicker);
+    page.addEventListener('pointerdown', dismissColorPicker);
     page.addEventListener('click', followDocumentLink);
+    page.addEventListener('click', event => {
+      if (event.button === 0 && event.target.isContentEditable) rememberSelection(true);
+    });
     page.addEventListener('wheel', zoomWithWheel, { passive: false });
     page.addEventListener('submit', event => event.preventDefault());
     page.addEventListener('keydown', useHeadingShortcut, true);
@@ -205,7 +212,7 @@ function setZoom(value) {
   zoomInput.value = label;
   byId('zoom-out').disabled = zoom === minZoom;
   byId('zoom-in').disabled = zoom === maxZoom;
-  paragraphInsert.refresh();
+  paragraphControls.refresh();
   codeControls.refresh();
   tableControls.refresh();
 }
@@ -327,17 +334,25 @@ function pasteStyledText(event) {
   }
 }
 
-function rememberSelection() {
+function focusOutlineHeading(heading) {
+  stopScrollRestore();
+  if (!canEditCanvas() || !heading.isContentEditable) return;
+  page.body.focus({ preventScroll: true });
+  page.getSelection().collapse(heading, 0);
+  rememberSelection(true);
+}
+
+function rememberSelection(revealOutline = false) {
   if (!page) return;
   const current = page.getSelection();
   let node = current.anchorNode;
-  paragraphInsert.setCaret(current.isCollapsed ? paragraphAt(node) : undefined);
+  paragraphControls.setCaret(current.isCollapsed ? insertionBlockAt(node) : undefined);
   codeControls.setCaret(codeBlockAt(node));
   const anchor = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
   tableControls.setCell(anchor?.closest('td, th'));
   if (!node || !page.body.contains(node)) return;
-  if (current.isCollapsed && anchor?.isContentEditable) outline.setLocation(node);
   if (current.rangeCount) selection = current.getRangeAt(0).cloneRange();
+  if (current.isCollapsed && anchor?.isContentEditable) outline.setLocation(selection, revealOutline);
   const startStyle = paragraphAt(node)?.localName || 'p';
   const endStyle = paragraphAt(current.focusNode)?.localName || 'p';
   updateParagraphMenu(startStyle === endStyle ? startStyle : '');
@@ -352,6 +367,11 @@ function rememberSelection() {
 
 function paragraphAt(node) {
   return (node?.nodeType === 1 ? node : node?.parentElement)?.closest(blockSelector);
+}
+
+function insertionBlockAt(node) {
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  return element?.closest('table') || paragraphAt(node);
 }
 
 function codeBlockAt(node) {
@@ -382,8 +402,10 @@ deleteCodeButton.addEventListener('click', () => {
   schedule();
 });
 
-function insertParagraphAfter(block) {
-  if (!readBody || conflict || canvas.inert || !page.body.contains(block) || !block.isContentEditable) return;
+byId('paragraph-add').addEventListener('click', () => {
+  const block = paragraphControls.target;
+  if (!canEditCanvas() || !block?.isContentEditable) return;
+  paragraphControls.clearHover();
   const paragraph = page.createElement('p');
   paragraph.append(page.createElement('br'));
   (block.closest(codeBlockSelector) || block).after(paragraph);
@@ -392,7 +414,23 @@ function insertParagraphAfter(block) {
   paragraph.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   rememberSelection();
   schedule();
-}
+});
+
+deleteTableButton.addEventListener('click', () => {
+  const table = paragraphControls.target;
+  if (!canEditCanvas() || table?.localName !== 'table' || !table.isContentEditable) return;
+  page.body.focus({ preventScroll: true });
+  const range = page.createRange();
+  range.selectNode(table);
+  const current = page.getSelection();
+  current.removeAllRanges();
+  current.addRange(range);
+  if (!page.execCommand('delete')) return;
+  paragraphControls.clearHover();
+  tableControls.reset();
+  rememberSelection();
+  schedule();
+});
 
 function canEditCanvas() {
   return Boolean(readBody && !conflict && !canvas.inert);
@@ -642,6 +680,7 @@ function showConflict() {
   canvas.inert = false;
   toolbar.inert = false;
   conflict = true;
+  paragraphControls.refresh();
   codeControls.refresh();
   findBar.updateControls();
   status.textContent = 'Source changed';
@@ -875,6 +914,7 @@ colorPicker.setAttribute('role', 'group');
 colorPicker.hidden = true;
 document.body.append(colorPicker);
 let activeColorButton;
+let colorSelection;
 
 const swatches = document.createElement('div');
 swatches.className = 'color-swatches';
@@ -907,6 +947,9 @@ colorPicker.append(customColor);
 function applyColor(color) {
   const trigger = activeColorButton;
   if (!trigger) return;
+  if (colorSelection && page.body.contains(colorSelection.commonAncestorContainer)) {
+    selection = colorSelection;
+  }
   closeColorPicker();
   trigger.style.setProperty('--mark-color', color);
   command(trigger.dataset.command, color);
@@ -916,7 +959,18 @@ function closeColorPicker() {
   if (!activeColorButton) return;
   activeColorButton.setAttribute('aria-expanded', 'false');
   activeColorButton = undefined;
+  colorSelection = undefined;
   colorPicker.hidden = true;
+}
+
+function dismissColorPicker(event) {
+  if (!activeColorButton || colorPicker.contains(event.target) || activeColorButton.contains(event.target)) return;
+  if (event.button === 0 && activeColorButton.dataset.command === 'foreColor' && canEditCanvas() &&
+      colorSelection && !colorSelection.collapsed && page.body.contains(colorSelection.commonAncestorContainer)) {
+    applyColor(activeColorButton.style.getPropertyValue('--mark-color'));
+  } else {
+    closeColorPicker();
+  }
 }
 
 for (const [icon, title, action, color] of [
@@ -928,6 +982,7 @@ for (const [icon, title, action, color] of [
     closeColorPicker();
     if (wasOpen) return;
     activeColorButton = trigger;
+    colorSelection = selection?.cloneRange();
     trigger.setAttribute('aria-expanded', 'true');
     colorPicker.setAttribute('aria-label', title);
     hexColor.value = '';
@@ -944,9 +999,7 @@ for (const [icon, title, action, color] of [
   trigger.setAttribute('aria-controls', colorPicker.id);
   trigger.setAttribute('aria-expanded', 'false');
 }
-document.addEventListener('pointerdown', event => {
-  if (!colorPicker.contains(event.target) && !event.target.closest?.('.color-trigger')) closeColorPicker();
-});
+document.addEventListener('pointerdown', dismissColorPicker);
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !activeColorButton) return;
   event.preventDefault();

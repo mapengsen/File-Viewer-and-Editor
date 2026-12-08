@@ -1,8 +1,9 @@
 'use strict';
 
-function createHeadingOutline(panel, toggle, divider, depth, saveDepth) {
+function createHeadingOutline(panel, toggle, divider, depth, saveDepth, focusHeading) {
   const workspace = panel.parentElement;
   const list = panel.querySelector('#outline-entries');
+  const scroller = list.parentElement;
   const empty = panel.querySelector('#outline-empty');
   const depthCaption = depth.parentElement.querySelector('.outline-depth-caption');
   const headingSelector = 'h1, h2, h3, h4, h5, h6';
@@ -90,41 +91,52 @@ function createHeadingOutline(panel, toggle, divider, depth, saveDepth) {
     toggle.setAttribute('aria-label', label);
     toggle.title = label;
     updateDivider();
-    if (!panel.hidden) activeButton?.scrollIntoView({ block: 'nearest' });
+    revealCurrentButton();
   });
 
-  function updateCurrent() {
+  function revealCurrentButton() {
+    if (!activeButton || panel.hidden) return;
+    const row = activeButton.getBoundingClientRect();
+    const viewport = scroller.getBoundingClientRect();
+    if (row.top < viewport.top) scroller.scrollTop += row.top - viewport.top;
+    else if (row.bottom > viewport.bottom) scroller.scrollTop += row.bottom - viewport.bottom;
+  }
+
+  function updateCurrent(reveal = false) {
     let heading;
-    if (location && body?.contains(location)) {
+    if (location && body?.contains(location.startContainer)) {
       // Headings are in document order. Find the last one at or before this node.
       let start = 0;
       let end = entries.length;
       while (start < end) {
         const middle = Math.floor((start + end) / 2);
         const element = entries[middle].element;
-        const before = element === location || (element.compareDocumentPosition(location) & Node.DOCUMENT_POSITION_FOLLOWING);
-        if (before) start = middle + 1;
+        if (!body.contains(element)) return;
+        if (location.comparePoint(element, 0) <= 0) start = middle + 1;
         else end = middle;
       }
       heading = entries[start - 1];
       for (let parent = heading?.parent; parent; parent = parent.parent) {
-        if (collapsed.has(parent.element)) heading = parent;
+        if (!collapsed.has(parent.element)) continue;
+        if (reveal) parent.setExpanded(true);
+        else heading = parent;
       }
     }
     const link = heading?.link;
-    if (link === activeButton) return;
-    activeButton?.removeAttribute('aria-current');
-    activeButton = link;
-    if (link) {
-      link.setAttribute('aria-current', 'location');
-      if (!panel.hidden) link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (link !== activeButton) {
+      activeButton?.removeAttribute('aria-current');
+      activeButton = link;
+      link?.setAttribute('aria-current', 'location');
+      revealCurrentButton();
+    } else if (reveal) {
+      revealCurrentButton();
     }
   }
 
-  function setLocation(node) {
-    if (node === location) return;
-    location = node;
-    updateCurrent();
+  function setLocation(range, reveal = false) {
+    if (!reveal && range.startContainer === location?.startContainer && range.startOffset === location.startOffset) return;
+    location = range;
+    updateCurrent(reveal);
   }
 
   function refresh() {
@@ -179,6 +191,7 @@ function createHeadingOutline(panel, toggle, divider, depth, saveDepth) {
         expand.setAttribute('aria-expanded', String(expanded));
         expand.setAttribute('aria-label', (expanded ? 'Collapse ' : 'Expand ') + label);
       }
+      heading.setExpanded = setExpanded;
       setExpanded(!collapsed.has(element));
       expand.addEventListener('click', () => {
         setExpanded(sublist.hidden);
@@ -192,6 +205,11 @@ function createHeadingOutline(panel, toggle, divider, depth, saveDepth) {
     link.textContent = link.title = label;
     heading.link = link;
     link.addEventListener('click', () => {
+      const range = element.ownerDocument.createRange();
+      range.setStart(element, 0);
+      range.collapse(true);
+      setLocation(range, true);
+      focusHeading(element);
       element.scrollIntoView({ block: 'start', inline: 'nearest' });
     });
     row.append(link);

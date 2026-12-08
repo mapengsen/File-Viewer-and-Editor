@@ -24,7 +24,8 @@ function createBlockControls(control, canvas, blockAt, { inside = false, canShow
       const scale = Number(view.getComputedStyle(target.ownerDocument.documentElement).zoom) || 1;
       const x = inner.left * scale;
       const y = inner.top * scale;
-      control.hidden = !inner.height || y < -1 || y >= frame.clientHeight || x >= frame.clientWidth || inner.right * scale <= 0;
+      const aboveFrame = target.localName === 'table' ? inner.bottom * scale <= 0 : y < -1;
+      control.hidden = !inner.height || aboveFrame || y >= frame.clientHeight || x >= frame.clientWidth || inner.right * scale <= 0;
       if (control.hidden) return;
       const width = control.offsetWidth;
       const right = Math.min(frame.clientWidth, inner.right * scale);
@@ -105,15 +106,4 @@ function createBlockControls(control, canvas, blockAt, { inside = false, canShow
       refresh();
     }
   };
-}
-
-function createParagraphInsert(button, canvas, paragraphAt, insertAfter) {
-  const controls = createBlockControls(button, canvas, paragraphAt);
-  button.addEventListener('click', () => {
-    const target = controls.target;
-    if (!target) return;
-    controls.clearHover();
-    insertAfter(target);
-  });
-  return controls;
 }

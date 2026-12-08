@@ -205,9 +205,9 @@ button:hover, select:hover, .compact-select:hover { background: #e6efff; }
   height: 25px;
   min-height: 0;
 }
-#code-actions button::before, #code-actions button::after { position: absolute; content: ''; }
-#code-delete { color: #ad2727; }
-#code-delete::before {
+#code-copy::before, #code-copy::after, .trash-icon::before, .trash-icon::after { position: absolute; content: ''; }
+.trash-icon { color: #ad2727; }
+.trash-icon::before {
   width: 8px;
   height: 9px;
   top: 9px;
@@ -216,7 +216,7 @@ button:hover, select:hover, .compact-select:hover { background: #e6efff; }
   border-radius: 0 0 2px 2px;
   background: linear-gradient(currentColor, currentColor) center / 1px 6px no-repeat;
 }
-#code-delete::after {
+.trash-icon::after {
   width: 12px;
   height: 3px;
   top: 5px;
@@ -290,9 +290,13 @@ button.primary:hover, #print:hover { background: #194aa8; }
 main { flex: 1; min-width: 0; padding: 10px 10px 10px 32px; display: flex; }
 #canvas { position: relative; }
 iframe { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
-#paragraph-add {
+#paragraph-actions {
   position: fixed;
   z-index: 1;
+  display: grid;
+  gap: 2px;
+}
+#paragraph-actions button {
   width: 22px;
   height: 22px;
   min-height: 0;
@@ -367,7 +371,7 @@ iframe { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7p
 .resizing-outline { cursor: col-resize; user-select: none; }
 .resizing-outline #canvas,
 .resizing-outline #outline { pointer-events: none; }
-.resizing-outline #paragraph-add,
+.resizing-outline #paragraph-actions,
 .resizing-outline #code-actions,
 .resizing-outline #table-actions { visibility: hidden; }
 .outline-scroll { flex: 1; min-height: 0; overflow: auto; padding: 6px 5px 8px; }
@@ -401,7 +405,7 @@ iframe { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7p
   padding-inline: 3px;
 }
 .outline-row:has(> .outline-link[aria-current="location"]) { background: var(--outline-current); border-radius: 5px; }
-.outline-row .outline-link[aria-current="location"] { background: transparent; font-weight: 600; }
+.outline-row .outline-link[aria-current="location"] { background: transparent; font-weight: 700; }
 footer {
   display: flex;
   flex-wrap: wrap;

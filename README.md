@@ -24,6 +24,8 @@ Right-click a file in Explorer and select **Open With…** to choose an editor. 
 
 The Markdown editor offers source and visual modes, an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 
+Hover over a Markdown table and click **+** on its left to add a blank paragraph below the table and move the cursor there.
+
 Drag to select text in the Markdown editor, including text that already has a color. The **A** and **◆** toolbar buttons show the selection's font and background colors. Pick a swatch or enter a six-digit hex value to recolor the selection, or click **Clear** to remove its inline formatting. Colors are saved with the Markdown file.
 
 To apply the color shown under **A**, select text, open the font-color palette, and click outside it. Press **Esc** to cancel.
@@ -71,10 +73,11 @@ For complex charts, animations, and slide master effects, use PowerPoint. The ed
 - Click the canvas to edit. The toolbar supports paragraph styles, fonts, font sizes, alignment, lists, colors, links, images, media, tables, and symbols. Use **+** next to a paragraph or heading to insert a blank paragraph below it.
 - Copying from the canvas preserves font, size, color, and emphasis. Rich text pasted from other apps adopts the destination font, size, and color while keeping structure and emphasis. Pasted Markdown source becomes editable headings, quotes, lists, tables, and inline formatting.
 - Use the table icon to specify rows and columns. New tables use a centered gray header row and thin gray borders. Click a cell to edit it, or use its **⋯** or context menu to insert, delete, or align rows and columns.
+- Hover over a table to reveal **+** and a trash button on its left. **+** adds a blank paragraph below the table and moves the cursor there. The trash button deletes the whole table. Use **Undo** to restore it.
 - Use **</>** to insert or edit a code block with a language label. Selected text is filled in automatically. Hover over or focus a code block to reveal its copy and delete buttons.
 - The paragraph control shows the current heading level and lets you select H1 through H6 or Normal. The final toolbar control standardizes H1 through H5 across the page and applies purple (`#956FE7`). Use **Custom…** in the font size menu to enter a pixel size.
-- The outline lists headings in document order, highlights the section containing the cursor, and jumps to a heading when clicked. Collapse sections with the arrows or hide the outline with the toolbar button. Drag the divider or focus it and use the arrow keys to resize it. The default depth is H3, and the depth filter remembers your selection.
-- HTML opens at 85% zoom. Hold Shift and scroll over the canvas, or use the bottom zoom controls. Enter a percentage directly or reset to 85%. The font and highlight palettes apply a swatch or a complete six-digit hex color immediately.
+- The outline lists headings in document order and highlights the section containing the cursor. Clicking a heading in the outline moves the editing cursor to that heading. Collapse sections with the arrows or hide the outline with the toolbar button. Drag the divider or focus it and use the arrow keys to resize it. The default depth is H3, and the depth filter remembers your selection.
+- HTML opens at 85% zoom. Hold Shift and scroll over the canvas, or use the bottom zoom controls. Enter a percentage directly or reset to 85%. The font and highlight palettes apply a swatch or a complete six-digit hex color immediately. To reuse the color shown under **A**, select text, open the font-color palette, and click outside it.
 - The bottom toolbar provides **HTML** for editing body source, **Full screen** for switching layout, and **Print / PDF** for browser printing. The `htmlDesign.syncDelay` setting controls the delay before visual edits are written to source. It defaults to 300 ms.
 - The canvas loads the page’s styles and relative assets with page scripts disabled. External edits refresh the canvas and outline while keeping the scroll position where possible. Reopening a file restores its last position. If the source changes during a pending visual edit, the editor keeps the draft so you can copy it before reloading.
 

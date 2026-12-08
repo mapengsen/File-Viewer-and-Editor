@@ -209,6 +209,10 @@ const getDraggableBlock = (node: Node | null, editor: HTMLElement): HTMLElement 
 
 const getDraggableBlockFromPoint = (x: number, y: number, editor: HTMLElement) => {
     const hitElement = getHitElementAtPoint(x, y);
+    const table = hitElement?.closest("table");
+    if (table?.isContentEditable && editor.contains(table)) {
+        return table;
+    }
     const tocBlock = getTocBlock(hitElement, editor);
     if (tocBlock) {
         return tocBlock;
@@ -436,8 +440,18 @@ const positionHandle = (state: IBlockHandleState, block: HTMLElement) => {
     const blockRect = block.getBoundingClientRect();
     const wrapperRect = state.wrapper.getBoundingClientRect();
     const lineHeight = parseFloat(getComputedStyle(block).lineHeight) || 24;
-    const top = blockRect.top - wrapperRect.top + Math.max(0, Math.min(lineHeight / 2 - HANDLE_SIZE / 2, 6));
-    const left = blockRect.left - wrapperRect.left - (block.tagName === "LI" ? 40 : 28) - HANDLE_SIZE - HANDLE_GAP;
+    let top = blockRect.top - wrapperRect.top + Math.max(0, Math.min(lineHeight / 2 - HANDLE_SIZE / 2, 6));
+    let left = blockRect.left - wrapperRect.left - (block.tagName === "LI" ? 40 : 28) - HANDLE_SIZE - HANDLE_GAP;
+    if (block.tagName === "TABLE") {
+        const editorRect = state.editorElement.getBoundingClientRect();
+        top = Math.max(top, editorRect.top - wrapperRect.top);
+        left = Math.max(left, HANDLE_GAP);
+        if (blockRect.bottom <= editorRect.top || blockRect.top >= editorRect.bottom) {
+            state.root.classList.remove(`${ROOT_CLASS}--visible`);
+            state.visible = false;
+            return;
+        }
+    }
     syncBlockMarkerTop(block);
     state.root.style.top = `${top}px`;
     state.root.style.left = `${left}px`;
@@ -792,6 +806,10 @@ export const initBlockHandle = (vditor: IVditor, wrapper: HTMLElement, editorEle
         state.moveRafId = requestAnimationFrame(() => {
             state.moveRafId = 0;
             if (state.dragging || !shouldShowHandle(vditor, editorElement, pendingMoveTarget)) {
+                return;
+            }
+            if (pendingMoveTarget instanceof Element && state.root.contains(pendingMoveTarget)) {
+                showForBlock(vditor, state.activeBlock);
                 return;
             }
             const block = getDraggableBlockFromPoint(pendingMoveX, pendingMoveY, editorElement);
