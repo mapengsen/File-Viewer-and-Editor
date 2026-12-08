@@ -13,6 +13,7 @@
 | 网页 | `.html`、`.htm` 可视化编辑，`.xhtml` 预览 |
 | 演示文稿 | `.pptx` 可视化编辑，`.pptm` 预览 |
 | 文档 | `.md`、`.markdown` 所见即所得编辑，`.docx`、`.dotx` 编辑 |
+| 配置文件 | `.toml` 文本编辑，支持语法高亮、实时错误提示和 Taplo 格式化 |
 | 表格与数据 | `.xlsx`、`.xls`、`.ods`、`.csv`、`.tsv` 表格编辑，`.xlsm` 可查看和改动网格并另存为 `.xlsx`，`.parquet` 可浏览和编辑支持的列 |
 | 阅读 | `.pdf`、`.epub` |
 | 图片详情 | `.png`、`.jpg`、`.jpeg`、`.gif`、`.bmp`、`.webp`、`.svg`、`.ico`、`.apng`、`.cur`、`.pjpeg`、`.pjp`、`.tif`、`.tiff`、`.heic`、`.heif` |
@@ -33,6 +34,8 @@ Markdown 支持源码和可视化模式、目录、表格、公式和图表，�
 开启 Markdown 工具栏的 **红字** 后，新输入、粘贴和替换的正文会自动标红。再次点击可恢复普通输入。本地图片被修改或同名替换后，已打开的 Markdown 会自动刷新图片。
 
 在支持的编辑器和查看器中，Windows 或 Linux 按 **Ctrl+F**，macOS 按 **⌘F** 打开搜索。PowerPoint 可以跳到匹配的幻灯片，Parquet 可以跨页定位到匹配行。
+
+在 VS Code 文本编辑器中打开 `.toml`，执行 **格式化文档** 即可使用 Taplo。语法错误和重复键会标在编辑器中，并列在 **问题** 面板。格式化和校验都在扩展所在的主机上运行。
 
 ## 安装
 

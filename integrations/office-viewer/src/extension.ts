@@ -9,6 +9,7 @@ import { FileUtil } from './common/fileUtil';
 import { ReactApp } from './common/reactApp';
 import { activateYaml } from './provider/yaml';
 import { activateXml } from './provider/xml';
+import { activateToml } from './provider/toml';
 import { IconService } from './service/icon/iconService';
 import { autoClearCacheStorage } from './service/autoClearCacheStorage';
 
@@ -20,6 +21,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	activateYaml(context);
 	activateXml(context);
+	activateToml(context);
 
 	const viewOption = { webviewOptions: { retainContextWhenHidden: true } };
 	const searchableViewOption = { webviewOptions: { ...viewOption.webviewOptions, enableFindWidget: true } };

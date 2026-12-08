@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url);
 const output = join(root, 'out');
 const optionalLibraries = ['vscode-html-to-docx', 'highlight.js', 'pdf-lib', 'katex', 'puppeteer-core'];
 const nodeOptions = { bundle: true, format: 'cjs', platform: 'node', target: 'node18' };
+const tomlFormatter = '@wasm-fmt/taplo_fmt/node';
 
 async function copyFileTo(from, to) {
     await mkdir(dirname(to), { recursive: true });
@@ -26,6 +27,9 @@ const assets = [
     ['node_modules/7z-wasm/7zz.wasm', '7zz.wasm'],
 ];
 
+const tomlFormatterDir = dirname(require.resolve(tomlFormatter));
+const tomlFormatterAssets = ['package.json', 'taplo_fmt_node.js', 'taplo_fmt_bg.js', 'taplo_fmt_bg.wasm'];
+
 const viteBinary = join(root, 'node_modules', 'vite', 'bin', 'vite.js');
 const markdown = spawnSync(process.execPath, [viteBinary, 'build', '--mode', 'production'], {
     cwd: join(root, 'vditor'), stdio: 'inherit',
@@ -36,7 +40,7 @@ await Promise.all([
     buildWebview({ root, configFile: join(root, 'vite.config.ts'), mode: 'production' }),
     bundle({
         ...nodeOptions, absWorkingDir: root, entryPoints: ['src/extension.ts'],
-        outfile: join(output, 'extension.js'), external: ['vscode', ...optionalLibraries],
+        outfile: join(output, 'extension.js'), external: ['vscode', tomlFormatter, ...optionalLibraries],
     }),
     bundle({
         ...nodeOptions, absWorkingDir: root, minify: true,
@@ -44,4 +48,7 @@ await Promise.all([
         outdir: join(output, 'node_modules'),
     }),
     ...assets.map(([from, to]) => copyFileTo(join(root, from), join(output, to))),
+    ...tomlFormatterAssets.map(file => copyFileTo(
+        join(tomlFormatterDir, file), join(output, 'node_modules', '@wasm-fmt', 'taplo_fmt', file),
+    )),
 ]);

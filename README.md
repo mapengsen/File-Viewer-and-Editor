@@ -13,6 +13,7 @@ Open, preview, and edit web pages, presentations, documents, spreadsheets, image
 | Web pages | Visually edit `.html` and `.htm`. Preview `.xhtml`. |
 | Presentations | Visually edit `.pptx`. Preview `.pptm`. |
 | Documents | Visually edit Markdown (`.md`, `.markdown`) and Word (`.docx`, `.dotx`). |
+| Configuration | Edit `.toml` with syntax highlighting, live diagnostics, and Taplo formatting. |
 | Spreadsheets and data | Edit `.xlsx`, `.xls`, `.ods`, `.csv`, and `.tsv`. View and edit `.xlsm` grids and export a copy as `.xlsx`. Browse `.parquet` files and edit supported columns. |
 | Reading | View `.pdf` and `.epub`. |
 | Image details | `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp`, `.svg`, `.ico`, `.apng`, `.cur`, `.pjpeg`, `.pjp`, `.tif`, `.tiff`, `.heic`, and `.heif`. |
@@ -33,6 +34,8 @@ To apply the color shown under **A**, select text, open the font-color palette, 
 Turn on **Red** in the Markdown toolbar to color new, pasted, and replacement text red. Turn it off to resume regular typing. Open Markdown editors also refresh local images when the underlying file is changed or replaced in place.
 
 Press **Ctrl+F** on Windows or Linux or **Cmd+F** on macOS to open search in supported editors and viewers. PowerPoint can navigate to a matching slide, and Parquet can jump to a matching row across pages.
+
+Open a `.toml` file in the VS Code text editor and run **Format Document** to use Taplo. Syntax errors and duplicate keys appear in the editor and the Problems panel. Formatting and validation run locally in the extension host.
 
 ## Installation
 
