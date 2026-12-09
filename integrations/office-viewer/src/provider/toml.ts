@@ -3,6 +3,7 @@ import {
     DiagnosticSeverity,
     EndOfLine,
     ExtensionContext,
+    FormattingOptions,
     languages,
     Position,
     Range,
@@ -14,6 +15,24 @@ import { parse, TomlError } from 'smol-toml';
 
 function parseToml(text: string) {
     return parse(text, { integersAsBigInt: true });
+}
+
+export async function formatToml(text: string, options: FormattingOptions, eol: EndOfLine): Promise<string> {
+    if (!text.trim()) return text;
+    try {
+        parseToml(text);
+        const { format } = await import('@wasm-fmt/taplo_fmt/node');
+        const bom = text.charCodeAt(0) === 0xfeff ? '\uFEFF' : '';
+        const formatted = bom + format(text.slice(bom.length), {
+            indent_string: options.insertSpaces ? ' '.repeat(options.tabSize) : '\t',
+            crlf: eol === EndOfLine.CRLF,
+        });
+        parseToml(formatted);
+        return formatted;
+    } catch (error) {
+        if (error instanceof TomlError) return text;
+        throw error;
+    }
 }
 
 export function activateToml(context: ExtensionContext): void {
@@ -61,25 +80,12 @@ export function activateToml(context: ExtensionContext): void {
         }),
         languages.registerDocumentFormattingEditProvider({ language: 'toml' }, {
             async provideDocumentFormattingEdits(document, options, token) {
+                if (token.isCancellationRequested) return [];
                 const text = document.getText();
-                if (!text.trim() || token.isCancellationRequested) return [];
                 const version = document.version;
-                try {
-                    parseToml(text);
-                    const { format } = await import('@wasm-fmt/taplo_fmt/node');
-                    if (token.isCancellationRequested || document.isClosed || document.version !== version) return [];
-                    const bom = text.charCodeAt(0) === 0xfeff ? '\uFEFF' : '';
-                    const formatted = bom + format(text.slice(bom.length), {
-                        indent_string: options.insertSpaces ? ' '.repeat(options.tabSize) : '\t',
-                        crlf: document.eol === EndOfLine.CRLF,
-                    });
-                    if (formatted === text) return [];
-                    parseToml(formatted);
-                    return [TextEdit.replace(new Range(document.positionAt(0), document.positionAt(text.length)), formatted)];
-                } catch (error) {
-                    if (error instanceof TomlError) return [];
-                    throw error;
-                }
+                const formatted = await formatToml(text, options, document.eol);
+                if (formatted === text || token.isCancellationRequested || document.isClosed || document.version !== version) return [];
+                return [TextEdit.replace(new Range(document.positionAt(0), document.positionAt(text.length)), formatted)];
             },
         }),
     );

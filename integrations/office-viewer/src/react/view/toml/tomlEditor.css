@@ -1,0 +1,34 @@
+.toml-editor {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    color: var(--vscode-editor-foreground);
+    background: var(--vscode-editor-background);
+}
+
+.toml-toolbar, .toml-warning {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--vscode-editorWidget-border, transparent);
+}
+
+.toml-toolbar button, .toml-warning button, .toml-problem {
+    border: 1px solid var(--vscode-button-border, transparent);
+    border-radius: 4px;
+    padding: 4px 8px;
+    color: var(--vscode-button-secondaryForeground);
+    background: var(--vscode-button-secondaryBackground);
+    cursor: pointer;
+}
+
+.toml-toolbar button:hover:not(:disabled), .toml-warning button:hover {
+    background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.toml-toolbar button:disabled { opacity: .5; cursor: default; }
+.toml-source { flex: 1; min-height: 0; }
+.toml-warning { color: var(--vscode-editorWarning-foreground, #b16200); }
+.toml-problem { text-align: left; color: var(--vscode-editorError-foreground, #c44848); }

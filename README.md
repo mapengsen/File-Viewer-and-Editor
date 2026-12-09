@@ -35,7 +35,7 @@ Turn on **Red** in the Markdown toolbar to color new, pasted, and replacement te
 
 Press **Ctrl+F** on Windows or Linux or **Cmd+F** on macOS to open search in supported editors and viewers. PowerPoint can navigate to a matching slide, and Parquet can jump to a matching row across pages.
 
-Open a `.toml` file in the VS Code text editor and run **Format Document** to use Taplo. Syntax errors and duplicate keys appear in the editor and the Problems panel. Formatting and validation run locally in the extension host.
+To make the extension your default for a supported file type, right-click a file in Explorer and choose **Open With… → Configure Default Editor…**, then select the corresponding editor. For `.toml`, select **File Viewer and Editor (TOML)**. Both the extension’s TOML editor and the VS Code text editor provide Taplo formatting and show syntax errors and duplicate keys. Formatting and validation run locally in the extension host.
 
 ## Installation
 

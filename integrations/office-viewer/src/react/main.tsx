@@ -19,6 +19,7 @@ const IcnsViewer = lazy(() => import('./view/icns/IcnsViewer.tsx'))
 const PsdViewer = lazy(() => import('./view/psd/PsdViewer.tsx'))
 const XmindViewer = lazy(() => import('./view/xmind/XmindViewer.tsx'))
 const Parquet = lazy(() => import('./view/parquet/Parquet.tsx'))
+const TomlEditor = lazy(() => import('./view/toml/TomlEditor.tsx'))
 
 document.getElementById('_defaultStyles')?.parentNode?.removeChild(document.getElementById('_defaultStyles'))
 const configs = getConfigs();
@@ -51,6 +52,8 @@ export default function App() {
       return <XmindViewer />
     case 'parquet':
       return <Parquet />
+    case 'toml':
+      return <TomlEditor />
     default:
       return <>{$t('common.officeViewer')}</>
   }

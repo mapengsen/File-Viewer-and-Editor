@@ -10,6 +10,7 @@ import { ReactApp } from './common/reactApp';
 import { activateYaml } from './provider/yaml';
 import { activateXml } from './provider/xml';
 import { activateToml } from './provider/toml';
+import { TomlEditorProvider } from './provider/tomlEditor';
 import { IconService } from './service/icon/iconService';
 import { autoClearCacheStorage } from './service/autoClearCacheStorage';
 
@@ -39,6 +40,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 		vscode.window.registerCustomEditorProvider("fileEditor.markdownViewer", markdownEditorProvider, viewOption),
 		vscode.window.registerCustomEditorProvider("fileEditor.markdownPreview", markdownEditorProvider, viewOption),
+		vscode.window.registerCustomEditorProvider('fileEditor.toml', new TomlEditorProvider(context), viewOption),
 		archiveViewerInstance.bindCustomEditor(searchableViewOption),
 
 		...viewerInstance.bindCustomEditors(searchableViewOption)
