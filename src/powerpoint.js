@@ -2,6 +2,7 @@ const vscode = require('vscode');
 const { createHash, randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const { Presentation } = require('./pptx');
+const { escapeAttribute } = require('./html');
 
 const viewType = 'fileEditor.powerpoint';
 const backupPrefix = 'PPTX EDITOR BACKUP 1\n';
@@ -30,6 +31,7 @@ function registerPowerPoint(context) {
 class PowerPointProvider {
   constructor(extensionUri) {
     this.media = vscode.Uri.joinPath(extensionUri, 'media');
+    this.lineMarks = vscode.Uri.joinPath(extensionUri, 'integrations', 'office-viewer', 'resource');
     this.events = new vscode.EventEmitter();
     this.onDidChangeCustomDocument = this.events.event;
     this.views = new Map();
@@ -62,7 +64,7 @@ class PowerPointProvider {
   resolveCustomEditor(document, panel) {
     const view = { panel, slide: 0, thumbnails: new Set() };
     this.views.set(document, view);
-    panel.webview.options = { enableScripts: true, localResourceRoots: [this.media] };
+    panel.webview.options = { enableScripts: true, localResourceRoots: [this.media, this.lineMarks] };
     const listener = panel.webview.onDidReceiveMessage(async message => {
       try {
         if (message.type === 'ready') this.sendSlide(document, view, true);
@@ -101,7 +103,7 @@ class PowerPointProvider {
       listener.dispose();
       this.views.delete(document);
     });
-    panel.webview.html = webviewHtml(panel.webview, this.media);
+    panel.webview.html = webviewHtml(panel.webview, this.media, this.lineMarks, document.uri.toString());
   }
 
   sendSlide(document, view, resetThumbnails = false, selection) {
@@ -276,17 +278,18 @@ async function replaceFile(filename, bytes, verify) {
   }
 }
 
-function webviewHtml(webview, media) {
+function webviewHtml(webview, media, lineMarks, documentKey) {
   const nonce = randomBytes(18).toString('base64');
   const asset = name => webview.asWebviewUri(vscode.Uri.joinPath(media, name)).toString();
+  const lineAsset = name => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(lineMarks, name)).toString());
   return [
     '<!doctype html><html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-' + nonce +
       '\' ' + webview.cspSource + '; style-src ' + webview.cspSource + ' \'unsafe-inline\'; img-src data:;">',
     '<link rel="stylesheet" href="' + asset('powerpoint.css') + '">',
-    '<link rel="stylesheet" href="' + asset('file-find.css') + '"><title>PowerPoint Editor</title></head>',
-    '<body><header><div class="tool-group"><button id="undo" title="Undo" aria-label="Undo" type="button">↶</button>',
+    '<link rel="stylesheet" href="' + asset('file-find.css') + '"><link rel="stylesheet" href="' + lineAsset('line-marks.css') + '"><title>PowerPoint Editor</title></head>',
+    '<body data-line-marks-file="' + escapeAttribute(documentKey) + '" data-line-marks-language="' + escapeAttribute(vscode.env.language) + '" data-line-marks-root="#slide" data-line-marks-viewport="#stage"><header><div class="tool-group"><button id="undo" title="Undo" aria-label="Undo" type="button">↶</button>',
     '<button id="redo" title="Redo" aria-label="Redo" type="button">↷</button>',
     '<select id="insert" aria-label="Insert shape or text box" disabled><option value="">Insert</option>',
     '<option value="text">Text box</option><option value="rect">Rectangle</option><option value="roundRect">Rounded rectangle</option>',
@@ -333,7 +336,8 @@ function webviewHtml(webview, media) {
     '<button id="zoom-in" aria-label="Zoom in" title="Zoom in" type="button">+</button></footer>',
     '<script nonce="' + nonce + '" src="' + asset('powerpoint-inline.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('heading-shortcuts.js') + '"></script>',
-    '<script type="module" nonce="' + nonce + '" src="' + asset('powerpoint.js') + '"></script></body></html>'
+    '<script type="module" nonce="' + nonce + '" src="' + asset('powerpoint.js') + '"></script>',
+    '<script type="module" nonce="' + nonce + '" src="' + lineAsset('line-marks.mjs') + '"></script></body></html>'
   ].join('\n');
 }
 

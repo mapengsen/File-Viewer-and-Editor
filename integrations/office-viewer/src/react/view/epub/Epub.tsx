@@ -10,6 +10,8 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { handler } from '../../util/vscode';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent';
 import { isFindShortcut, useFindShortcut } from '../../util/findShortcut';
+import { bindLineMarks } from '../../../../resource/line-marks.mjs';
+import { getConfigs } from '../../util/vscodeConfig';
 import {
     applyEpubTheme,
     bindReaderMetaKeyRelay,
@@ -129,7 +131,10 @@ export default function Epub() {
     const [searchResultProgress, setSearchResultProgress] = useState<Record<string, string>>({});
     const [bookReady, setBookReady] = useState(false);
 
+    const disposeLineMarks = useRef<() => void>(() => {});
     const destroyBook = useCallback(() => {
+        disposeLineMarks.current();
+        disposeLineMarks.current = () => {};
         renditionRef.current?.destroy();
         renditionRef.current = null;
         bookRef.current?.destroy();
@@ -186,10 +191,32 @@ export default function Epub() {
     }, []);
 
     const bindWheel = useCallback((rendition: Rendition) => {
+        const marks = new Map<HTMLIFrameElement, () => void>();
+        const observer = new MutationObserver(() => {
+            for (const [frame, dispose] of marks) {
+                if (frame.isConnected) continue;
+                dispose();
+                marks.delete(frame);
+            }
+        });
+        if (readerRef.current) observer.observe(readerRef.current, { childList: true, subtree: true });
+        disposeLineMarks.current = () => {
+            observer.disconnect();
+            for (const dispose of marks.values()) dispose();
+            marks.clear();
+        };
         rendition.hooks.content.register(contents => {
             applyEpubTheme(rendition, settingsRef.current, appRef.current);
             const doc = contents.document;
             if (doc) {
+                const frame = doc.defaultView?.frameElement as HTMLIFrameElement | null;
+                const config = getConfigs();
+                if (frame && config?.documentCacheId && !marks.has(frame)) marks.set(frame, bindLineMarks({
+                    activeRoot: () => doc.body,
+                    frame,
+                    cacheId: config.documentCacheId + ':' + contents.sectionIndex,
+                    language: config.language,
+                }));
                 bindReaderMetaKeyRelay(doc);
                 doc.addEventListener('keydown', event => {
                     if (!isFindShortcut(event)) return;

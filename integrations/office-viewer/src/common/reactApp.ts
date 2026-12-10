@@ -11,7 +11,7 @@ export class ReactApp {
         this.webviewUri = extensionResource(context, 'out', 'webview');
     }
 
-    public static async view(webview: vscode.Webview, option: { route: string }) {
+    public static async view(webview: vscode.Webview, option: { route: string; documentCacheId?: string }) {
         const html = await readExtensionText(this.context, 'out', 'webview', 'index.html');
         const iconConfig = IconService.getInstance().getWebviewConfig(this.context, webview);
         const source = webview.cspSource;

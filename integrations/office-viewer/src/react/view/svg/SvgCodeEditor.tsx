@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab } from '@codemirror/commands';
 import { html } from '@codemirror/lang-html';
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState } from '@codemirror/state';
+import { Compartment, EditorState, Transaction } from '@codemirror/state';
 import {
     EditorView,
     highlightActiveLine,
@@ -11,6 +11,7 @@ import {
 } from '@codemirror/view';
 import { useCallback, useEffect, useRef } from 'react';
 import { useFindShortcut } from '../../util/findShortcut';
+import { codeLineMarks } from '../../util/codeLineMarks';
 import { svgEditorTheme, svgSyntaxHighlighting } from './svgCodeMirrorTheme';
 
 interface SvgCodeEditorProps {
@@ -58,6 +59,7 @@ export default function SvgCodeEditor({ value, onChange, lineWrap = false }: Svg
             extensions: [
                 EditorState.tabSize.of(2),
                 lineNumbers(),
+                codeLineMarks(),
                 highlightActiveLineGutter(),
                 highlightActiveLine(),
                 history(),
@@ -101,6 +103,7 @@ export default function SvgCodeEditor({ value, onChange, lineWrap = false }: Svg
 
         view.dispatch({
             changes: { from: 0, to: current.length, insert: value },
+            annotations: Transaction.userEvent.of('input.snapshot'),
         });
     }, [value]);
 

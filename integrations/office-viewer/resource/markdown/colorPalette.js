@@ -158,10 +158,10 @@ export function createColorControls(getEditor, language) {
             }
         },
     });
-    controls.push({
+    const editingMode = {
         name: 'red-editing',
-        tip: zh ? '红字编辑模式' : 'Red text editing mode',
-        icon: '<span aria-hidden="true">' + (zh ? '红字' : 'Red') + '</span>',
+        tip: zh ? '编辑模式' : 'Editing mode',
+        icon: '<span class="codicon codicon-edit" aria-hidden="true"></span>',
         click: event => {
             closePalette?.();
             const button = event.currentTarget;
@@ -169,6 +169,6 @@ export function createColorControls(getEditor, language) {
             getEditor().setRedEditing(enabled);
             button.setAttribute('aria-pressed', String(enabled));
         },
-    });
-    return controls;
+    };
+    return { colors: controls, editingMode };
 }

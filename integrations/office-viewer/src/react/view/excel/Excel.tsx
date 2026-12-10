@@ -317,6 +317,7 @@ function ExcelViewer() {
 
     useEffect(() => {
         const container = document.getElementById('container');
+        let disposeLineMarks: (() => void) | undefined;
 
         const initSpreadsheet = async (buffer: ArrayBuffer, payload: any) => {
             const fileReadOnly = payload.readOnly === true;
@@ -358,6 +359,8 @@ function ExcelViewer() {
             setActiveSpreadsheet(spreadSheet);
             setLoading(false);
             spreadSheet.loadData(sheets);
+            disposeLineMarks?.();
+            disposeLineMarks = spreadSheet.bindLineMarks(documentCacheIdRef.current);
             requestAnimationFrame(() => {
                 setBottombarEl(document.querySelector('.x-spreadsheet-bottombar') as HTMLElement | null);
             });
@@ -442,6 +445,7 @@ function ExcelViewer() {
         themeObserver.observe(document.head, { childList: true, subtree: true });
 
         return () => {
+            disposeLineMarks?.();
             spreadSheetRef.current = null;
             setActiveSpreadsheet(null);
             setBottombarEl(null);

@@ -382,6 +382,7 @@ class Table {
       // 5
       renderFreezeHighlightLine.call(this, fw, fh, tx, ty);
     }
+    this.onRender?.();
   }
 
   clear() {

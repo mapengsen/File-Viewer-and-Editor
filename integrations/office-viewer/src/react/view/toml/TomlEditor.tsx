@@ -7,6 +7,7 @@ import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } f
 import { useEffect, useRef, useState } from 'react';
 import { handler } from '../../util/vscode';
 import { getConfigs } from '../../util/vscodeConfig';
+import { codeLineMarks } from '../../util/codeLineMarks';
 import { svgEditorTheme, svgSyntaxHighlighting } from '../svg/svgCodeMirrorTheme';
 import './tomlEditor.css';
 
@@ -40,6 +41,7 @@ export default function TomlEditor() {
         let formatting = false;
         let currentProblem: Problem | undefined;
         const editable = new Compartment();
+        const lineMarks = new Compartment();
 
         function flush() {
             if (!latest || pending || blocked) return;
@@ -83,6 +85,7 @@ export default function TomlEditor() {
                 svgEditorTheme,
                 svgSyntaxHighlighting,
                 lineNumbers(),
+                lineMarks.of([]),
                 drawSelection(),
                 highlightActiveLine(),
                 bracketMatching(),
@@ -129,7 +132,7 @@ export default function TomlEditor() {
                     view.dispatch({
                         changes: { from: 0, to: view.state.doc.length, insert: next.text },
                         selection: { anchor: Math.min(next.text.length, view.state.selection.main.head) },
-                        effects: editable.reconfigure(EditorView.editable.of(true)),
+                        effects: [editable.reconfigure(EditorView.editable.of(true)), ...(next.reset ? [lineMarks.reconfigure(codeLineMarks())] : [])],
                         annotations: [Transaction.userEvent.of('input.snapshot'), Transaction.addToHistory.of(false)],
                     });
                     break;
@@ -146,7 +149,10 @@ export default function TomlEditor() {
                 case 'tomlFormatted':
                     formatting = false;
                     if (!blocked && !pending && latest?.version === content.version && view.state.doc.toString() === latest.text && typeof content.text === 'string' && content.text !== latest.text) {
-                        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content.text } });
+                        view.dispatch({
+                            changes: { from: 0, to: view.state.doc.length, insert: content.text },
+                            annotations: Transaction.userEvent.of('input.format'),
+                        });
                     }
                     flush();
                     break;

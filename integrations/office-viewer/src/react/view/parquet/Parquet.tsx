@@ -8,6 +8,9 @@ import { handler, vscodeApi } from '../../util/vscode.ts';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent.ts';
 import { bindFileFind } from '../../../../../../media/file-find.mjs';
 import '../../../../../../media/file-find.css';
+import { isLineMarkShortcut } from '../../../../resource/line-marks.mjs';
+import { getConfigs } from '../../util/vscodeConfig';
+import { loadRowMarks, saveRowMarks, toggleRowMarks } from '../../util/gridLineMarks';
 import {
     formatCellValue,
     getPageSize,
@@ -72,6 +75,11 @@ type TableRow = Record<string, unknown> & { key: string };
 
 function ParquetViewer() {
     const { message } = App.useApp();
+    const config = getConfigs();
+    const rowMarksKey = config?.documentCacheId + '-parquet-line-marks';
+    const [rowMarks, setRowMarks] = useState(() => new Set(loadRowMarks(rowMarksKey)));
+    const [rowSelection, setRowSelection] = useState<[number, number]>();
+    const tableWrap = useRef<HTMLDivElement>(null);
     const [fileInfo, setFileInfo] = useState<ParquetFileInfo | null>(null);
     const [allRows, setAllRows] = useState<Record<string, unknown>[]>([]);
     const [page, setPage] = useState(0);
@@ -91,6 +99,31 @@ function ParquetViewer() {
     const dirtyRef = useRef(false);
     const savingRef = useRef(false);
     const editInputRef = useRef<InputRef | null>(null);
+
+    useEffect(() => {
+        const capture = (event: KeyboardEvent) => {
+            if (!isLineMarkShortcut(event) || event.repeat || (event.target as Element).closest?.('input, textarea')) return;
+            const wrap = tableWrap.current;
+            if (!wrap) return;
+            const selection = document.getSelection();
+            const rowOf = (node: Node | null) => (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>('tr[data-mark-row]');
+            const first = rowOf(selection?.anchorNode ?? null);
+            const last = rowOf(selection?.focusNode ?? null);
+            const rows = !selection?.isCollapsed && first && last && wrap.contains(first) && wrap.contains(last)
+                ? [Number(first.dataset.markRow), Number(last.dataset.markRow)]
+                : wrap.contains(document.activeElement) && rowSelection?.every(row => Math.floor(row / PAGE_SIZE) === page) ? rowSelection : undefined;
+            if (!rows) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setRowMarks(current => {
+                const marks = toggleRowMarks(current, rows[0], rows[1]);
+                saveRowMarks(rowMarksKey, marks);
+                return marks;
+            });
+        };
+        document.addEventListener('keydown', capture, true);
+        return () => document.removeEventListener('keydown', capture, true);
+    }, [rowSelection, page, rowMarksKey]);
 
     const totalPages = useMemo(() => {
         if (!fileInfo?.rowCount) return 1;
@@ -247,7 +280,21 @@ function ParquetViewer() {
                 width: 64,
                 align: 'center',
                 fixed: 'left',
-                render: (_value, _row, index) => page * PAGE_SIZE + index + 1,
+                render: (_value, _row, index) => {
+                    const row = page * PAGE_SIZE + index;
+                    const label = config?.language?.startsWith('zh') ? '取消行标记' : 'Remove row mark';
+                    return <span className="parquet-row-index">
+                        {rowMarks.has(row) && <button type="button" title={label} aria-label={label} className="file-line-mark-dot" onClick={event => {
+                            event.stopPropagation();
+                            setRowMarks(current => {
+                                const next = new Set(current);
+                                next.delete(row);
+                                saveRowMarks(rowMarksKey, next);
+                                return next;
+                            });
+                        }} />}{row + 1}
+                    </span>;
+                },
             },
         ];
         for (const column of fileInfo.columns) {
@@ -289,7 +336,7 @@ function ParquetViewer() {
             });
         }
         return cols;
-    }, [cancelEdit, commitEdit, editValue, editingColumn, editingRow, fileInfo, page, readOnly, startEdit]);
+    }, [cancelEdit, commitEdit, config, editValue, editingColumn, editingRow, fileInfo, page, readOnly, rowMarks, rowMarksKey, startEdit]);
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
@@ -412,9 +459,24 @@ function ParquetViewer() {
                                     {vscodeTheme ? <SunOutlined /> : <MoonOutlined />}
                                 </button>
                             </div>
-                            <div className="parquet-viewer__table-wrap">
+                            <div className="parquet-viewer__table-wrap" ref={tableWrap}>
                                 <Table<TableRow>
-                                    rowClassName={(_, index) => page * PAGE_SIZE + index === findRow ? 'parquet-find-match' : ''}
+                                    rowClassName={(_, index) => {
+                                        const row = page * PAGE_SIZE + index;
+                                        return [row === findRow && 'parquet-find-match', rowMarks.has(row) && 'parquet-marked-row'].filter(Boolean).join(' ');
+                                    }}
+                                    onRow={(_, index) => {
+                                        const row = page * PAGE_SIZE + (index ?? 0);
+                                        return {
+                                            'data-mark-row': row,
+                                            tabIndex: 0,
+                                            onClick: event => {
+                                                setRowSelection(current => [event.shiftKey ? current?.[0] ?? row : row, row]);
+                                                if (!(event.target as Element).closest('input, button')) event.currentTarget.focus({ preventScroll: true });
+                                            },
+                                            onFocus: () => setRowSelection(current => current?.[1] === row ? current : [row, row]),
+                                        };
+                                    }}
                                     className="parquet-table"
                                     dataSource={tableRows}
                                     columns={tableColumns}

@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { handler, vscodeApi } from "../../util/vscode";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent";
 import { isFindShortcut } from "../../util/findShortcut";
+import { bindLineMarks } from "../../../../resource/line-marks.mjs";
+import { getConfigs } from "../../util/vscodeConfig";
 import "./Word.css";
 
 type WordColorMode = "light" | "adaptive";
@@ -64,6 +66,17 @@ export default function Word() {
         return () => document.removeEventListener('keydown', keepFindInWord);
     }, [documentBuffer]);
     const [documentKey, setDocumentKey] = useState("");
+    useEffect(() => {
+        if (!documentBuffer) return;
+        const view = document.querySelector<HTMLElement>('.word-viewer');
+        const config = getConfigs();
+        if (view && config?.documentCacheId) return bindLineMarks({
+            activeRoot: () => view,
+            cacheId: config.documentCacheId,
+            language: config.language,
+            accepts: element => !!element.closest('.layout-page'),
+        });
+    }, [documentBuffer, documentKey]);
     const [fileName, setFileName] = useState("");
     const [commentsSidebarOpen, setCommentsSidebarOpen] = useState(false);
     const skipCommentsAutoOpenRef = useRef(true);

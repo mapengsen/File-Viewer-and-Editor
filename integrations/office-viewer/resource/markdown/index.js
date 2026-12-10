@@ -3,6 +3,7 @@ import { observeMarkdownImages, createMarkdownValueReader, restoreWorkspaceBaseU
 import { mapVscodeLanguageToVditorLang } from "./lang.js";
 import { bindColorControls, createColorControls } from "./colorPalette.js";
 import { bindLinkErrors } from "./linkError.js";
+import { bindLineMarks } from "../line-marks.mjs";
 
 handler.on("open", async (md) => {
   const { content, rootPath, workspaceBaseUrl, documentCacheId, pendingFragment, shouldRestoreFocus, config, fileName } = md;
@@ -111,6 +112,8 @@ handler.on("open", async (md) => {
     after() {
       bindLinkErrors(handler, editor);
       bindColorControls(editor);
+      const view = editor.vditor;
+      bindLineMarks({ activeRoot: () => view[view.currentMode]?.element, observe: [view.wysiwyg.element, view.ir.element], cacheId: documentCacheId, language });
       document.addEventListener('keydown', event => {
         if (event.code === 'KeyF' && (event.ctrlKey || event.metaKey) &&
           !event.altKey && !event.shiftKey && !event.isComposing) {

@@ -75,7 +75,7 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				route = 'font';
 				break;
 			case '.pdf':
-				return this.loadPdfViewer(webview);
+				return this.loadPdfViewer(webview, uri);
 			case '.epub':
 				route = 'epub';
 				break;
@@ -98,20 +98,30 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				vscode.commands.executeCommand('vscode.openWith', uri, 'default');
 		}
 
-		if (route) return ReactApp.view(webview, { route });
+		if (route) return ReactApp.view(webview, { route, documentCacheId: uri.toString() });
 	}
 
-	private async loadPdfViewer(webview: vscode.Webview) {
+	private async loadPdfViewer(webview: vscode.Webview, uri: vscode.Uri) {
 		const html = await readExtensionText(this.context, 'resource', 'pdf', 'viewer.html');
-		webview.html = html.replace('{{baseUrl}}', this.getBaseUrl(webview, 'pdf'));
+		webview.html = html.replace('{{baseUrl}}', this.getBaseUrl(webview, 'pdf'))
+			.replace('{{lineMarksFile}}', () => escapeAttribute(uri.toString()));
 	}
 
 	private async loadXhtml(panel: vscode.WebviewPanel, uri: vscode.Uri, folder: vscode.Uri) {
 		const { webview } = panel;
-		webview.options = { enableScripts: false, localResourceRoots: [folder] };
+		const resource = extensionResource(this.context, 'resource');
+		const asset = (name: string) => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(resource, name)).toString());
+		webview.options = { enableScripts: true, localResourceRoots: [folder, resource] };
 		const refresh = async () => {
 			const content = vscode.workspace.textDocuments.find(doc => doc.uri.toString() === uri.toString())?.getText() ?? await readUriText(uri);
-			webview.html = Util.buildPath(content, webview, folder);
+			const source = Util.buildPath(content, webview, folder);
+			webview.html = `<!doctype html><html><head><meta charset="utf-8">
+				<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline' https: http:; frame-src about:; img-src ${webview.cspSource} https: http: data:; font-src ${webview.cspSource} https: http: data:; media-src ${webview.cspSource} https: http: data:;">
+				<link rel="stylesheet" href="${asset('line-marks.css')}">
+				<style>html,body{margin:0;width:100%;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style></head>
+				<body data-line-marks-file="${escapeAttribute(uri.toString())}" data-line-marks-language="${escapeAttribute(vscode.env.language)}">
+				<iframe id="preview-document" title="XHTML preview" sandbox="allow-same-origin" srcdoc="${escapeAttribute(source)}"></iframe>
+				<script type="module" src="${asset('line-marks.mjs')}"></script></body></html>`;
 		};
 		await refresh();
 		Util.listen(panel, uri, () => void refresh().catch(error => console.error(error)));
@@ -123,4 +133,8 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 		return baseUrl;
 	}
 
+}
+
+function escapeAttribute(value: string) {
+	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

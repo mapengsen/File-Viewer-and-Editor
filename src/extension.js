@@ -47,8 +47,9 @@ function openDesign(context, initialDocument, panel) {
   const workspace = vscode.workspace.getWorkspaceFolder(uri)?.uri;
   const scrollPositionKey = directory && 'htmlDesign.scrollPosition:' + uriKey;
   const media = vscode.Uri.joinPath(context.extensionUri, 'media');
+  const lineMarks = vscode.Uri.joinPath(context.extensionUri, 'integrations', 'office-viewer', 'resource');
   const markdown = vscode.Uri.joinPath(context.extensionUri, 'node_modules', 'markdown-it', 'dist', 'browser');
-  const webviewOptions = { enableScripts: true, localResourceRoots: [media, markdown, directory, workspace].filter(Boolean) };
+  const webviewOptions = { enableScripts: true, localResourceRoots: [media, markdown, lineMarks, directory, workspace].filter(Boolean) };
   if (panel) panel.webview.options = webviewOptions;
   else panel = vscode.window.createWebviewPanel('htmlDesign', 'Design · ' + filename, vscode.ViewColumn.Beside,
     { ...webviewOptions, retainContextWhenHidden: true });
@@ -161,7 +162,7 @@ function openDesign(context, initialDocument, panel) {
     saveScrollPosition();
     subscriptions.forEach(item => item.dispose());
   });
-  webview.html = shell(webview, media, markdown, context.globalState.get(outlineDepthKey, defaultOutlineDepth));
+  webview.html = shell(webview, media, markdown, context.globalState.get(outlineDepthKey, defaultOutlineDepth), lineMarks, uri.toString());
   return panel;
 
   function acknowledge(document, raw) {
@@ -231,9 +232,10 @@ function openDesign(context, initialDocument, panel) {
   }
 }
 
-function shell(webview, media, markdown, outlineDepth) {
+function shell(webview, media, markdown, outlineDepth, lineMarks, documentKey) {
   const nonce = randomBytes(18).toString('base64');
   const asset = filename => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(media, filename)).toString());
+  const markAsset = name => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(lineMarks, name)).toString());
   const source = webview.cspSource;
   return [
     '<!doctype html><html lang="en"><head><meta charset="utf-8">',
@@ -242,8 +244,8 @@ function shell(webview, media, markdown, outlineDepth) {
       '\'; style-src ' + source + ' \'unsafe-inline\' https: http: blob:; img-src ' + source +
       ' data: https: http: blob:; connect-src ' + source + '; font-src ' + source + ' data: blob: https: http:; media-src ' + source +
       ' https: http: data: blob:; frame-src about:; worker-src blob:; base-uri ' + source + ' https: http:;">',
-    '<link rel="stylesheet" href="' + asset('design.css') + '"><title>HTML Design View</title></head>',
-    '<body data-resource-origin="' + escapeAttribute(source) + '">',
+    '<link rel="stylesheet" href="' + asset('design.css') + '"><link rel="stylesheet" href="' + markAsset('line-marks.css') + '"><title>HTML Design View</title></head>',
+    '<body data-resource-origin="' + escapeAttribute(source) + '" data-line-marks-file="' + escapeAttribute(documentKey) + '" data-line-marks-language="' + escapeAttribute(vscode.env.language) + '">',
     '<nav id="tools" aria-label="Formatting"><div class="tool-group">',
     '<button id="outline-toggle" type="button" aria-controls="outline" aria-expanded="true" aria-label="Hide document outline" title="Hide document outline">',
     '<span class="outline-icon" aria-hidden="true"></span></button>',
@@ -310,7 +312,8 @@ function shell(webview, media, markdown, outlineDepth) {
     '<script nonce="' + nonce + '" src="' + asset('html-find.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-table.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('table-controls.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('design.js') + '"></script></body></html>'
+    '<script nonce="' + nonce + '" src="' + asset('design.js') + '"></script>',
+    '<script type="module" nonce="' + nonce + '" src="' + markAsset('line-marks.mjs') + '"></script></body></html>'
   ].join('\n');
 }
 

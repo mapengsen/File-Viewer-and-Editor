@@ -761,6 +761,7 @@ function display(next, resetThumbnails, selection) {
   const sameSlide = next && slide && next.index === slide.index;
   const navigatorFocused = thumbnails.contains(document.activeElement);
   slide = next;
+  preview.dataset.lineMarksSection = slide ? ':' + slide.index : '';
   insertPicker.disabled = !slide;
   selectButton.disabled = !slide;
   editor.hidden = !slide;

@@ -77,6 +77,6 @@ export class TomlEditorProvider implements vscode.CustomTextEditorProvider {
             }
         });
 
-        return ReactApp.view(panel.webview, { route: 'toml' });
+        return ReactApp.view(panel.webview, { route: 'toml', documentCacheId: document.uri.toString() });
     }
 }

@@ -1,0 +1,41 @@
+.markdown-line-marks {
+  position: fixed;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.markdown-line-mark {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  background: rgb(255 211 51 / 25%);
+  transform: translateY(-50%);
+}
+
+.markdown-line-mark button, .file-line-mark-dot {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  margin-inline-start: 8px;
+  border: 1px solid #a97000;
+  border-radius: 50%;
+  background: #ffce39;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.file-code-line-gutter .file-line-mark-dot { margin-inline: 4px; }
+.file-code-line-marked { background: rgb(255 211 51 / 25%); }
+
+.markdown-line-mark button:hover,
+.markdown-line-mark button:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #007acc);
+  outline-offset: 2px;
+}
+
+@media print {
+  .markdown-line-marks { display: none; }
+}

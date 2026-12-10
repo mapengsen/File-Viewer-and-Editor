@@ -17,6 +17,7 @@ import {
     type FindOptions,
 } from '../excel_find';
 import { parseSpreadsheetLink } from '../excel_hyperlink';
+import { bindSpreadsheetLineMarks } from '../excel_line_marks';
 import { expr2xy } from './core/alphabet';
 import { getFontSizePxByPt } from './core/font';
 
@@ -215,6 +216,10 @@ export class Spreadsheet {
     private data: DataProxy;
     private sheet: Sheet;
     private sheetChangeListeners: ((index: number) => void)[] = [];
+
+    bindLineMarks(cacheId: string) {
+        return bindSpreadsheetLineMarks(this.sheet, () => this.getActiveSheetIndex(), cacheId);
+    }
 
     constructor(selectors: string | HTMLElement, options: Options = {}) {
         let targetEl = selectors;

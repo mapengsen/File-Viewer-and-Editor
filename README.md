@@ -27,11 +27,13 @@ The Markdown editor offers source and visual modes, an outline, tables, formulas
 
 Hover over a Markdown table and click **+** on its left to add a blank paragraph below the table and move the cursor there.
 
+Press **F9** to mark the current line, selected text lines, or selected spreadsheet rows in yellow. Press **F9** again or click a yellow dot to clear a mark. The viewer stores marks separately from the file. This works in Markdown, HTML, XHTML, TOML, SVG source, Word, editable PowerPoint (`.pptx`), selectable PDF and EPUB text, and spreadsheet and Parquet grids.
+
 Drag to select text in the Markdown editor, including text that already has a color. The **A** and **◆** toolbar buttons show the selection's font and background colors. Pick a swatch or enter a six-digit hex value to recolor the selection, or click **Clear** to remove its inline formatting. Colors are saved with the Markdown file.
 
 To apply the color shown under **A**, select text, open the font-color palette, and click outside it. Press **Esc** to cancel.
 
-Turn on **Red** in the Markdown toolbar to color new, pasted, and replacement text red. Turn it off to resume regular typing. Open Markdown editors also refresh local images when the underlying file is changed or replaced in place.
+Click the red **Editing mode** pencil beside Settings in the Markdown toolbar to color new, pasted, and replacement text red. Click it again to resume regular typing. Open Markdown editors also refresh local images when the underlying file is changed or replaced in place.
 
 Press **Ctrl+F** on Windows or Linux or **Cmd+F** on macOS to open search in supported editors and viewers. PowerPoint can navigate to a matching slide, and Parquet can jump to a matching row across pages.
 

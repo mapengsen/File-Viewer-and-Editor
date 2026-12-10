@@ -3,7 +3,7 @@ import { stripImageRenderSources } from "./imageRenderSource.js";
 
 const isMac = navigator.userAgent.includes('Mac OS');
 
-export function getToolbar(colors) {
+export function getToolbar({ colors, editingMode }) {
     return [
         'outline',
         "headings",
@@ -24,6 +24,7 @@ export function getToolbar(colors) {
         "inline-code",
         "undo",
         "redo",
+        editingMode,
         "settings"
     ]
 }
