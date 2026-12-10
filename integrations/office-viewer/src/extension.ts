@@ -12,11 +12,9 @@ import { activateXml } from './provider/xml';
 import { activateToml } from './provider/toml';
 import { TomlEditorProvider } from './provider/tomlEditor';
 import { IconService } from './service/icon/iconService';
-import { autoClearCacheStorage } from './service/autoClearCacheStorage';
 
 export async function activate(context: vscode.ExtensionContext) {
 	await Global.init(context);
-	autoClearCacheStorage(context);
 
 	await IconService.getInstance().init(context);
 
