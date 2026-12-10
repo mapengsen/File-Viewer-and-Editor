@@ -61,7 +61,10 @@ export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cac
         if (!layer.contains(event.target as Node)) focused = sheet.el.el.contains(event.target);
     }, { capture: true, signal: events.signal });
     document.addEventListener('keydown', event => {
-        if (!focused || !isLineMarkShortcut(event) || event.repeat || (event.target as Element).closest?.('input, textarea, [contenteditable=true]')) return;
+        if (!isLineMarkShortcut(event) || event.repeat) return;
+        const target = event.target as Element;
+        const selectionInput = target === sheet.selector.br.hideInput?.el;
+        if (!selectionInput && (!focused || target.closest?.('input, textarea, [contenteditable=true]'))) return;
         const { sri, eri } = sheet.data.selector.range;
         if (sri < 0 || eri < 0) return;
         load();
