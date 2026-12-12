@@ -1214,6 +1214,7 @@ export function getHtmlForWebview(
         // Zoom functionality
         let currentZoom = 1;
         const zoomStep = 0.25;
+        const wheelZoomStepPercent = 20;
         const minZoom = 0.1;
         const maxZoom = 5;
         
@@ -1305,10 +1306,11 @@ export function getHtmlForWebview(
         
         // Zoom with mouse wheel
         imageContainer.addEventListener('wheel', function(e) {
-            if (e.ctrlKey || e.metaKey) {
+            if ((e.ctrlKey || e.metaKey) && e.deltaY !== 0) {
                 e.preventDefault();
-                const delta = e.deltaY > 0 ? -zoomStep : zoomStep;
-                updateZoom(currentZoom + delta);
+                const delta = e.deltaY > 0 ? -wheelZoomStepPercent : wheelZoomStepPercent;
+                const zoomPercent = Math.round(currentZoom * 100);
+                updateZoom((zoomPercent + delta) / 100);
             }
         });
         
