@@ -14,6 +14,14 @@
   transform: translateY(-50%);
 }
 
+.markdown-line-marks--gutter { overflow: visible clip; }
+
+.markdown-line-mark button.markdown-line-mark__gutter-dot {
+  position: absolute;
+  margin: 0;
+  transform: translateX(-100%);
+}
+
 .markdown-line-mark button, .file-line-mark-dot {
   box-sizing: border-box;
   width: 12px;

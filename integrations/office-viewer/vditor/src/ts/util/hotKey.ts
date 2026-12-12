@@ -1,7 +1,9 @@
 import { isCtrl, isFirefox } from "./compatibility";
+import { hasShortcutOverride, matchesShortcut } from "../../../../resource/shortcuts.mjs";
 
 // 是否匹配 ⇧⌘[] / ⌘[] / ⌥[] / ⌥⌘[] / ⇧Tab / []
-export const matchHotKey = (hotKey: string, event: KeyboardEvent) => {
+export const matchHotKey = (hotKey: string, event: KeyboardEvent, action?: string) => {
+    if (action && hasShortcutOverride(action)) return matchesShortcut(event, action);
     if (hotKey === "") {
         return false;
     }

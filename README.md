@@ -23,6 +23,8 @@ Open, preview, and edit web pages, presentations, documents, spreadsheets, image
 
 Right-click a file in Explorer and select **Open With…** to choose an editor. For SVG, choose between **Image Details** and **SVG Editor**. Image Details provides zoom, metadata, EXIF, JSON, field copying, resizing, and metadata removal. Formats that support resizing or metadata removal show the corresponding buttons. These operations save a backup first.
 
+Images open with the details sidebar hidden. Use **Show Details** or **Copy Full Path** in the bottom toolbar.
+
 The Markdown editor offers source and visual modes, an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 
 Hover over a Markdown table and click **+** on its left to add a blank paragraph below the table and move the cursor there.
@@ -50,6 +52,19 @@ Search for **File Viewer and Editor** in the Extensions view or run `ext install
 3. To install from the server terminal, upload the VSIX and run `code --install-extension <path-to-vsix>` in the remote integrated terminal.
 
 The extension runs on the workspace host and displays its editors in desktop VS Code. Printing opens a browser through VS Code port forwarding.
+
+## Configure shortcuts
+
+Run **File Viewer and Editor: Configure Shortcuts** from the Command Palette to open the `fileEditor.shortcuts` setting. This setting applies within the extension's file views. Set an action to a key combination, a list of alternatives, or an empty string to disable it. Omitted actions keep their built-in shortcuts. `mod` means Ctrl on Windows/Linux and Cmd on macOS. Markdown's checklist has no default binding, so Ctrl+J remains available to VS Code.
+
+```json
+"fileEditor.shortcuts": {
+  "markLine": "f9",
+  "find": "mod+f",
+  "heading1": "ctrl+alt+1",
+  "checklist": "mod+alt+t"
+}
+```
 
 ## Heading shortcuts
 

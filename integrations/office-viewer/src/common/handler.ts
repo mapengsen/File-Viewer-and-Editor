@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { SimpleEventEmitter } from "./simpleEventEmitter";
 import { WebviewPanel } from "vscode";
 import { Output } from "./Output";
+import { bindShortcutSettings } from '../../../../src/shortcut-settings.js';
 
 export class Handler {
 
@@ -33,6 +34,7 @@ export class Handler {
     }
 
     public static bind(panel: WebviewPanel, uri: vscode.Uri): Handler {
+        bindShortcutSettings(panel, uri);
         const eventEmitter = new SimpleEventEmitter();
 
         const fileWatcher = Handler.createFileWatcher(uri);

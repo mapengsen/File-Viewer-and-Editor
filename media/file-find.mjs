@@ -1,3 +1,5 @@
+import { matchesShortcut } from '../integrations/office-viewer/resource/shortcuts.mjs';
+
 export function bindFileFind({ find, reveal, clear = () => {} }) {
   const panel = document.createElement('section');
   panel.className = 'file-find';
@@ -65,8 +67,7 @@ export function bindFileFind({ find, reveal, clear = () => {} }) {
   }
 
   document.addEventListener('keydown', event => {
-    if (event.code === 'KeyF' && (event.ctrlKey || event.metaKey) &&
-        !event.altKey && !event.shiftKey && !event.isComposing) {
+    if (matchesShortcut(event, 'find', 'mod+f')) {
       event.preventDefault();
       event.stopPropagation();
       if (panel.hidden) {

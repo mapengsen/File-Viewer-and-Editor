@@ -6,9 +6,7 @@ import { telemetry } from "../util/telemetry";
 import { renderTocNow } from "../util/toc";
 
 const ROOT_CLASS = "vditor-block-handle";
-const DRAG_CLASS = "vditor-block-handle__drag";
 const INSERT_CLASS = "vditor-block-handle__insert";
-const GRIP_CLASS = "vditor-block-handle__grip";
 const INSERT_ICON_CLASS = "vditor-block-handle__insert-icon";
 const DROP_LINE_CLASS = "vditor-block-handle__drop-line";
 const DRAGGING_CLASS = "vditor-block-handle--dragging";
@@ -17,6 +15,7 @@ const GHOST_CLASS = "vditor-block-handle__ghost";
 const TARGET_CLASS = "vditor-block-handle-target";
 const HANDLE_GAP = 4;
 const HANDLE_SIZE = 20;
+const DRAG_THRESHOLD = 5;
 /** 向上拖拽时，插入线提前触发的像素容差 */
 const DROP_LINE_HIT_OFFSET = 14;
 
@@ -31,7 +30,6 @@ interface DropTargetLine extends DropTarget {
 
 interface IBlockHandleState {
     root: HTMLElement;
-    dragBtn: HTMLButtonElement;
     insertBtn: HTMLButtonElement;
     dropLine: HTMLElement;
     wrapper: HTMLElement;
@@ -436,16 +434,27 @@ const setBlockHandleTarget = (state: IBlockHandleState, block: HTMLElement | nul
     }
 };
 
+const getInsertButtonLeft = (state: IBlockHandleState, block: HTMLElement) => {
+    const left = block.getBoundingClientRect().left - (block.tagName === "LI" ? 40 : 28);
+    return block.tagName === "TABLE" ? Math.max(left, state.wrapper.getBoundingClientRect().left + HANDLE_GAP) : left;
+};
+
+export const getLineMarkRight = (vditor: IVditor, element: HTMLElement) => {
+    const state = getBlockHandleState(vditor);
+    if (!state) return undefined;
+    const block = element.closest("table") || getDraggableBlock(element, state.editorElement);
+    return getInsertButtonLeft(state, block || element) - 6;
+};
+
 const positionHandle = (state: IBlockHandleState, block: HTMLElement) => {
     const blockRect = block.getBoundingClientRect();
     const wrapperRect = state.wrapper.getBoundingClientRect();
     const lineHeight = parseFloat(getComputedStyle(block).lineHeight) || 24;
-    let top = blockRect.top - wrapperRect.top + Math.max(0, Math.min(lineHeight / 2 - HANDLE_SIZE / 2, 6));
-    let left = blockRect.left - wrapperRect.left - (block.tagName === "LI" ? 40 : 28) - HANDLE_SIZE - HANDLE_GAP;
+    let top = blockRect.top - wrapperRect.top + Math.max(0, (lineHeight - HANDLE_SIZE) / 2);
+    const left = getInsertButtonLeft(state, block) - wrapperRect.left;
     if (block.tagName === "TABLE") {
         const editorRect = state.editorElement.getBoundingClientRect();
         top = Math.max(top, editorRect.top - wrapperRect.top);
-        left = Math.max(left, HANDLE_GAP);
         if (blockRect.bottom <= editorRect.top || blockRect.top >= editorRect.bottom) {
             state.root.classList.remove(`${ROOT_CLASS}--visible`);
             state.visible = false;
@@ -617,9 +626,9 @@ const finishDrag = (vditor: IVditor, state: IBlockHandleState) => {
     document.body.style.userSelect = "";
     document.body.style.cursor = "";
 
-    if (block && dropTarget) {
+    if (block) {
         block.classList.remove(SOURCE_DRAGGING_CLASS);
-        const moved = !dropTargetsEqual(state.originalDropTarget, dropTarget)
+        const moved = dropTarget && !dropTargetsEqual(state.originalDropTarget, dropTarget)
             && wouldMoveBlock(block, dropTarget);
         if (moved) {
             applyDropTarget(block, dropTarget, editor);
@@ -671,9 +680,9 @@ const startDrag = (vditor: IVditor, state: IBlockHandleState, event: PointerEven
     const initialLine = resolveDropTarget(editor, event.clientY, block);
     state.dropTarget = { container: initialLine.container, referenceNode: initialLine.referenceNode };
     positionDropLine(state, state.dropTarget);
-    state.dragBtn.setPointerCapture(event.pointerId);
 
     const onPointerMove = (moveEvent: PointerEvent) => {
+        if (moveEvent.pointerId !== event.pointerId) return;
         if (state.dragGhost) {
             positionDragGhost(
                 state.dragGhost,
@@ -688,15 +697,18 @@ const startDrag = (vditor: IVditor, state: IBlockHandleState, event: PointerEven
         positionDropLine(state, state.dropTarget);
     };
 
-    const onPointerUp = (upEvent: PointerEvent) => {
-        state.dragBtn.releasePointerCapture(upEvent.pointerId);
+    const endDrag = (endEvent: PointerEvent) => {
+        if (endEvent.pointerId !== event.pointerId) return;
         document.removeEventListener("pointermove", onPointerMove);
-        document.removeEventListener("pointerup", onPointerUp);
+        document.removeEventListener("pointerup", endDrag);
+        document.removeEventListener("pointercancel", endDrag);
+        if (endEvent.type === "pointercancel") state.dropTarget = null;
         finishDrag(vditor, state);
     };
 
     document.addEventListener("pointermove", onPointerMove);
-    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointerup", endDrag);
+    document.addEventListener("pointercancel", endDrag);
 };
 
 const shouldShowHandle = (vditor: IVditor, editorElement: HTMLElement | undefined, target: EventTarget | null) => {
@@ -737,20 +749,14 @@ export const initBlockHandle = (vditor: IVditor, wrapper: HTMLElement, editorEle
     const root = document.createElement("div");
     root.className = ROOT_CLASS;
 
-    const dragBtn = document.createElement("button");
-    dragBtn.type = "button";
-    dragBtn.className = DRAG_CLASS;
-    dragBtn.setAttribute("aria-label", window.VditorI18n.dragBlock || "Drag to move block");
-    dragBtn.innerHTML = `<svg class="${GRIP_CLASS}" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 14" width="8" height="14"><circle cx="2" cy="2" r="1.2" fill="currentColor"/><circle cx="6" cy="2" r="1.2" fill="currentColor"/><circle cx="2" cy="7" r="1.2" fill="currentColor"/><circle cx="6" cy="7" r="1.2" fill="currentColor"/><circle cx="2" cy="12" r="1.2" fill="currentColor"/><circle cx="6" cy="12" r="1.2" fill="currentColor"/></svg>`;
-
     const insertBtn = document.createElement("button");
     insertBtn.type = "button";
     insertBtn.className = INSERT_CLASS;
-    insertBtn.setAttribute("aria-label", window.VditorI18n["insert-after"] || "Insert line after");
-    insertBtn.setAttribute("title", window.VditorI18n["insert-after"] || "Insert line after");
+    const insertLabel = window.VditorI18n["insert-after"] || "Insert line after";
+    insertBtn.setAttribute("aria-label", insertLabel);
+    insertBtn.title = `${insertLabel}\n${window.VditorI18n.dragBlock || "Drag to move block"}`;
     insertBtn.innerHTML = `<svg class="${INSERT_ICON_CLASS}" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="12" height="12"><path fill="currentColor" d="M5 1h2v4h4v2H7v4H5V7H1V5h4z"/></svg>`;
     root.appendChild(insertBtn);
-    root.appendChild(dragBtn);
 
     const dropLine = document.createElement("div");
     dropLine.className = DROP_LINE_CLASS;
@@ -760,7 +766,6 @@ export const initBlockHandle = (vditor: IVditor, wrapper: HTMLElement, editorEle
 
     const state: IBlockHandleState = {
         root,
-        dragBtn,
         insertBtn,
         dropLine,
         wrapper,
@@ -779,17 +784,30 @@ export const initBlockHandle = (vditor: IVditor, wrapper: HTMLElement, editorEle
     };
     handleMap.set(editorElement, state);
 
-    dragBtn.addEventListener("mousedown", (event) => {
-        event.preventDefault();
+    let press: PointerEvent | undefined;
+    let dragged = false;
+    insertBtn.addEventListener("pointerdown", event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        press = event;
+        dragged = false;
+        insertBtn.setPointerCapture(event.pointerId);
     });
-    dragBtn.addEventListener("pointerdown", (event) => {
+    insertBtn.addEventListener("pointermove", event => {
+        if (!press || press.pointerId !== event.pointerId ||
+            Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) < DRAG_THRESHOLD) return;
+        press = undefined;
+        dragged = true;
         startDrag(vditor, state, event);
+    });
+    insertBtn.addEventListener("lostpointercapture", () => {
+        press = undefined;
     });
     insertBtn.addEventListener("mousedown", (event) => {
         event.preventDefault();
     });
-    insertBtn.addEventListener("click", () => {
-        insertEmptyBlockAfterActiveBlock(vditor, state);
+    insertBtn.addEventListener("click", event => {
+        if (!dragged || !event.detail) insertEmptyBlockAfterActiveBlock(vditor, state);
+        dragged = false;
     });
 
     let pendingMoveX = 0;

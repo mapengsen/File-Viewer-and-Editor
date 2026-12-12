@@ -4,6 +4,10 @@
 
 export interface Translations {
     imageDetails: string;
+    showDetails: string;
+    hideDetails: string;
+    copyFullPath: string;
+    copyPathError: string;
     fileName: string;
     dimensions: string;
     format: string;

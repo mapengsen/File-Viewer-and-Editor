@@ -2,6 +2,10 @@ import { Translations } from '../../types';
 
 export const ja: Translations = {
     imageDetails: '画像詳細',
+    showDetails: '詳細を表示',
+    hideDetails: '詳細を隠す',
+    copyFullPath: 'フルパスをコピー',
+    copyPathError: '画像のパスをコピーできませんでした。',
     fileName: 'ファイル名',
     dimensions: '寸法',
     format: 'フォーマット',

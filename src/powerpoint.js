@@ -3,6 +3,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const { Presentation } = require('./pptx');
 const { escapeAttribute } = require('./html');
+const { bindShortcutSettings } = require('./shortcut-settings');
 
 const viewType = 'fileEditor.powerpoint';
 const backupPrefix = 'PPTX EDITOR BACKUP 1\n';
@@ -62,6 +63,7 @@ class PowerPointProvider {
   }
 
   resolveCustomEditor(document, panel) {
+    bindShortcutSettings(panel, document.uri);
     const view = { panel, slide: 0, thumbnails: new Set() };
     this.views.set(document, view);
     panel.webview.options = { enableScripts: true, localResourceRoots: [this.media, this.lineMarks] };
@@ -335,7 +337,6 @@ function webviewHtml(webview, media, lineMarks, documentKey) {
     '<input id="zoom-slider" aria-label="Zoom percentage" type="range" min="10" max="400" value="100">',
     '<button id="zoom-in" aria-label="Zoom in" title="Zoom in" type="button">+</button></footer>',
     '<script nonce="' + nonce + '" src="' + asset('powerpoint-inline.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('heading-shortcuts.js') + '"></script>',
     '<script type="module" nonce="' + nonce + '" src="' + asset('powerpoint.js') + '"></script>',
     '<script type="module" nonce="' + nonce + '" src="' + lineAsset('line-marks.mjs') + '"></script></body></html>'
   ].join('\n');

@@ -10,7 +10,8 @@ import { afterRenderEvent, handlerHistoryEvent } from "../wysiwyg/afterRenderEve
 import { exitLinkPopoverToElement, hideLinkPopover } from "../wysiwyg/highlightToolbarWYSIWYG";
 import { processKeydown } from "../wysiwyg/processKeydown";
 import { removeHeading, setHeading } from "../wysiwyg/setHeading";
-import { getEventName, isCtrl } from "./compatibility";
+import { getEventName } from "./compatibility";
+import { hasShortcutOverride, headingLevelForShortcut, matchesShortcut } from "../../../../resource/shortcuts.mjs";
 import { shouldBlockMacOptionSymbol } from "./macOptionSymbol";
 import { copyTextCutBlock, removeTextCutBlock, resolveTextCutBlock } from "./cutEmptySelection";
 import { execAfterRender, paste } from "./fixBrowserBehavior";
@@ -31,6 +32,19 @@ import {
     getGlobalLocalStorageSetting,
     setGlobalLocalStorageSetting,
 } from "./globalLocalStorageSettings";
+
+const toolbarShortcuts: Record<string, string> = {
+    headings: "headingMenu", bold: "bold", italic: "italic", strike: "strike", link: "link",
+    list: "bulletList", "ordered-list": "orderedList", check: "checklist",
+    quote: "quote", code: "codeBlock", "inline-code": "inlineCode", table: "table", undo: "undo", redo: "redo",
+};
+
+function matchesToolbarShortcut(item: IMenuItem, event: KeyboardEvent) {
+    const action = toolbarShortcuts[item.name];
+    return action && hasShortcutOverride(action)
+        ? matchesShortcut(event, action)
+        : !!item.hotkey && matchHotKey(item.hotkey, event);
+}
 
 const markImageLoading = (img: HTMLImageElement) => {
     if (img.complete && img.naturalWidth > 0) {
@@ -257,14 +271,14 @@ export const hotkeyEvent = (vditor: IVditor, editorElement: HTMLElement) => {
         }
 
         // undo
-        if (matchHotKey("⌘Z", event) && !vditor.toolbar.elements.undo) {
+        if (matchesShortcut(event, 'undo', 'mod+z') && !vditor.toolbar.elements.undo) {
             vditor.undo.undo(vditor);
             event.preventDefault();
             return;
         }
 
         // redo
-        if (matchHotKey("⌘Y", event) && !vditor.toolbar.elements.redo) {
+        if (matchesShortcut(event, 'redo', 'mod+y') && !vditor.toolbar.elements.redo) {
             vditor.undo.redo(vditor);
             event.preventDefault();
             return;
@@ -293,9 +307,10 @@ export const hotkeyEvent = (vditor: IVditor, editorElement: HTMLElement) => {
         }
 
         // h1 - h6 hotkey
-        if (isCtrl(event) && event.altKey && !event.shiftKey && /^Digit[1-6]$/.test(event.code)) {
+        const heading = headingLevelForShortcut(event, 'mod+alt');
+        if (heading) {
             if (vditor.currentMode === "wysiwyg") {
-                const tagName = event.code.replace("Digit", "H");
+                const tagName = "H" + heading;
                 if (hasClosestByMatchTag(getSelection().getRangeAt(0).startContainer, tagName)) {
                     removeHeading(vditor);
                 } else {
@@ -303,15 +318,16 @@ export const hotkeyEvent = (vditor: IVditor, editorElement: HTMLElement) => {
                 }
                 afterRenderEvent(vditor);
             } else if (vditor.currentMode === "ir") {
-                processHeading(vditor, "#".repeat(parseInt(event.code.replace("Digit", ""), 10)) + " ");
+                processHeading(vditor, "#".repeat(heading) + " ");
             }
             event.preventDefault();
             return true;
         }
 
         // toggle edit mode
-        if (isCtrl(event) && event.altKey && !event.shiftKey && /^Digit[7-8]$/.test(event.code)) {
-            if (event.code === "Digit7") {
+        const visualMode = matchesShortcut(event, 'markdownVisualMode', 'mod+alt+7');
+        if (visualMode || matchesShortcut(event, 'markdownInstantMode', 'mod+alt+8')) {
+            if (visualMode) {
                 setEditMode(vditor, "wysiwyg", event);
             } else if (event.code === "Digit8") {
                 setEditMode(vditor, "ir", event);
@@ -320,31 +336,13 @@ export const hotkeyEvent = (vditor: IVditor, editorElement: HTMLElement) => {
         }
 
         // toolbar action
-        vditor.options.toolbar.find((menuItem: IMenuItem) => {
-            if (!menuItem.hotkey || menuItem.toolbar) {
-                if (menuItem.toolbar) {
-                    const sub = menuItem.toolbar.find((subMenuItem: IMenuItem) => {
-                        if (!subMenuItem.hotkey) {
-                            return false;
-                        }
-                        if (matchHotKey(subMenuItem.hotkey, event)) {
-                            vditor.toolbar.elements[subMenuItem.name].children[0]
-                                .dispatchEvent(new CustomEvent(getEventName()));
-                            event.preventDefault();
-                            return true;
-                        }
-                    });
-                    return sub ? true : false;
-                }
-                return false;
-            }
-            if (matchHotKey(menuItem.hotkey, event)) {
-                vditor.toolbar.elements[menuItem.name].children[0].dispatchEvent(new CustomEvent(getEventName()));
-                event.preventDefault();
-                event.stopPropagation();
-                return true;
-            }
-        });
+        const item = vditor.options.toolbar.flatMap(item => item.toolbar || [item])
+            .find(item => matchesToolbarShortcut(item, event));
+        if (item) {
+            vditor.toolbar.elements[item.name].children[0].dispatchEvent(new CustomEvent(getEventName()));
+            event.preventDefault();
+            event.stopPropagation();
+        }
     });
 };
 

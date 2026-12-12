@@ -1,13 +1,14 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, StreamLanguage } from '@codemirror/language';
 import { toml } from '@codemirror/legacy-modes/mode/toml';
-import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
+import { search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState, Transaction } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import { useEffect, useRef, useState } from 'react';
-import { handler } from '../../util/vscode';
+import { handler, matchesShortcut } from '../../util/vscode';
 import { getConfigs } from '../../util/vscodeConfig';
 import { codeLineMarks } from '../../util/codeLineMarks';
+import { codeShortcuts } from '../../util/codeShortcuts';
 import { svgEditorTheme, svgSyntaxHighlighting } from '../svg/svgCodeMirrorTheme';
 import './tomlEditor.css';
 
@@ -91,16 +92,20 @@ export default function TomlEditor() {
                 bracketMatching(),
                 history(),
                 search({ top: true }),
+                codeShortcuts,
                 EditorView.domEventHandlers({
                     keydown(event) {
+                        for (const [action, fallback] of [['save', 'mod+s'], ['format', 'alt+shift+f']] as const) {
+                            if (!matchesShortcut(event, action, fallback)) continue;
+                            event.preventDefault();
+                            actions.current(action);
+                            return true;
+                        }
                         if ((event.ctrlKey || event.metaKey) && event.code === 'KeyV') event.stopPropagation();
                     },
                 }),
                 keymap.of([
-                    { key: 'Mod-s', run: () => { actions.current('save'); return true; }, preventDefault: true },
-                    { key: 'Alt-Shift-f', run: () => { actions.current('format'); return true; }, preventDefault: true },
-                    { key: 'Mod-f', run: openSearchPanel, preventDefault: true },
-                    indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap,
+                    indentWithTab, ...defaultKeymap, ...searchKeymap.filter(binding => !['Mod-f', 'Mod-Alt-f'].includes(binding.key)),
                 ]),
                 EditorView.updateListener.of(update => {
                     if (update.docChanged && update.transactions.some(tr => !tr.isUserEvent('input.snapshot'))) flush();

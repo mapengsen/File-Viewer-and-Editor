@@ -3,7 +3,6 @@
   z-index: 6;
   display: flex;
   align-items: flex-start;
-  gap: 4px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s var(--vditor-popover-ease, ease-in-out);
@@ -13,7 +12,6 @@
     pointer-events: auto;
   }
 
-  &__drag,
   &__insert {
     display: flex;
     align-items: center;
@@ -25,7 +23,8 @@
     border-radius: var(--vditor-popover-radius, 6px);
     background: color-mix(in srgb, var(--toolbar-icon-color) 4%, transparent);
     color: var(--toolbar-icon-color);
-    cursor: grab;
+    cursor: pointer;
+    touch-action: none;
     transition:
       background-color 0.18s var(--vditor-popover-ease, ease-in-out),
       color 0.18s var(--vditor-popover-ease, ease-in-out);
@@ -36,23 +35,7 @@
     }
 
     &:active {
-      cursor: grabbing;
       background: color-mix(in srgb, var(--toolbar-icon-color) 14%, transparent);
-    }
-  }
-
-  &__grip {
-    width: 8px;
-    height: 14px;
-    display: block;
-    opacity: 0.88;
-  }
-
-  &__insert {
-    cursor: pointer;
-
-    &:active {
-      cursor: pointer;
     }
   }
 

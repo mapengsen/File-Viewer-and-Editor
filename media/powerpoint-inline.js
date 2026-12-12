@@ -199,20 +199,22 @@ function createInlineEditor(canvas, actions) {
 
   canvas.addEventListener('keydown', event => {
     const host = hostOf(event.target);
-    if (!host || event.isComposing || composition || event.altKey) return;
+    if (!host || event.isComposing || composition) return;
     if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       replace(live(host), '\n');
       return;
     }
-    if (!(event.ctrlKey || event.metaKey)) return;
-    const key = event.key.toLowerCase();
-    const mark = { b: 'bold', i: 'italic', u: 'underline' }[key];
-    if (mark || key === 'z' || key === 'y') {
+    const matches = window.fileEditorMatchesShortcut;
+    const mark = [['bold', 'mod+b'], ['italic', 'mod+i'], ['underline', 'mod+u']]
+      .find(([action, fallback]) => matches(event, action, fallback))?.[0];
+    const history = matches(event, 'redo', ['mod+y', 'mod+shift+z']) ? 'redo' :
+      matches(event, 'undo', 'mod+z') ? 'undo' : undefined;
+    if (mark || history) {
       event.preventDefault();
       event.stopPropagation();
       if (mark) actions.mark(mark);
-      else actions.history(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+      else actions.history(history);
     }
   });
 

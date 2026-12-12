@@ -119,7 +119,7 @@
       if (btn) {
         btn.classList.toggle('toggled', on);
         btn.innerHTML = on ? ADAPTIVE_ICON : SUN_STROKE_ICON;
-        btn.title = on ? '使用默认亮色主题 (Ctrl/Cmd+Shift+L)' : '开启主题适配（跟随 VS Code 颜色）(Ctrl/Cmd+Shift+L)';
+      btn.title = on ? '使用默认亮色主题' : '开启主题适配（跟随 VS Code 颜色）';
         btn.setAttribute('aria-label', on ? '使用默认亮色主题' : '开启主题适配');
       }
     };
@@ -135,7 +135,7 @@
     const btn = document.getElementById('themeAdaptToggle');
     if (btn) btn.addEventListener('click', toggle);
     window.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
+      if (window.fileEditorMatchesShortcut(e, 'themeAdapt', 'mod+shift+l')) {
         e.preventDefault();
         toggle();
       }
@@ -154,7 +154,7 @@
       if (btn) {
         btn.classList.toggle('toggled', on);
         btn.innerHTML = on ? BULB_ICON : MOON_ICON;
-        btn.title = on ? '切换 PDF 亮色模式 (Ctrl/Cmd+L)' : '切换 PDF 暗色模式 (Ctrl/Cmd+L)';
+        btn.title = on ? '切换 PDF 亮色模式' : '切换 PDF 暗色模式';
         btn.setAttribute('aria-label', on ? '切换 PDF 亮色模式' : '切换 PDF 暗色模式');
       }
     };
@@ -170,7 +170,7 @@
     const btn = document.getElementById('darkModeToggle');
     if (btn) btn.addEventListener('click', toggle);
     window.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
+      if (window.fileEditorMatchesShortcut(e, 'darkMode', 'mod+l')) {
         e.preventDefault();
         toggle();
       }
@@ -467,9 +467,35 @@
   }
 
   window.addEventListener('load', function () {
+    document.addEventListener('keydown', event => {
+      if (window.fileEditorMatchesShortcut(event, 'find', 'mod+f')) {
+        event.preventDefault();
+        event.stopPropagation();
+        PDFViewerApplication.findBar?.open();
+      } else if (window.fileEditorMatchesShortcut(event, '', 'mod+f')) {
+        // PDF.js handles the old binding at window level.
+        event.stopPropagation();
+      }
+      for (const [action, fallback, run] of [
+        ['zoomIn', ['mod+=', 'mod+plus', 'mod+shift+plus'], () => PDFViewerApplication.zoomIn()],
+        ['zoomOut', ['mod+-', 'mod+shift+-'], () => PDFViewerApplication.zoomOut()],
+        ['resetZoom', 'mod+0', () => PDFViewerApplication.zoomReset()],
+        ['save', 'mod+s', () => PDFViewerApplication.download()],
+      ]) {
+        const configured = window.fileEditorMatchesShortcut(event, action, fallback);
+        if (!configured && !window.fileEditorMatchesShortcut(event, '', fallback)) continue;
+        event.preventDefault();
+        event.stopPropagation();
+        if (configured && (action === 'save' || !PDFViewerApplication.pdfViewer?.isInPresentationMode)) run();
+        break;
+      }
+    }, true);
     const setThemeAdaptEnabled = setupThemeAdapt();
     setupDarkMode(setThemeAdaptEnabled);
     setupCustomScaleSelect();
+    vscodeEvent.on('open', payload => {
+      void PDFViewerApplication.initializedPromise.then(() => openPdfDocument(payload));
+    });
     PDFViewerApplication.initializedPromise.then(() => {
       initSidebarResize();
       setupSidebarOpenStatePersistence();
@@ -482,8 +508,7 @@
         PDFViewerApplication.eventBus.off('documentloaded', optsOnLoad)
       }
       PDFViewerApplication.eventBus.on('documentloaded', optsOnLoad)
+      vscodeEvent.emit('init')
     })
-    vscodeEvent.on("open", openPdfDocument)
-    vscodeEvent.emit("init")
   }, { once: true });
 }());

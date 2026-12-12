@@ -33,7 +33,7 @@ import { recordHistoryChange } from "../util/instantHistory";
 import { getEditorRange, getSelectPosition, setSelectionFocus } from "../util/selection";
 import { keydownToc, renderTocNow } from "../util/toc";
 import { afterRenderEvent } from "./afterRenderEvent";
-import { moveDown, moveUp, handleLinkPopoverAltEnter } from "./highlightToolbarWYSIWYG";
+import { handleLinkPopoverAltEnter } from "./highlightToolbarWYSIWYG";
 import { nextIsCode } from "./inlineTag";
 import { removeHeading, setHeading } from "./setHeading";
 import { focusWysiwygCodeBlock, showCode } from "./showCode";
@@ -91,18 +91,6 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
     fixCJKPosition(range, vditor, event);
 
     fixHR(range);
-
-    // 对有子工具栏的块上移
-    if (matchHotKey("^⌘i", event) || matchHotKey("^!i", event)) {
-        moveUp(range, vditor);
-        event.stopPropagation();
-    }
-
-    // 对有子工具栏的块下移
-    if (matchHotKey("^⌘j", event) || matchHotKey("^!j", event)) {
-        moveDown(range, vditor);
-        event.stopPropagation();
-    }
 
     // 仅处理以下快捷键操作
     if (event.key !== "Enter" && event.key !== "Tab" && event.key !== "Backspace" && event.key.indexOf("Arrow") === -1
@@ -221,7 +209,7 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
         }
 
         // enter++: 标题变大
-        if (matchHotKey("⌘=", event)) {
+        if (matchHotKey("⌘=", event, 'promoteHeading')) {
             const index = parseInt((headingElement as HTMLElement).tagName.substr(1), 10) - 1;
             if (index > 0) {
                 setHeading(vditor, `h${index}`);
@@ -232,7 +220,7 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
         }
 
         // enter++: 标题变小
-        if (matchHotKey("⌘-", event)) {
+        if (matchHotKey("⌘-", event, 'demoteHeading')) {
             const index = parseInt((headingElement as HTMLElement).tagName.substr(1), 10) + 1;
             if (index < 7) {
                 setHeading(vditor, `h${index}`);
@@ -435,7 +423,7 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
 
 export const removeBlockElement = (vditor: IVditor, event: KeyboardEvent) => {
     // 删除有子工具栏的块
-    if (matchHotKey("⇧⌘X", event)) {
+    if (matchHotKey("⇧⌘X", event, 'deleteBlock')) {
         const itemElement: HTMLElement = vditor.wysiwyg.popover.querySelector('[data-type="remove"]');
         if (itemElement) {
             itemElement.click();

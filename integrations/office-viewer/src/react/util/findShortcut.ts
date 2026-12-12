@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
+import { matchesShortcut } from '../../../resource/shortcuts.mjs';
 
 export function isFindShortcut(event: KeyboardEvent) {
-    return event.code === 'KeyF' && (event.ctrlKey || event.metaKey) &&
-        !event.altKey && !event.shiftKey && !event.isComposing;
+    return matchesShortcut(event, 'find', 'mod+f');
 }
 
 export function useFindShortcut(openFind: () => void) {

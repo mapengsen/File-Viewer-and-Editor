@@ -3,17 +3,35 @@ import { Alert, Spin } from "antd";
 import { DocxEditor, type DocxEditorRef } from "@eigenpal/docx-editor-react";
 import "@eigenpal/docx-editor-react/styles.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { handler, vscodeApi } from "../../util/vscode";
+import { handler, matchesShortcut, vscodeApi } from "../../util/vscode";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent";
-import { isFindShortcut } from "../../util/findShortcut";
 import { bindLineMarks } from "../../../../resource/line-marks.mjs";
+import { hasShortcutOverride } from "../../../../resource/shortcuts.mjs";
 import { getConfigs } from "../../util/vscodeConfig";
 import "./Word.css";
 
 type WordColorMode = "light" | "adaptive";
 
 function keepFindInWord(event: KeyboardEvent) {
-    if (isFindShortcut(event)) event.stopPropagation();
+    if (matchesShortcut(event, '', 'mod+f')) event.stopPropagation();
+}
+
+function dispatchConfiguredWordShortcut(event: KeyboardEvent) {
+    if (!event.isTrusted) return;
+    for (const [action, key] of [['find', 'f'], ['replace', 'h'], ['link', 'k']]) {
+        if (!hasShortcutOverride(action)) continue;
+        const fallback = 'mod+' + key;
+        const assigned = matchesShortcut(event, action);
+        if (!assigned && !matchesShortcut(event, '', fallback)) continue;
+        if (assigned && matchesShortcut(event, '', fallback)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (assigned) document.dispatchEvent(new KeyboardEvent('keydown', {
+            key, code: 'Key' + key.toUpperCase(), bubbles: true, cancelable: true,
+            ctrlKey: !navigator.userAgent.includes('Mac OS'), metaKey: navigator.userAgent.includes('Mac OS'),
+        }));
+        return;
+    }
 }
 
 const WORD_COLOR_MODE_KEY = "office-word-color-mode";
@@ -63,7 +81,11 @@ export default function Word() {
     useEffect(() => {
         if (!documentBuffer) return;
         document.addEventListener('keydown', keepFindInWord);
-        return () => document.removeEventListener('keydown', keepFindInWord);
+        document.addEventListener('keydown', dispatchConfiguredWordShortcut, true);
+        return () => {
+            document.removeEventListener('keydown', keepFindInWord);
+            document.removeEventListener('keydown', dispatchConfiguredWordShortcut, true);
+        };
     }, [documentBuffer]);
     const [documentKey, setDocumentKey] = useState("");
     useEffect(() => {
@@ -140,7 +162,7 @@ export default function Word() {
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
+            if (matchesShortcut(e, 'save', 'mod+s')) {
                 e.preventDefault();
                 void handleSave();
             }

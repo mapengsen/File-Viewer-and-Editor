@@ -1,4 +1,5 @@
-/* global acquireVsCodeApi, sourceTree, createResources, headingLevelForShortcut, createHeadingOutline, createBlockControls */
+/* global acquireVsCodeApi, sourceTree, createResources, createHeadingOutline, createBlockControls */
+import { hasShortcutOverride, headingLevelForShortcut, matchesShortcut } from '../integrations/office-viewer/resource/shortcuts.mjs';
 /* global matchingPaste, styledClipboardSelection */
 /* global renderClipboardMarkdown */
 /* global createHtmlFind */
@@ -30,7 +31,7 @@ const codeControls = createBlockControls(byId('code-actions'), canvas, codeBlock
   onShow: block => { deleteCodeButton.disabled = !canEditCanvas() || !block.isContentEditable; }
 });
 const tableControls = createTableControls(canvas, byId('table-actions'), byId('table-menu'), canEditCanvas, applyTableEdit);
-const findBar = createHtmlFind(byId('find-bar'), canEditCanvas);
+const findBar = createHtmlFind(byId('find-bar'), canEditCanvas, matchesShortcut);
 const blockSelector = 'p, h1, h2, h3, h4, h5, h6, blockquote, pre';
 const codeBlockSelector = 'figure[data-file-editor-code-block]';
 const paragraphSizes = { p: 1, h1: 2, h2: 1.55, h3: 1.35, h4: 1.2, h5: 1.1, h6: 1.05 };
@@ -633,18 +634,29 @@ function flush() {
 
 function requestEditorShortcut(event) {
   if (!dialog.open && findBar.handleShortcut(event)) return;
-  if (!event.isComposing && event.shiftKey && event.altKey && !event.ctrlKey && !event.metaKey &&
-      (event.code === 'KeyC' || event.key.toLowerCase() === 'c')) {
+  if (matchesShortcut(event, 'copyPath', 'shift+alt+c')) {
     event.preventDefault();
     event.stopPropagation();
     if (!event.repeat) vscode.postMessage({ type: 'copyPath' });
     return;
   }
-  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 's') return;
-  event.preventDefault();
-  if (conflict) return;
-  queuedSave = true;
-  flush();
+  if (matchesShortcut(event, 'save', 'mod+s')) {
+    event.preventDefault();
+    if (conflict) return;
+    queuedSave = true;
+    flush();
+    return;
+  }
+  if (event.target.ownerDocument === page && !conflict) {
+    for (const [action, fallback] of [['bold', 'mod+b'], ['italic', 'mod+i'], ['underline', 'mod+u'], ['undo', 'mod+z'], ['redo', ['mod+y', 'mod+shift+z']]]) {
+      if (matchesShortcut(event, action, fallback)) {
+        event.preventDefault();
+        command(action);
+        return;
+      }
+      if (hasShortcutOverride(action) && matchesShortcut(event, '', fallback)) event.preventDefault();
+    }
+  }
 }
 
 function useHeadingShortcut(event) {

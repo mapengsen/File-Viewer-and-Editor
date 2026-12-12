@@ -1,5 +1,6 @@
 import { RangeSet, StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, GutterMarker, gutter, keymap } from '@codemirror/view';
+import { Decoration, EditorView, GutterMarker, gutter } from '@codemirror/view';
+import { matchesShortcut } from '../../../resource/shortcuts.mjs';
 import { getConfigs } from './vscodeConfig';
 
 export function codeLineMarks() {
@@ -61,8 +62,12 @@ export function codeLineMarks() {
                 return true;
             },
         },
-    }), keymap.of([{
-        key: 'F9', preventDefault: true, run(view) {
+    }), EditorView.domEventHandlers({
+        keydown(event, view) {
+            if (!matchesShortcut(event, 'markLine', 'f9')) return false;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.repeat) return true;
             const positions = new Set<number>();
             const { doc, selection } = view.state;
             for (const range of selection.ranges) {
@@ -73,7 +78,7 @@ export function codeLineMarks() {
             view.dispatch({ effects: toggle.of([...positions]) });
             return true;
         },
-    }]), EditorView.updateListener.of(update => {
+    }), EditorView.updateListener.of(update => {
         if (!key || !update.transactions.length) return;
         const positions = update.state.field(marks);
         if (!update.docChanged && positions === update.startState.field(marks, false)) return;

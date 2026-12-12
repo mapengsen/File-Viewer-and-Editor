@@ -6,12 +6,15 @@ const { parseSource, escapeAttribute } = require('./html');
 const { printDocument } = require('./print');
 const { registerPowerPoint } = require('./powerpoint');
 const { registerFileIntegrations } = require('./integrations');
+const { bindShortcutSettings } = require('./shortcut-settings');
 const defaultHtmlZoom = 85;
 const defaultOutlineDepth = 3;
 const outlineDepths = [6, 1, 2, 3, 4];
 const outlineDepthKey = 'htmlDesign.outlineDepth';
 
 async function activate(context) {
+  context.subscriptions.push(vscode.commands.registerCommand('fileEditor.configureShortcuts', () =>
+    vscode.commands.executeCommand('workbench.action.openSettings', '@id:fileEditor.shortcuts')));
   registerPowerPoint(context);
   context.subscriptions.push(vscode.window.registerCustomEditorProvider('fileEditor.html', {
     resolveCustomTextEditor(document, panel) {
@@ -54,6 +57,7 @@ function openDesign(context, initialDocument, panel) {
   else panel = vscode.window.createWebviewPanel('htmlDesign', 'Design · ' + filename, vscode.ViewColumn.Beside,
     { ...webviewOptions, retainContextWhenHidden: true });
   const webview = panel.webview;
+  bindShortcutSettings(panel, uri);
   const baseUrl = directory ? webview.asWebviewUri(directory).toString().replace(/\/$/, '') + '/' : undefined;
   const documentUrl = directory ? webview.asWebviewUri(uri).toString() : undefined;
   const config = () => vscode.workspace.getConfiguration('htmlDesign', uri).get('syncDelay', 300);
@@ -302,7 +306,6 @@ function shell(webview, media, markdown, outlineDepth, lineMarks, documentKey) {
     '</form></dialog>',
     '<script nonce="' + nonce + '" src="' + asset('source-tree.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('resources.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('heading-shortcuts.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-outline.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('block-controls.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-paste.js') + '"></script>',
@@ -312,7 +315,7 @@ function shell(webview, media, markdown, outlineDepth, lineMarks, documentKey) {
     '<script nonce="' + nonce + '" src="' + asset('html-find.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('html-table.js') + '"></script>',
     '<script nonce="' + nonce + '" src="' + asset('table-controls.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('design.js') + '"></script>',
+    '<script type="module" nonce="' + nonce + '" src="' + asset('design.js') + '"></script>',
     '<script type="module" nonce="' + nonce + '" src="' + markAsset('line-marks.mjs') + '"></script></body></html>'
   ].join('\n');
 }

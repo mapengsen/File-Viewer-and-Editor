@@ -1105,49 +1105,49 @@ export const fixTable = (vditor: IVditor, event: KeyboardEvent, range: Range) =>
             return true;
         }
         // 上方新添加一行
-        if (matchHotKey("⇧⌘F", event)) {
+        if (matchHotKey("⇧⌘F", event, 'insertTableRowAbove')) {
             insertRowAbove(vditor, range, cellElement);
             event.preventDefault();
             return true;
         }
 
         // 下方新添加一行 https://github.com/Vanessa219/vditor/issues/46
-        if (matchHotKey("⌘=", event)) {
+        if (matchHotKey("⌘=", event, 'insertTableRowBelow')) {
             insertRow(vditor, range, cellElement);
             event.preventDefault();
             return true;
         }
 
         // 左方新添加一列
-        if (matchHotKey("⇧⌘G", event)) {
+        if (matchHotKey("⇧⌘G", event, 'insertTableColumnLeft')) {
             insertColumn(vditor, tableElement, cellElement, "beforebegin");
             event.preventDefault();
             return true;
         }
 
         // 后方新添加一列
-        if (matchHotKey("⇧⌘=", event)) {
+        if (matchHotKey("⇧⌘=", event, 'insertTableColumnRight')) {
             insertColumn(vditor, tableElement, cellElement);
             event.preventDefault();
             return true;
         }
 
         // 删除当前行
-        if (matchHotKey("⌘-", event)) {
+        if (matchHotKey("⌘-", event, 'deleteTableRow')) {
             deleteRow(vditor, range, cellElement);
             event.preventDefault();
             return true;
         }
 
         // 删除当前列
-        if (matchHotKey("⇧⌘-", event)) {
+        if (matchHotKey("⇧⌘-", event, 'deleteTableColumn')) {
             deleteColumn(vditor, range, tableElement, cellElement);
             event.preventDefault();
             return true;
         }
 
         // 剧左
-        if (matchHotKey("⇧⌘L", event)) {
+        if (matchHotKey("⇧⌘L", event, 'alignTableLeft')) {
             if (vditor.currentMode === "ir") {
                 setTableAlign(tableElement, "left");
                 execAfterRender(vditor);
@@ -1164,7 +1164,7 @@ export const fixTable = (vditor: IVditor, event: KeyboardEvent, range: Range) =>
         }
 
         // 剧中
-        if (matchHotKey("⇧⌘C", event)) {
+        if (matchHotKey("⇧⌘C", event, 'alignTableCenter')) {
             if (vditor.currentMode === "ir") {
                 setTableAlign(tableElement, "center");
                 execAfterRender(vditor);
@@ -1180,7 +1180,7 @@ export const fixTable = (vditor: IVditor, event: KeyboardEvent, range: Range) =>
             }
         }
         // 剧右
-        if (matchHotKey("⇧⌘R", event)) {
+        if (matchHotKey("⇧⌘R", event, 'alignTableRight')) {
             if (vditor.currentMode === "ir") {
                 setTableAlign(tableElement, "right");
                 execAfterRender(vditor);
@@ -1468,7 +1468,7 @@ export const fixBlockquote = (vditor: IVditor, range: Range, event: KeyboardEven
             return true;
         }
         const blockElement = hasClosestBlock(startContainer);
-        if (vditor.currentMode === "wysiwyg" && blockElement && matchHotKey("⇧⌘;", event)) {
+        if (vditor.currentMode === "wysiwyg" && blockElement && matchHotKey("⇧⌘;", event, 'wrapQuote')) {
             // 插入 blockquote
             range.insertNode(document.createElement("wbr"));
             blockElement.outerHTML = `<blockquote data-block="0">${blockElement.outerHTML}</blockquote>`;
@@ -1501,7 +1501,7 @@ export const fixTask = (vditor: IVditor, range: Range, event: KeyboardEvent) => 
     const startContainer = range.startContainer;
     const taskItemElement = hasClosestByClassName(startContainer, "vditor-task");
     if (taskItemElement) {
-        if (matchHotKey("⇧⌘J", event)) {
+        if (matchHotKey("⇧⌘J", event, 'toggleTask')) {
             // ctrl + shift: toggle checked
             const inputElement = taskItemElement.firstElementChild as HTMLInputElement;
             if (inputElement.checked) {

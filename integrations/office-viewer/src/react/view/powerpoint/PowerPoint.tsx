@@ -2,7 +2,7 @@ import { MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { Alert, Layout, Spin } from "antd";
 import { PPTXViewer } from "pptxviewjs";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { handler, loadDarkMode, applyDarkMode } from "../../util/vscode";
+import { handler, matchesShortcut, loadDarkMode, applyDarkMode } from "../../util/vscode";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent";
 import { bindFileFind } from "../../../../../../media/file-find.mjs";
 import "../../../../../../media/file-find.css";
@@ -287,11 +287,11 @@ export default function PowerPoint() {
             if (!viewer || loading) {
                 return;
             }
-            if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') {
+            if (matchesShortcut(e, 'nextPage', ['arrowright', 'arrowdown', 'pagedown'])) {
                 e.preventDefault();
                 const next = Math.min(requestedSlide.current + 1, viewer.getSlideCount() - 1);
                 await selectSlide(next);
-            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
+            } else if (matchesShortcut(e, 'previousPage', ['arrowleft', 'arrowup', 'pageup'])) {
                 e.preventDefault();
                 const prev = Math.max(requestedSlide.current - 1, 0);
                 await selectSlide(prev);

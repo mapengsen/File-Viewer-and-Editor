@@ -2,7 +2,7 @@ import { MinusOutlined, MoonOutlined, PlusOutlined, SaveOutlined, SunOutlined } 
 import { Alert, Button, Layout, Spin, message } from 'antd';
 import MindElixir, { type MindElixirData, type MindElixirInstance } from 'mind-elixir';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { handler } from '../../util/vscode';
+import { handler, matchesShortcut } from '../../util/vscode';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent';
 import { observeVscodeThemeChange } from '../../util/vscodeTheme';
 import { buildMindElixirTheme } from './mindElixirTheme';
@@ -205,7 +205,7 @@ export default function XmindViewer() {
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            if ((event.metaKey || event.ctrlKey) && event.code === 'KeyS') {
+            if (matchesShortcut(event, 'save', 'mod+s')) {
                 event.preventDefault();
                 void handleSave();
             }

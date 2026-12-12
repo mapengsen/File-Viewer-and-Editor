@@ -4,6 +4,7 @@ import { mapVscodeLanguageToVditorLang } from "./lang.js";
 import { bindColorControls, createColorControls } from "./colorPalette.js";
 import { bindLinkErrors } from "./linkError.js";
 import { bindLineMarks } from "../line-marks.mjs";
+import { matchesShortcut } from "../shortcuts.mjs";
 
 handler.on("open", async (md) => {
   const { content, rootPath, workspaceBaseUrl, documentCacheId, pendingFragment, shouldRestoreFocus, config, fileName } = md;
@@ -113,13 +114,19 @@ handler.on("open", async (md) => {
       bindLinkErrors(handler, editor);
       bindColorControls(editor);
       const view = editor.vditor;
-      bindLineMarks({ activeRoot: () => view[view.currentMode]?.element, observe: [view.wysiwyg.element, view.ir.element], cacheId: documentCacheId, language });
+      bindLineMarks({
+        activeRoot: () => view[view.currentMode]?.element,
+        observe: [view.wysiwyg.element, view.ir.element],
+        cacheId: documentCacheId,
+        language,
+        dotRight: element => editor.getLineMarkRight(element),
+      });
       document.addEventListener('keydown', event => {
-        if (event.code === 'KeyF' && (event.ctrlKey || event.metaKey) &&
-          !event.altKey && !event.shiftKey && !event.isComposing) {
+        const replace = matchesShortcut(event, 'replace', 'mod+r');
+        if (replace || matchesShortcut(event, 'find', 'mod+f')) {
           event.preventDefault();
           event.stopPropagation();
-          editor.openFind();
+          editor.openFind(replace);
         }
       }, true);
       const { viewerSettings } = md;

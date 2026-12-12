@@ -1,5 +1,6 @@
 import { createMarkdownValueReader } from "./imagePath.js";
 import { stripImageRenderSources } from "./imageRenderSource.js";
+import { matchesShortcut } from "../shortcuts.mjs";
 
 const isMac = navigator.userAgent.includes('Mac OS');
 
@@ -191,19 +192,6 @@ export const createContextMenu = (editor) => {
     })
 }
 
-function matchShortcut(hotkey, event) {
-
-    const matchAlt = hotkey.match(/!/) != null == event.altKey
-    const matchMeta = hotkey.match(/⌘/) != null == event.metaKey
-    const matchCtrl = hotkey.match(/\^/) != null == event.ctrlKey
-    const matchShifter = hotkey.match(/\+/) != null == event.shiftKey
-
-    if (matchAlt && matchCtrl && matchShifter && matchMeta) {
-        return hotkey.match(new RegExp(`\\b${event.key}\\b`, "i"))
-    }
-
-}
-
 
 const isInsideCodeMirrorTarget = (target) => {
     const node = target?.nodeType === 1 ? target : target?.parentElement;
@@ -223,31 +211,34 @@ export const bindShortcut = (handler, editor, workspaceBaseUrl = '') => {
         }
     }
     window.addEventListener('keydown', async e => {
-        if (matchShortcut('^⌘e', e) || matchShortcut('^!e', e)) {
+        if (matchesShortcut(e, 'markdownSource', ['ctrl+alt+e', 'ctrl+cmd+e'])) {
             e.stopPropagation();
             e.preventDefault();
             return handler.emit("editInVSCode", true);
         }
 
-        if (e.code == 'F12') return handler.emit('developerTool')
+        if (matchesShortcut(e, 'save', 'mod+s')) {
+            vscodeEvent.emit("doSave", getMarkdownValue());
+            editor.markSaved();
+            e.stopPropagation();
+            e.preventDefault();
+            return;
+        }
+        if (matchesShortcut(e, 'pastePlainText', 'mod+shift+v') &&
+            !isInsideCodeMirrorTarget(e.target) && !isInsideCodeMirrorTarget(document.activeElement)) {
+            e.stopPropagation();
+            e.preventDefault();
+            const text = await navigator.clipboard.readText();
+            if (text) document.execCommand('insertText', false, text.trim());
+            return;
+        }
         if (isCompose(e)) {
             switch (e.code) {
-                case 'KeyS':
-                    vscodeEvent.emit("doSave", getMarkdownValue());
-                    editor.markSaved();
-                    e.stopPropagation();
-                    e.preventDefault();
-                    break;
                 case 'KeyV':
                     if (isInsideCodeMirrorTarget(e.target) || isInsideCodeMirrorTarget(document.activeElement)) {
                         return;
                     }
-                    if (e.shiftKey) {
-                        const text = await navigator.clipboard.readText();
-                        if (text) document.execCommand('insertText', false, text.trim());
-                        e.stopPropagation();
-                    }
-                    else if (document.getSelection()?.toString()) {
+                    if (!e.shiftKey && document.getSelection()?.toString()) {
                         // vscode webview only: 修复剪切后选中文本没有被清除
                         document.execCommand("delete")
                     }

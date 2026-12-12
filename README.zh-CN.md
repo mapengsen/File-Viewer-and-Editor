@@ -23,6 +23,8 @@
 
 在 VS Code 的资源管理器中右键文件，使用 **打开方式…** 切换编辑器。SVG 可在 **图片详情** 和 **SVG Editor** 之间切换。图片详情提供缩放、元数据和 EXIF、JSON、复制字段、调整大小和清理元数据。调整大小和清理元数据可用于界面中显示对应按钮的格式，保存前会保留备份。
 
+图片打开时默认隐藏右侧详情。可在底部工具栏点击 **显示详情** 或 **复制完整路径**。
+
 Markdown 支持源码和可视化模式、目录、表格、公式和图表，以及导出 HTML、DOCX 和 PDF。Markdown 导出 PDF 使用工作区主机上的 Chromium，可通过 `fileEditor.chromiumPath` 指定。
 
 将鼠标移到 Markdown 表格上，点击左侧的 **+**，即可在整张表格下方插入空白段落，光标会自动移过去。
@@ -50,6 +52,19 @@ Markdown 支持源码和可视化模式、目录、表格、公式和图表，�
 3. 如果使用服务器终端安装，可先下载[最新 VSIX](https://github.com/mapengsen/File-Viewer-and-Editor/releases/latest)并上传至服务器，再在 VS Code 远程集成终端运行 `code --install-extension <VSIX 路径>`。
 
 扩展进程在工作区所在的主机运行，可视化界面由桌面 VS Code 显示。打印时通过 VS Code 的端口转发打开浏览器。
+
+## 配置快捷键
+
+在命令面板运行 **File Viewer and Editor: Configure Shortcuts**，打开 `fileEditor.shortcuts` 设置。配置适用于插件的文件编辑和预览界面。每个操作可设置一个组合键或多个备选组合，填空字符串可禁用。未配置的操作沿用内置快捷键。`mod` 在 Windows/Linux 上代表 Ctrl，在 macOS 上代表 Cmd。Markdown 任务列表默认未绑定快捷键，Ctrl+J 可继续用于 VS Code。
+
+```json
+"fileEditor.shortcuts": {
+  "markLine": "f9",
+  "find": "mod+f",
+  "heading1": "ctrl+alt+1",
+  "checklist": "mod+alt+t"
+}
+```
 
 ## 标题快捷键
 

@@ -7,7 +7,7 @@ import {
 import { Spin } from 'antd';
 import { Book, NavItem, Rendition } from 'epubjs';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { handler } from '../../util/vscode';
+import { handler, matchesShortcut } from '../../util/vscode';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent';
 import { isFindShortcut, useFindShortcut } from '../../util/findShortcut';
 import { bindLineMarks } from '../../../../resource/line-marks.mjs';
@@ -496,11 +496,11 @@ export default function Epub() {
             }
             const prevBtn = document.querySelector('.epub-viewer button.epub-nav.prev') as HTMLButtonElement | null;
             const nextBtn = document.querySelector('.epub-viewer button.epub-nav.next') as HTMLButtonElement | null;
-            if (e.key === 'ArrowRight') {
+            if (matchesShortcut(e, 'nextPage', 'arrowright')) {
                 e.preventDefault();
                 goNext();
                 flashNav(nextBtn);
-            } else if (e.key === 'ArrowLeft') {
+            } else if (matchesShortcut(e, 'previousPage', 'arrowleft')) {
                 e.preventDefault();
                 goPrev();
                 flashNav(prevBtn);

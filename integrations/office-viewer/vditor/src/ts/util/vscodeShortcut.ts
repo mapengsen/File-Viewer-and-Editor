@@ -5,7 +5,7 @@ import { processAfterRender } from "../ir/process";
 import { afterRenderEvent } from "../wysiwyg/afterRenderEvent";
 import { highlightToolbarWYSIWYG, moveDown, moveUp } from "../wysiwyg/highlightToolbarWYSIWYG";
 import { removeTextCutBlock } from "./cutEmptySelection";
-import { isCtrl } from "./compatibility";
+import { matchesShortcut } from "../../../../resource/shortcuts.mjs";
 import { insertEmptyBlock } from "./fixBrowserBehavior";
 import {
     hasClosestBlock,
@@ -177,9 +177,9 @@ export const handleVscodeShortcut = (vditor: IVditor, event: KeyboardEvent): boo
 
     const range = getEditorRange(vditor);
 
-    if (!isCtrl(event) && event.shiftKey && event.altKey &&
-        (event.key === "ArrowUp" || event.key === "ArrowDown")) {
-        const copied = copyBlock(range, vditor, event.key === "ArrowUp" ? "up" : "down");
+    const copyUp = matchesShortcut(event, 'copyBlockUp', 'shift+alt+arrowup');
+    if (copyUp || matchesShortcut(event, 'copyBlockDown', 'shift+alt+arrowdown')) {
+        const copied = copyBlock(range, vditor, copyUp ? "up" : "down");
         if (!copied) {
             return false;
         }
@@ -188,8 +188,7 @@ export const handleVscodeShortcut = (vditor: IVditor, event: KeyboardEvent): boo
         return true;
     }
 
-    if (isCtrl(event) && !event.shiftKey && !event.altKey &&
-        (event.key === "l" || event.key === "L")) {
+    if (matchesShortcut(event, 'selectBlock', 'mod+l')) {
         if (!selectBlock(range, vditor)) {
             return false;
         }
@@ -198,8 +197,7 @@ export const handleVscodeShortcut = (vditor: IVditor, event: KeyboardEvent): boo
         return true;
     }
 
-    if (isCtrl(event) && event.shiftKey && !event.altKey &&
-        (event.key === "k" || event.key === "K")) {
+    if (matchesShortcut(event, 'deleteBlock', 'mod+shift+k')) {
         if (!deleteBlock(vditor, range)) {
             return false;
         }
@@ -208,15 +206,16 @@ export const handleVscodeShortcut = (vditor: IVditor, event: KeyboardEvent): boo
         return true;
     }
 
-    if (!isCtrl(event) && !event.shiftKey && event.altKey &&
-        (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    const visual = vditor.currentMode === "wysiwyg";
+    const moveUpKey = matchesShortcut(event, 'moveBlockUp', visual ? ['alt+arrowup', 'ctrl+alt+i', 'ctrl+cmd+i'] : 'alt+arrowup');
+    if (moveUpKey || matchesShortcut(event, 'moveBlockDown', visual ? ['alt+arrowdown', 'ctrl+alt+j', 'ctrl+cmd+j'] : 'alt+arrowdown')) {
         if (vditor.currentMode === "wysiwyg") {
-            if (event.key === "ArrowUp") {
+            if (moveUpKey) {
                 moveUp(range, vditor);
             } else {
                 moveDown(range, vditor);
             }
-        } else if (!moveIrBlock(range, vditor, event.key === "ArrowUp" ? "up" : "down")) {
+        } else if (!moveIrBlock(range, vditor, moveUpKey ? "up" : "down")) {
             return false;
         }
         event.preventDefault();
@@ -224,8 +223,9 @@ export const handleVscodeShortcut = (vditor: IVditor, event: KeyboardEvent): boo
         return true;
     }
 
-    if (isCtrl(event) && event.key === "Enter") {
-        insertEmptyBlock(vditor, event.shiftKey ? "beforebegin" : "afterend");
+    const insertBefore = matchesShortcut(event, 'insertBefore', 'mod+shift+enter');
+    if (insertBefore || matchesShortcut(event, 'insertAfter', 'mod+enter')) {
+        insertEmptyBlock(vditor, insertBefore ? "beforebegin" : "afterend");
         event.preventDefault();
         event.stopPropagation();
         return true;

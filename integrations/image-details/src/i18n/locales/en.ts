@@ -2,6 +2,10 @@ import { Translations } from '../../types';
 
 export const en: Translations = {
     imageDetails: 'Image Details',
+    showDetails: 'Show Details',
+    hideDetails: 'Hide Details',
+    copyFullPath: 'Copy Full Path',
+    copyPathError: 'Could not copy the image path.',
     fileName: 'File Name',
     dimensions: 'Dimensions',
     format: 'Format',

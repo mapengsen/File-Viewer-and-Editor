@@ -1,3 +1,6 @@
+import { matchesShortcut } from '../../../resource/shortcuts.mjs';
+export { matchesShortcut };
+
 const vscode = window['acquireVsCodeApi']?.();
 export { vscode as vscodeApi };
 const postMessage = (message) => { if (vscode) { vscode.postMessage(message) } }
@@ -65,6 +68,6 @@ export function isCompose(e) {
 }
 
 window.addEventListener('keydown', e => {
-    if (e.code == 'F12') handler.emit('developerTool')
+    if (matchesShortcut(e, 'developerTools', 'f12')) handler.emit('developerTool')
     else if ((isCompose(e) && e.code == 'KeyV')) e.preventDefault()  // vscode的bug, hebrew(希伯来语)键盘会粘贴两次
 })

@@ -2,7 +2,7 @@ import { MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { App, Button, Modal, Radio, Spin } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { handler, vscodeApi } from "../../util/vscode.ts";
+import { handler, matchesShortcut, vscodeApi } from "../../util/vscode.ts";
 import { isVscodeEditorDark, observeVscodeThemeChange } from "../../util/vscodeTheme.ts";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent.ts";
 import { useFindShortcut } from "../../util/findShortcut";
@@ -292,7 +292,7 @@ function ExcelViewer() {
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+            if (matchesShortcut(e, 'save', 'mod+s')) {
                 e.preventDefault();
                 if (readOnlyRef.current) {
                     void handleSaveAs();
@@ -301,12 +301,12 @@ function ExcelViewer() {
                 }
                 return;
             }
-            if ((e.ctrlKey || e.metaKey) && e.code === 'KeyH') {
+            if (matchesShortcut(e, 'replace', 'mod+h')) {
                 e.preventDefault();
                 setFindPanel(readOnlyRef.current ? 'find' : 'replace');
                 return;
             }
-            if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'Digit0') {
+            if (matchesShortcut(e, 'autoFitColumns', 'mod+alt+0')) {
                 e.preventDefault();
                 handleAutoFitColumns();
             }

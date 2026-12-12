@@ -1,7 +1,7 @@
 import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowSize } from '../../util/reactUtils';
-import { handler } from '../../util/vscode';
+import { handler, matchesShortcut } from '../../util/vscode';
 import { $t } from '../../i18n/i18nConfig';
 import { VSCodeLogoSVG } from '../vscode';
 import SvgCodeEditor from './SvgCodeEditor';
@@ -256,7 +256,7 @@ function SvgViewerInner() {
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+            if (matchesShortcut(e, 'save', 'mod+s')) {
                 e.preventDefault();
                 onSave();
             }

@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, indentLess, indentMore, indentWithTab } from '@codemirror/commands';
 import { html } from '@codemirror/lang-html';
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState, Transaction } from '@codemirror/state';
@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useRef } from 'react';
 import { useFindShortcut } from '../../util/findShortcut';
 import { codeLineMarks } from '../../util/codeLineMarks';
+import { codeShortcuts } from '../../util/codeShortcuts';
 import { svgEditorTheme, svgSyntaxHighlighting } from './svgCodeMirrorTheme';
 
 interface SvgCodeEditorProps {
@@ -67,7 +68,8 @@ export default function SvgCodeEditor({ value, onChange, lineWrap = false }: Svg
                     keydown: handleTabKey,
                 }),
                 search({ top: true }),
-                keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+                codeShortcuts,
+                keymap.of([indentWithTab, ...defaultKeymap, ...searchKeymap.filter(binding => !['Mod-f', 'Mod-Alt-f'].includes(binding.key))]),
                 html(),
                 svgEditorTheme,
                 svgSyntaxHighlighting,

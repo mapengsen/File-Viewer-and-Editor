@@ -1,6 +1,6 @@
 'use strict';
 
-function createHtmlFind(bar, canEdit) {
+function createHtmlFind(bar, canEdit, matchesShortcut) {
   const input = bar.querySelector('#find-query');
   const count = bar.querySelector('[role="status"]');
   const previous = bar.querySelector('#find-previous');
@@ -220,7 +220,16 @@ function createHtmlFind(bar, canEdit) {
 
   function handleShortcut(event) {
     if (event.isComposing) return false;
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
+    if (matchesShortcut(event, 'replace', 'mod+h')) {
+      event.preventDefault();
+      show();
+      if (canEdit()) {
+        if (replaceRow.hidden) replaceToggle.click();
+        else replacement.focus();
+      }
+      return true;
+    }
+    if (matchesShortcut(event, 'find', 'mod+f')) {
       event.preventDefault();
       show();
       return true;

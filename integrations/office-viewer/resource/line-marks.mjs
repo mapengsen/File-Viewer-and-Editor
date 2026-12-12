@@ -1,3 +1,5 @@
+import { matchesShortcut } from './shortcuts.mjs';
+
 const blocks = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, th, td, dt, dd, pre, div[data-block], .layout-paragraph, .textLayer, .paragraph';
 const ignored = 'script, style, .vditor-ir__marker, .vditor-ir__marker--pre, .vditor-copy, .cm-gutters, .paragraph-marker';
 
@@ -139,16 +141,17 @@ function selectedRows(layout, selection, probe) {
 }
 
 export function isLineMarkShortcut(event) {
-  return event.key === 'F9' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.isComposing;
+  return matchesShortcut(event, 'markLine', 'f9');
 }
 
-export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, viewport, accepts = () => true }) {
+export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, viewport, dotRight, accepts = () => true }) {
   const source = frame?.contentDocument || document;
   const getKey = () => (typeof cacheId === 'function' ? cacheId() : cacheId) + '-line-marks';
   let key;
   const chinese = language?.startsWith('zh');
   const layer = document.createElement('div');
   layer.className = 'markdown-line-marks';
+  if (dotRight) layer.classList.add('markdown-line-marks--gutter');
   document.body.append(layer);
   let marks = [];
   function readMarks() {
@@ -214,7 +217,8 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
     const box = target.getBoundingClientRect();
     const scale = frame ? Number(source.defaultView.getComputedStyle(source.documentElement).zoom) || 1 : 1;
     const scrollTop = frame ? 0 : box.top + target.clientTop;
-    layer.style.left = `${box.left + target.clientLeft}px`;
+    const left = box.left + target.clientLeft;
+    layer.style.left = `${left}px`;
     layer.style.top = `${box.top + target.clientTop}px`;
     layer.style.width = `${target.clientWidth}px`;
     layer.style.height = `${target.clientHeight}px`;
@@ -231,6 +235,11 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
       strip.style.height = `${Math.max(row.rect.height, Math.min(lineHeight, row.rect.height * 1.5)) * scale}px`;
       const dot = document.createElement('button');
       dot.type = 'button';
+      const right = dotRight?.(row.record.element);
+      if (right !== undefined) {
+        dot.classList.add('markdown-line-mark__gutter-dot');
+        dot.style.left = `${right - left}px`;
+      }
       dot.title = chinese ? '取消行标记' : 'Remove line mark';
       dot.setAttribute('aria-label', dot.title);
       dot.addEventListener('mousedown', event => event.preventDefault());
@@ -326,6 +335,9 @@ if (document.body?.dataset.lineMarksFile) {
   });
   const frame = document.querySelector('#canvas iframe, #preview-document');
   if (frame) {
+    if (frame.id === 'preview-document') {
+      globalThis.acquireVsCodeApi?.()?.postMessage({ type: 'fileEditorShortcutsReady' });
+    }
     let dispose;
     const reload = () => {
       dispose?.();

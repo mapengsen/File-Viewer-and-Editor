@@ -2,6 +2,10 @@ import { Translations } from '../../types';
 
 export const zhCn: Translations = {
     imageDetails: '图像详情',
+    showDetails: '显示详情',
+    hideDetails: '隐藏详情',
+    copyFullPath: '复制完整路径',
+    copyPathError: '无法复制图像路径。',
     fileName: '文件名',
     dimensions: '尺寸',
     format: '格式',

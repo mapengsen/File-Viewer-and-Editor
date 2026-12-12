@@ -62,7 +62,7 @@ function isInsideCodeMirrorTarget(target) {
 }
 
 window.addEventListener('keydown', e => {
-    if (e.code == 'F12') window.vscodeEvent.emit('developerTool')
+    if (window.fileEditorMatchesShortcut?.(e, 'developerTools', 'f12') ?? e.code === 'F12') window.vscodeEvent.emit('developerTool')
     else if ((isCompose(e) && e.code == 'KeyV')
         && !isInsideCodeMirrorTarget(e.target)
         && !isInsideCodeMirrorTarget(document.activeElement)) {

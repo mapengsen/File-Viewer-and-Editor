@@ -2,6 +2,10 @@ import { Translations } from '../../types';
 
 export const ptBr: Translations = {
     imageDetails: 'Detalhes da Imagem',
+    showDetails: 'Mostrar detalhes',
+    hideDetails: 'Ocultar detalhes',
+    copyFullPath: 'Copiar caminho completo',
+    copyPathError: 'Não foi possível copiar o caminho da imagem.',
     fileName: 'Nome do Arquivo',
     dimensions: 'Dimensões',
     format: 'Formato',

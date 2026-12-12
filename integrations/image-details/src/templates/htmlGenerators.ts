@@ -229,6 +229,7 @@ export function getHtmlForWebview(
   t: Translations,
   sectionStates: SectionStates,
   displayMode: string,
+  shortcuts: vscode.Uri,
   converter?: vscode.Uri,
 ): string {
   // Implementation moved from imageDetailsEditor.ts
@@ -293,28 +294,38 @@ export function getHtmlForWebview(
             max-height: none;
         }
         .zoom-controls {
+            box-sizing: border-box;
             flex-shrink: 0;
+            min-height: 28px;
             background-color: var(--vscode-editor-background);
             border-top: 1px solid var(--vscode-panel-border);
-            padding: 12px 20px;
+            padding: 1px 8px;
             display: flex;
             gap: 4px;
-            justify-content: center;
+            align-items: center;
+            justify-content: safe center;
+            overflow-x: auto;
+            scrollbar-width: none;
             box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.1);
+        }
+        .zoom-controls > * {
+            flex-shrink: 0;
         }
         .zoom-button {
             background-color: var(--vscode-button-background);
             color: var(--vscode-button-foreground);
             border: none;
             border-radius: 4px;
-            padding: 8px 12px;
+            padding: 0 6px;
             cursor: pointer;
-            font-size: 14px;
+            font-size: 12px;
             transition: background-color 0.2s ease;
             display: flex;
             align-items: center;
             justify-content: center;
-            min-width: 36px;
+            height: 24px;
+            min-width: 24px;
+            white-space: nowrap;
         }
         .zoom-button:hover {
             background-color: var(--vscode-button-hoverBackground);
@@ -322,13 +333,20 @@ export function getHtmlForWebview(
         .zoom-button:active {
             transform: scale(0.95);
         }
+        .zoom-button--secondary {
+            background-color: var(--vscode-button-secondaryBackground);
+            color: var(--vscode-button-secondaryForeground);
+        }
+        .zoom-button--secondary:hover {
+            background-color: var(--vscode-button-secondaryHoverBackground);
+        }
         .zoom-level {
             display: flex;
             align-items: center;
-            padding: 0 8px;
-            font-size: 13px;
+            padding: 0 4px;
+            font-size: 12px;
             color: var(--vscode-foreground);
-            min-width: 60px;
+            min-width: 44px;
             justify-content: center;
         }
         .metadata-panel {
@@ -1028,9 +1046,14 @@ export function getHtmlForWebview(
                 <button class="zoom-button" data-action="zoomIn" title="Zoom In (Ctrl + +)">+</button>
                 <button class="zoom-button" data-action="resetZoom" title="Reset Zoom (Ctrl + 0)">⟲</button>
                 <button class="zoom-button" data-action="fitToScreen" title="Fit to Screen">⊡</button>
+                <button type="button" class="zoom-button zoom-button--secondary" id="toggleDetails"
+                    data-action="toggleDetails" aria-controls="metadataPanel" aria-expanded="false"
+                    data-show-label="${escapeHtml(t.showDetails)}" data-hide-label="${escapeHtml(t.hideDetails)}">${escapeHtml(t.showDetails)}</button>
+                <button type="button" class="zoom-button zoom-button--secondary" id="copyImagePath"
+                    data-action="copyFilePath">${escapeHtml(t.copyFullPath)}</button>
             </div>
         </div>
-        <div class="metadata-panel" id="metadataPanel">
+        <div class="metadata-panel" id="metadataPanel" hidden>
             <div class="resize-handle" id="resizeHandle"></div>
             <h2>${t.imageDetails}</h2>
             
@@ -1100,7 +1123,7 @@ export function getHtmlForWebview(
         </div>
     </div>
     
-    <div class="copy-feedback" id="copyFeedback">
+    <div class="copy-feedback" id="copyFeedback" role="status">
         ✅ ${t.copied}!
     </div>
     
@@ -1166,6 +1189,7 @@ export function getHtmlForWebview(
     </div>
     
     ${converter ? `<script nonce="${nonce}" defer src="${escapeHtml(converter.toString())}"></script>` : ''}
+    <script type="module" nonce="${nonce}" src="${escapeHtml(shortcuts.toString())}"></script>
     <script nonce="${nonce}">
         const vscode = acquireVsCodeApi();
         const copiedText = '${t.copied}';
@@ -1179,6 +1203,27 @@ export function getHtmlForWebview(
         const imagePreview = document.getElementById('imagePreview');
         const imageContainer = document.getElementById('imageContainer');
         const zoomLevelDisplay = document.getElementById('zoomLevel');
+        const metadataPanel = document.getElementById('metadataPanel');
+        const detailsButton = document.getElementById('toggleDetails');
+        const copyPathButton = document.getElementById('copyImagePath');
+
+        function showDetails(visible) {
+            metadataPanel.hidden = !visible;
+            detailsButton.textContent = visible ? detailsButton.dataset.hideLabel : detailsButton.dataset.showLabel;
+            detailsButton.setAttribute('aria-expanded', String(visible));
+        }
+
+        showDetails(vscode.getState()?.detailsVisible === true);
+
+        function toggleDetails() {
+            const visible = metadataPanel.hidden;
+            showDetails(visible);
+            vscode.setState({ ...vscode.getState(), detailsVisible: visible });
+        }
+
+        function copyFilePath() {
+            vscode.postMessage({ command: 'copyFilePath' });
+        }
         
         function updateZoom(newZoom) {
             currentZoom = Math.max(minZoom, Math.min(maxZoom, newZoom));
@@ -1244,6 +1289,7 @@ export function getHtmlForWebview(
         });
         
         // Keyboard shortcuts
+        window.addEventListener('load', () => vscode.postMessage({ type: 'fileEditorShortcutsReady' }), { once: true });
         document.addEventListener('keydown', function(e) {
             // Don't trigger shortcuts when typing in input fields
             const activeElement = document.activeElement;
@@ -1251,33 +1297,26 @@ export function getHtmlForWebview(
                 return;
             }
             
-            if ((e.key === '+' || e.key === '=') && e.ctrlKey) {
+            if (window.fileEditorMatchesShortcut(e, 'zoomIn', ['ctrl+=', 'ctrl+plus', 'ctrl+shift+plus'])) {
                 e.preventDefault();
                 zoomIn();
-            } else if ((e.key === '-' || e.key === '_') && e.ctrlKey) {
+            } else if (window.fileEditorMatchesShortcut(e, 'zoomOut', ['ctrl+-', 'ctrl+shift+-'])) {
                 e.preventDefault();
                 zoomOut();
-            } else if (e.key === '0' && e.ctrlKey) {
+            } else if (window.fileEditorMatchesShortcut(e, 'resetZoom', 'ctrl+0')) {
                 e.preventDefault();
                 resetZoom();
             }
         });
         
-        function copyToClipboard(text, clickedElement) {
-            // Visual feedback
+        let copyFeedbackTimer;
+        function showCopyFeedback(text, clickedElement) {
             const feedback = document.getElementById('copyFeedback');
             const shortText = text.length > 30 ? text.substring(0, 30) + '...' : text;
             feedback.textContent = '✅ ' + copiedText + ': ' + shortText;
             feedback.classList.add('show');
-            
-            // Send to extension
-            vscode.postMessage({
-                command: 'copy',
-                text: text
-            });
-            
-            // Hide feedback after 2 seconds
-            setTimeout(() => {
+            clearTimeout(copyFeedbackTimer);
+            copyFeedbackTimer = setTimeout(() => {
                 feedback.classList.remove('show');
             }, 2000);
             
@@ -1287,8 +1326,13 @@ export function getHtmlForWebview(
                 clickedElement.classList.remove('copied');
             }, 300);
         }
+
+        function copyToClipboard(text, clickedElement) {
+            vscode.postMessage({ command: 'copy', text });
+            showCopyFeedback(text, clickedElement);
+        }
         
-        const actions = { toggleSection, zoomOut, zoomIn, resetZoom, fitToScreen, setDisplayMode,
+        const actions = { toggleDetails, copyFilePath, toggleSection, zoomOut, zoomIn, resetZoom, fitToScreen, setDisplayMode,
             removeExifData, requestResize, viewJsonMetadata, closeJsonModal, copyJsonMetadata, closeResizeModal, applyResize };
         document.addEventListener('click', (event) => {
             const copy = event.target.closest('[data-copy]');
@@ -1299,7 +1343,6 @@ export function getHtmlForWebview(
 
         // Resize functionality
         const resizeHandle = document.getElementById('resizeHandle');
-        const metadataPanel = document.getElementById('metadataPanel');
         let isResizing = false;
         
         resizeHandle.addEventListener('mousedown', function(e) {
@@ -1605,6 +1648,9 @@ export function getHtmlForWebview(
         window.addEventListener('message', event => {
             const message = event.data;
             switch (message.command) {
+                case 'filePathCopied':
+                    showCopyFeedback(message.filePath, copyPathButton);
+                    break;
                 case 'resetRemoveExifButton':
                     const btn = document.getElementById('removeExifBtn');
                     if (btn) {

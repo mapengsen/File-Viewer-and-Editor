@@ -5,12 +5,13 @@ import { accessLocalStorage } from "../util/compatibility";
 import { clearHistoryInputBuffer } from "../util/historyInputBufferState";
 import { getHistoryMaxWaitFactor, getHistoryRecordWait } from "../util/historySchedule";
 import { matchHotkeyNew } from "../util/hotKey";
+import { matchesShortcut } from "../../../../resource/shortcuts.mjs";
 import { formatMs, logPerf } from "../util/log";
 
 
 export function handlerHistoryEvent(event: KeyboardEvent, vditor: IVditor,): boolean {
 
-    if (matchHotkeyNew("^s", event) || matchHotkeyNew("^x", event)) {
+    if (matchesShortcut(event, 'save', 'mod+s') || matchHotkeyNew("^x", event)) {
         clearTimeout(vditor.wysiwyg.afterRenderTimeoutId);
         recordHistory(vditor)
     }

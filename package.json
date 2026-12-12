@@ -2,7 +2,7 @@
   "name": "vscode-visual-html-designer",
   "displayName": "File Viewer and Editor",
   "description": "Free visual file editor for HTML, PowerPoint, Markdown, Word, spreadsheets, images, and other file formats.",
-  "version": "0.3.13",
+  "version": "0.3.14",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
@@ -51,6 +51,11 @@
       {
         "command": "fileEditor.imageDetails.openWith",
         "title": "Open with Image Details Viewer"
+      },
+      {
+        "command": "fileEditor.configureShortcuts",
+        "title": "Configure Shortcuts",
+        "category": "File Viewer and Editor"
       }
     ],
     "menus": {
@@ -258,6 +263,84 @@
             "type": "boolean",
             "default": true,
             "description": "Remember section states (expanded/collapsed) between sessions"
+          }
+        }
+      },
+      {
+        "title": "File Viewer and Editor Shortcuts",
+        "properties": {
+          "fileEditor.shortcuts": {
+            "type": "object",
+            "scope": "resource",
+            "default": {},
+            "additionalProperties": false,
+            "properties": {
+              "markLine": {"description":"Toggle yellow line marks. Default F9.", "type":["string","array"], "items":{"type":"string"}},
+              "find": {"description":"Find in the current file. Default Ctrl+F or Cmd+F.", "type":["string","array"], "items":{"type":"string"}},
+              "replace": {"description":"Open Find and Replace.", "type":["string","array"], "items":{"type":"string"}},
+              "save": {"description":"Save the current file.", "type":["string","array"], "items":{"type":"string"}},
+              "copyPath": {"description":"Copy the path of the current HTML file.", "type":["string","array"], "items":{"type":"string"}},
+              "headingMenu": {"description":"Open the Markdown heading menu.", "type":["string","array"], "items":{"type":"string"}},
+              "heading1": {"description":"Apply Heading 1.", "type":["string","array"], "items":{"type":"string"}},
+              "heading2": {"description":"Apply Heading 2.", "type":["string","array"], "items":{"type":"string"}},
+              "heading3": {"description":"Apply Heading 3.", "type":["string","array"], "items":{"type":"string"}},
+              "heading4": {"description":"Apply Heading 4.", "type":["string","array"], "items":{"type":"string"}},
+              "heading5": {"description":"Apply Heading 5.", "type":["string","array"], "items":{"type":"string"}},
+              "heading6": {"description":"Apply Heading 6.", "type":["string","array"], "items":{"type":"string"}},
+              "bold": {"description":"Toggle bold.", "type":["string","array"], "items":{"type":"string"}},
+              "italic": {"description":"Toggle italic.", "type":["string","array"], "items":{"type":"string"}},
+              "underline": {"description":"Toggle underline.", "type":["string","array"], "items":{"type":"string"}},
+              "strike": {"description":"Toggle strikethrough.", "type":["string","array"], "items":{"type":"string"}},
+              "link": {"description":"Insert or edit a Markdown link.", "type":["string","array"], "items":{"type":"string"}},
+              "bulletList": {"description":"Toggle an unordered Markdown list.", "type":["string","array"], "items":{"type":"string"}},
+              "orderedList": {"description":"Toggle a numbered Markdown list.", "type":["string","array"], "items":{"type":"string"}},
+              "checklist": {"description":"Insert a Markdown task list. Unassigned by default.", "type":["string","array"], "items":{"type":"string"}},
+              "toggleTask": {"description":"Toggle the selected Markdown task checkbox.", "type":["string","array"], "items":{"type":"string"}},
+              "quote": {"description":"Insert a Markdown blockquote.", "type":["string","array"], "items":{"type":"string"}},
+              "wrapQuote": {"description":"Wrap the Markdown block in a quote.", "type":["string","array"], "items":{"type":"string"}},
+              "codeBlock": {"description":"Insert a Markdown code block.", "type":["string","array"], "items":{"type":"string"}},
+              "inlineCode": {"description":"Apply inline code in Markdown.", "type":["string","array"], "items":{"type":"string"}},
+              "table": {"description":"Insert a Markdown table.", "type":["string","array"], "items":{"type":"string"}},
+              "insertBefore": {"description":"Insert an empty Markdown block above the current block.", "type":["string","array"], "items":{"type":"string"}},
+              "insertAfter": {"description":"Insert an empty Markdown block below the current block.", "type":["string","array"], "items":{"type":"string"}},
+              "undo": {"description":"Undo an edit.", "type":["string","array"], "items":{"type":"string"}},
+              "redo": {"description":"Redo an edit.", "type":["string","array"], "items":{"type":"string"}},
+              "markdownSource": {"description":"Open the Markdown source in the VS Code text editor.", "type":["string","array"], "items":{"type":"string"}},
+              "markdownVisualMode": {"description":"Switch Markdown to visual mode.", "type":["string","array"], "items":{"type":"string"}},
+              "markdownInstantMode": {"description":"Switch Markdown to instant-rendering mode.", "type":["string","array"], "items":{"type":"string"}},
+              "pastePlainText": {"description":"Paste plain text in Markdown.", "type":["string","array"], "items":{"type":"string"}},
+              "developerTools": {"description":"Open developer tools from an editor that supports it.", "type":["string","array"], "items":{"type":"string"}},
+              "selectBlock": {"description":"Select the current Markdown block.", "type":["string","array"], "items":{"type":"string"}},
+              "deleteBlock": {"description":"Delete the current Markdown block.", "type":["string","array"], "items":{"type":"string"}},
+              "copyBlockUp": {"description":"Duplicate the Markdown block above.", "type":["string","array"], "items":{"type":"string"}},
+              "copyBlockDown": {"description":"Duplicate the Markdown block below.", "type":["string","array"], "items":{"type":"string"}},
+              "moveBlockUp": {"description":"Move the Markdown block up.", "type":["string","array"], "items":{"type":"string"}},
+              "moveBlockDown": {"description":"Move the Markdown block down.", "type":["string","array"], "items":{"type":"string"}},
+              "promoteHeading": {"description":"Increase the current Markdown heading level.", "type":["string","array"], "items":{"type":"string"}},
+              "demoteHeading": {"description":"Decrease the current Markdown heading level.", "type":["string","array"], "items":{"type":"string"}},
+              "insertTableRowAbove": {"description":"Insert a Markdown table row above.", "type":["string","array"], "items":{"type":"string"}},
+              "insertTableRowBelow": {"description":"Insert a Markdown table row below.", "type":["string","array"], "items":{"type":"string"}},
+              "insertTableColumnLeft": {"description":"Insert a Markdown table column to the left.", "type":["string","array"], "items":{"type":"string"}},
+              "insertTableColumnRight": {"description":"Insert a Markdown table column to the right.", "type":["string","array"], "items":{"type":"string"}},
+              "deleteTableRow": {"description":"Delete the current Markdown table row.", "type":["string","array"], "items":{"type":"string"}},
+              "deleteTableColumn": {"description":"Delete the current Markdown table column.", "type":["string","array"], "items":{"type":"string"}},
+              "alignTableLeft": {"description":"Align the Markdown table column left.", "type":["string","array"], "items":{"type":"string"}},
+              "alignTableCenter": {"description":"Center the Markdown table column.", "type":["string","array"], "items":{"type":"string"}},
+              "alignTableRight": {"description":"Align the Markdown table column right.", "type":["string","array"], "items":{"type":"string"}},
+              "nextPage": {"description":"Go to the next presentation slide or EPUB page.", "type":["string","array"], "items":{"type":"string"}},
+              "previousPage": {"description":"Go to the previous presentation slide or EPUB page.", "type":["string","array"], "items":{"type":"string"}},
+              "firstPage": {"description":"Go to the first PowerPoint slide.", "type":["string","array"], "items":{"type":"string"}},
+              "lastPage": {"description":"Go to the last PowerPoint slide.", "type":["string","array"], "items":{"type":"string"}},
+              "deleteObjects": {"description":"Delete selected PowerPoint objects.", "type":["string","array"], "items":{"type":"string"}},
+              "format": {"description":"Format the TOML document.", "type":["string","array"], "items":{"type":"string"}},
+              "autoFitColumns": {"description":"Auto-fit spreadsheet columns.", "type":["string","array"], "items":{"type":"string"}},
+              "darkMode": {"description":"Toggle the PDF color mode.", "type":["string","array"], "items":{"type":"string"}},
+              "themeAdapt": {"description":"Toggle PDF theme adaptation.", "type":["string","array"], "items":{"type":"string"}},
+              "zoomIn": {"description":"Zoom in on an image or PDF.", "type":["string","array"], "items":{"type":"string"}},
+              "zoomOut": {"description":"Zoom out of an image or PDF.", "type":["string","array"], "items":{"type":"string"}},
+              "resetZoom": {"description":"Reset image or PDF zoom.", "type":["string","array"], "items":{"type":"string"}}
+            },
+            "markdownDescription": "Customize shortcuts used inside file views. Use a shortcut such as `ctrl+alt+m`, a list of equivalent shortcuts, or an empty string to disable a shortcut. `mod` is Ctrl on Windows/Linux and Cmd on macOS. Omitted actions keep their built-in bindings."
           }
         }
       }

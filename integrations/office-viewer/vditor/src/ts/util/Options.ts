@@ -173,7 +173,6 @@ export class Options {
             name: "ordered-list",
             prefix: "1. ",
         }, {
-            hotkey: "⌘J",
             icon: getToolbarCodicon("check"),
             name: "check",
             prefix: "* [ ] ",

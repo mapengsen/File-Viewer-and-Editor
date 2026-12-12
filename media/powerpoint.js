@@ -1,5 +1,6 @@
-/* global acquireVsCodeApi, createInlineEditor, headingLevelForShortcut */
+/* global acquireVsCodeApi, createInlineEditor */
 import { bindFileFind } from './file-find.mjs';
+import { headingLevelForShortcut, matchesShortcut } from '../integrations/office-viewer/resource/shortcuts.mjs';
 
 const vscode = acquireVsCodeApi();
 const get = id => document.getElementById(id);
@@ -329,7 +330,7 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     setObjectMode(false);
     selectButton.focus();
-  } else if (event.key === 'Delete' &&
+  } else if (matchesShortcut(event, 'deleteObjects', 'delete') &&
       (document.activeElement === preview || document.activeElement === deleteButton || objectPanel.contains(document.activeElement))) {
     event.preventDefault();
     deleteObjects();
@@ -409,11 +410,10 @@ thumbnails.addEventListener('click', event => {
 });
 thumbnails.addEventListener('keydown', event => {
   if (!slide) return;
-  const target = {
-    ArrowUp: slide.index - 1, ArrowDown: slide.index + 1,
-    PageUp: slide.index - 1, PageDown: slide.index + 1,
-    Home: 0, End: slide.count - 1
-  }[event.key];
+  const target = matchesShortcut(event, 'previousPage', ['arrowup', 'pageup']) ? slide.index - 1 :
+    matchesShortcut(event, 'nextPage', ['arrowdown', 'pagedown']) ? slide.index + 1 :
+    matchesShortcut(event, 'firstPage', 'home') ? 0 :
+    matchesShortcut(event, 'lastPage', 'end') ? slide.count - 1 : undefined;
   if (target === undefined) return;
   event.preventDefault();
   switchSlide(target);
@@ -425,7 +425,7 @@ for (const type of ['save', 'undo', 'redo']) {
 }
 
 document.addEventListener('keydown', event => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && !event.shiftKey && !event.altKey) {
+  if (matchesShortcut(event, 'save', 'mod+s')) {
     event.preventDefault();
     vscode.postMessage({ type: 'save' });
   }

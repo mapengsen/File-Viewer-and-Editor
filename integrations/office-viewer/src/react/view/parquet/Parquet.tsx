@@ -4,7 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '@vscode/codicons/dist/codicon.css';
 import { $t } from '../../i18n/i18nConfig.ts';
-import { handler, vscodeApi } from '../../util/vscode.ts';
+import { handler, matchesShortcut, vscodeApi } from '../../util/vscode.ts';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent.ts';
 import { bindFileFind } from '../../../../../../media/file-find.mjs';
 import '../../../../../../media/file-find.css';
@@ -340,7 +340,7 @@ function ParquetViewer() {
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+            if (!matchesShortcut(event, 'save', 'mod+s')) return;
             event.preventDefault();
             handleSave();
         };

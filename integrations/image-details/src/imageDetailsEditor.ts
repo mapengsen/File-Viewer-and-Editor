@@ -11,6 +11,7 @@ import * as path from 'path';
 import { randomUUID } from 'node:crypto';
 import sizeOf from 'image-size';
 import ExifReader from 'exifreader';
+import { bindShortcutSettings } from '../../../src/shortcut-settings.js';
 
 // Import types
 import { Translations, DisplayMode, SectionStates } from './types';
@@ -109,9 +110,12 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
         try {
             const { webview } = webviewPanel;
             const assetRoot = this.context.extensionUri;
+            const shortcutRoot = vscode.Uri.joinPath(assetRoot, '..', 'office-viewer', 'resource');
+            const shortcuts = webview.asWebviewUri(vscode.Uri.joinPath(shortcutRoot, 'shortcuts.mjs'));
+            bindShortcutSettings(webviewPanel, document.uri);
             webview.options = {
                 enableScripts: true,
-                localResourceRoots: [vscode.Uri.joinPath(document.uri, '..'), assetRoot],
+                localResourceRoots: [vscode.Uri.joinPath(document.uri, '..'), assetRoot, shortcutRoot],
             };
 
             let metadata = await this.getImageMetadata(document.uri);
@@ -122,7 +126,7 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
             const render = () => {
                 webview.html = getHtmlForWebview(
                     webview, document.uri, metadata, this.getTranslations(),
-                    this.getSectionStates(), this.getDisplayMode(), converter,
+                    this.getSectionStates(), this.getDisplayMode(), shortcuts, converter,
                 );
             };
             render();
@@ -136,6 +140,16 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                             if (typeof message.text === 'string') await vscode.env.clipboard.writeText(message.text);
                             // Visual feedback is handled in the webview
                             break;
+                        case 'copyFilePath': {
+                            const filePath = document.uri.fsPath;
+                            try {
+                                await vscode.env.clipboard.writeText(filePath);
+                                void webview.postMessage({ command: 'filePathCopied', filePath });
+                            } catch {
+                                void vscode.window.showErrorMessage(this.getTranslations().copyPathError);
+                            }
+                            break;
+                        }
                         case 'toggleSection':
                             this.saveSectionState(message.sectionId, message.isExpanded);
                             break;
