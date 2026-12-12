@@ -295,22 +295,21 @@ export function getHtmlForWebview(
             max-width: none;
             max-height: none;
         }
-        .zoom-controls {
+        .image-toolbar {
             box-sizing: border-box;
-            flex-shrink: 0;
-            min-height: 28px;
+            flex: 0 0 38px;
             background-color: var(--vscode-editor-background);
-            border-top: 1px solid var(--vscode-panel-border);
-            padding: 1px 8px;
+            border-right: 1px solid var(--vscode-panel-border);
+            padding: 6px 4px;
             display: flex;
+            flex-direction: column;
             gap: 4px;
             align-items: center;
-            justify-content: safe center;
-            overflow-x: auto;
+            overflow-y: auto;
+            overflow-x: hidden;
             scrollbar-width: none;
-            box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.1);
         }
-        .zoom-controls > * {
+        .image-toolbar > * {
             flex-shrink: 0;
         }
         .zoom-button {
@@ -318,16 +317,15 @@ export function getHtmlForWebview(
             color: var(--vscode-button-foreground);
             border: none;
             border-radius: 4px;
-            padding: 0 6px;
+            padding: 0;
             cursor: pointer;
-            font-size: 12px;
+            font-size: 15px;
             transition: background-color 0.2s ease;
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 24px;
-            min-width: 24px;
-            white-space: nowrap;
+            width: 26px;
+            height: 26px;
         }
         .zoom-button:hover {
             background-color: var(--vscode-button-hoverBackground);
@@ -342,7 +340,8 @@ export function getHtmlForWebview(
         .zoom-button--secondary:hover {
             background-color: var(--vscode-button-secondaryHoverBackground);
         }
-        .zoom-button--secondary[aria-pressed="true"] {
+        .zoom-button--secondary[aria-pressed="true"],
+        .zoom-button--secondary[aria-expanded="true"] {
             background-color: var(--vscode-button-background);
             color: var(--vscode-button-foreground);
         }
@@ -355,13 +354,9 @@ export function getHtmlForWebview(
             margin: 0 2px 2px 0;
         }
         .zoom-level {
-            display: flex;
-            align-items: center;
-            padding: 0 4px;
-            font-size: 12px;
+            font-size: 11px;
             color: var(--vscode-foreground);
-            min-width: 44px;
-            justify-content: center;
+            text-align: center;
         }
         .metadata-panel {
             width: 320px;
@@ -1050,24 +1045,26 @@ export function getHtmlForWebview(
 </head>
 <body${converter ? ` data-preview-url="${imageWebviewUri}" data-preview-format="${escapeHtml(metadata.extension)}"` : ''}>
     <div class="container">
+        <div class="image-toolbar">
+            <button type="button" class="zoom-button" data-action="zoomOut" title="Zoom Out (Ctrl + -)">−</button>
+            <div class="zoom-level" id="zoomLevel">100%</div>
+            <button type="button" class="zoom-button" data-action="zoomIn" title="Zoom In (Ctrl + +)">+</button>
+            <button type="button" class="zoom-button" data-action="resetZoom" title="Reset Zoom (Ctrl + 0)">⟲</button>
+            <button type="button" class="zoom-button" data-action="fitToScreen" title="Fit to Screen">⊡</button>
+            <button type="button" class="zoom-button zoom-button--secondary" id="toggleImageShadow"
+                data-action="toggleImageShadow" aria-controls="imagePreview" aria-pressed="false"
+                title="${escapeHtml(t.imageShadow)}" aria-label="${escapeHtml(t.imageShadow)}"><span class="image-shadow-icon" aria-hidden="true"></span></button>
+            <button type="button" class="zoom-button zoom-button--secondary" id="toggleDetails"
+                data-action="toggleDetails" aria-controls="metadataPanel" aria-expanded="false"
+                data-show-label="${escapeHtml(t.showDetails)}" data-hide-label="${escapeHtml(t.hideDetails)}"
+                title="${escapeHtml(t.showDetails)}" aria-label="${escapeHtml(t.showDetails)}"><span aria-hidden="true">ⓘ</span></button>
+            <button type="button" class="zoom-button zoom-button--secondary" id="copyImagePath"
+                data-action="copyFilePath" title="${escapeHtml(t.copyFullPath)}"
+                aria-label="${escapeHtml(t.copyFullPath)}"><span aria-hidden="true">⎘</span></button>
+        </div>
         <div class="image-container" id="imageContainer">
             <div class="image-wrapper">
                 <img ${imageSrc} alt="Image Preview" id="imagePreview" />
-            </div>
-            <div class="zoom-controls">
-                <button class="zoom-button" data-action="zoomOut" title="Zoom Out (Ctrl + -)">−</button>
-                <div class="zoom-level" id="zoomLevel">100%</div>
-                <button class="zoom-button" data-action="zoomIn" title="Zoom In (Ctrl + +)">+</button>
-                <button class="zoom-button" data-action="resetZoom" title="Reset Zoom (Ctrl + 0)">⟲</button>
-                <button class="zoom-button" data-action="fitToScreen" title="Fit to Screen">⊡</button>
-                <button type="button" class="zoom-button zoom-button--secondary" id="toggleImageShadow"
-                    data-action="toggleImageShadow" aria-controls="imagePreview" aria-pressed="false"
-                    title="${escapeHtml(t.imageShadow)}" aria-label="${escapeHtml(t.imageShadow)}"><span class="image-shadow-icon" aria-hidden="true"></span></button>
-                <button type="button" class="zoom-button zoom-button--secondary" id="toggleDetails"
-                    data-action="toggleDetails" aria-controls="metadataPanel" aria-expanded="false"
-                    data-show-label="${escapeHtml(t.showDetails)}" data-hide-label="${escapeHtml(t.hideDetails)}">${escapeHtml(t.showDetails)}</button>
-                <button type="button" class="zoom-button zoom-button--secondary" id="copyImagePath"
-                    data-action="copyFilePath">${escapeHtml(t.copyFullPath)}</button>
             </div>
         </div>
         <div class="metadata-panel" id="metadataPanel" hidden>
@@ -1227,7 +1224,9 @@ export function getHtmlForWebview(
 
         function showDetails(visible) {
             metadataPanel.hidden = !visible;
-            detailsButton.textContent = visible ? detailsButton.dataset.hideLabel : detailsButton.dataset.showLabel;
+            const label = visible ? detailsButton.dataset.hideLabel : detailsButton.dataset.showLabel;
+            detailsButton.title = label;
+            detailsButton.setAttribute('aria-label', label);
             detailsButton.setAttribute('aria-expanded', String(visible));
         }
 
