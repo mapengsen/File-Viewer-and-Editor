@@ -1,6 +1,7 @@
 import { Translations } from '../../types';
 
 export const zhCn: Translations = {
+    imageShadow: '图片阴影',
     imageDetails: '图像详情',
     showDetails: '显示详情',
     hideDetails: '隐藏详情',

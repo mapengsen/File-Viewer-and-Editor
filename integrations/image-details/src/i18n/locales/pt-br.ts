@@ -1,6 +1,7 @@
 import { Translations } from '../../types';
 
 export const ptBr: Translations = {
+    imageShadow: 'Sombra da imagem',
     imageDetails: 'Detalhes da Imagem',
     showDetails: 'Mostrar detalhes',
     hideDetails: 'Ocultar detalhes',

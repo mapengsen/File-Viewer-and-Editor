@@ -284,9 +284,11 @@ export function getHtmlForWebview(
             max-width: 100%;
             max-height: 100%;
             object-fit: contain;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
             transition: transform 0.2s ease;
             cursor: zoom-in;
+        }
+        #imagePreview.show-shadow {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
         }
         .image-container img.zoomed {
             cursor: zoom-out;
@@ -339,6 +341,18 @@ export function getHtmlForWebview(
         }
         .zoom-button--secondary:hover {
             background-color: var(--vscode-button-secondaryHoverBackground);
+        }
+        .zoom-button--secondary[aria-pressed="true"] {
+            background-color: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+        }
+        .image-shadow-icon {
+            width: 10px;
+            height: 8px;
+            border: 1px solid currentColor;
+            border-radius: 2px;
+            box-shadow: 2px 2px 0 currentColor;
+            margin: 0 2px 2px 0;
         }
         .zoom-level {
             display: flex;
@@ -462,7 +476,7 @@ export function getHtmlForWebview(
             transform: translateX(0);
         }
         @media (prefers-color-scheme: dark) {
-            .image-container img {
+            #imagePreview.show-shadow {
                 box-shadow: 0 2px 8px rgba(255, 255, 255, 0.1);
             }
         }
@@ -1046,6 +1060,9 @@ export function getHtmlForWebview(
                 <button class="zoom-button" data-action="zoomIn" title="Zoom In (Ctrl + +)">+</button>
                 <button class="zoom-button" data-action="resetZoom" title="Reset Zoom (Ctrl + 0)">⟲</button>
                 <button class="zoom-button" data-action="fitToScreen" title="Fit to Screen">⊡</button>
+                <button type="button" class="zoom-button zoom-button--secondary" id="toggleImageShadow"
+                    data-action="toggleImageShadow" aria-controls="imagePreview" aria-pressed="false"
+                    title="${escapeHtml(t.imageShadow)}" aria-label="${escapeHtml(t.imageShadow)}"><span class="image-shadow-icon" aria-hidden="true"></span></button>
                 <button type="button" class="zoom-button zoom-button--secondary" id="toggleDetails"
                     data-action="toggleDetails" aria-controls="metadataPanel" aria-expanded="false"
                     data-show-label="${escapeHtml(t.showDetails)}" data-hide-label="${escapeHtml(t.hideDetails)}">${escapeHtml(t.showDetails)}</button>
@@ -1204,6 +1221,7 @@ export function getHtmlForWebview(
         const imageContainer = document.getElementById('imageContainer');
         const zoomLevelDisplay = document.getElementById('zoomLevel');
         const metadataPanel = document.getElementById('metadataPanel');
+        const shadowButton = document.getElementById('toggleImageShadow');
         const detailsButton = document.getElementById('toggleDetails');
         const copyPathButton = document.getElementById('copyImagePath');
 
@@ -1214,6 +1232,19 @@ export function getHtmlForWebview(
         }
 
         showDetails(vscode.getState()?.detailsVisible === true);
+
+        function showImageShadow(visible) {
+            imagePreview.classList.toggle('show-shadow', visible);
+            shadowButton.setAttribute('aria-pressed', String(visible));
+        }
+
+        showImageShadow(vscode.getState()?.imageShadowVisible === true);
+
+        function toggleImageShadow() {
+            const visible = !imagePreview.classList.contains('show-shadow');
+            showImageShadow(visible);
+            vscode.setState({ ...vscode.getState(), imageShadowVisible: visible });
+        }
 
         function toggleDetails() {
             const visible = metadataPanel.hidden;
@@ -1332,7 +1363,7 @@ export function getHtmlForWebview(
             showCopyFeedback(text, clickedElement);
         }
         
-        const actions = { toggleDetails, copyFilePath, toggleSection, zoomOut, zoomIn, resetZoom, fitToScreen, setDisplayMode,
+        const actions = { toggleDetails, toggleImageShadow, copyFilePath, toggleSection, zoomOut, zoomIn, resetZoom, fitToScreen, setDisplayMode,
             removeExifData, requestResize, viewJsonMetadata, closeJsonModal, copyJsonMetadata, closeResizeModal, applyResize };
         document.addEventListener('click', (event) => {
             const copy = event.target.closest('[data-copy]');

@@ -3,6 +3,7 @@
  */
 
 export interface Translations {
+    imageShadow: string;
     imageDetails: string;
     showDetails: string;
     hideDetails: string;

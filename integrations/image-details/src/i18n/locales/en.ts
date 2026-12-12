@@ -1,6 +1,7 @@
 import { Translations } from '../../types';
 
 export const en: Translations = {
+    imageShadow: 'Image shadow',
     imageDetails: 'Image Details',
     showDetails: 'Show Details',
     hideDetails: 'Hide Details',

@@ -1,6 +1,7 @@
 import { Translations } from '../../types';
 
 export const ja: Translations = {
+    imageShadow: '画像の影',
     imageDetails: '画像詳細',
     showDetails: '詳細を表示',
     hideDetails: '詳細を隠す',

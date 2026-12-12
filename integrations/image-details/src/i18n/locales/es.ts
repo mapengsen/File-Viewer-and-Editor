@@ -1,6 +1,7 @@
 import { Translations } from '../../types';
 
 export const es: Translations = {
+    imageShadow: 'Sombra de la imagen',
     imageDetails: 'Detalles de la Imagen',
     showDetails: 'Mostrar detalles',
     hideDetails: 'Ocultar detalles',
