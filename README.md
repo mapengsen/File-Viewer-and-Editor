@@ -23,7 +23,7 @@ Open, preview, and edit web pages, presentations, documents, spreadsheets, image
 
 Right-click a file in Explorer and select **Open With…** to choose an editor. For SVG, choose between **Image Details** and **SVG Editor**. Image Details provides zoom, metadata, EXIF, JSON, field copying, resizing, and metadata removal. Formats that support resizing or metadata removal show the corresponding buttons. These operations save a backup first.
 
-Images open with the details sidebar and image shadow hidden. Use the left toolbar to zoom, show details, copy the full path, or toggle the image shadow.
+Images open with the details sidebar and image shadow hidden. Use the toolbar in the bottom-left corner to zoom, show details, copy the full path, or toggle the image shadow.
 
 The Markdown editor offers source and visual modes, an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 

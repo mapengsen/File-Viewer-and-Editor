@@ -312,6 +312,9 @@ export function getHtmlForWebview(
         .image-toolbar > * {
             flex-shrink: 0;
         }
+        .image-toolbar > :first-child {
+            margin-top: auto;
+        }
         .zoom-button {
             background-color: var(--vscode-button-background);
             color: var(--vscode-button-foreground);
