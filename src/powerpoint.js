@@ -20,7 +20,9 @@ function openDeck(bytes) {
 
 function registerPowerPoint(context) {
   const provider = new PowerPointProvider(context.extensionUri);
-  context.subscriptions.push(provider, vscode.window.registerCustomEditorProvider(viewType, provider));
+  context.subscriptions.push(provider, vscode.window.registerCustomEditorProvider(viewType, provider, {
+    webviewOptions: { retainContextWhenHidden: true }
+  }));
   context.subscriptions.push(vscode.commands.registerCommand('fileEditor.openPowerPoint', async resource => {
     const active = resource || vscode.window.tabGroups.activeTabGroup.activeTab?.input?.uri;
     const [uri] = active && /\.pptx$/i.test(active.path) ? [active] : await vscode.window.showOpenDialog({

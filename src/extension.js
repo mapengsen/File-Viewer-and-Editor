@@ -7,12 +7,14 @@ const { printDocument } = require('./print');
 const { registerPowerPoint } = require('./powerpoint');
 const { registerFileIntegrations } = require('./integrations');
 const { bindShortcutSettings } = require('./shortcut-settings');
+const { prepareRestoredTabs } = require('./startup');
 const defaultHtmlZoom = 85;
 const defaultOutlineDepth = 3;
 const outlineDepths = [6, 1, 2, 3, 4];
 const outlineDepthKey = 'htmlDesign.outlineDepth';
 
 async function activate(context) {
+  const preload = prepareRestoredTabs(vscode, context);
   context.subscriptions.push(vscode.commands.registerCommand('fileEditor.configureShortcuts', () =>
     vscode.commands.executeCommand('workbench.action.openSettings', '@id:fileEditor.shortcuts')));
   registerPowerPoint(context);
@@ -40,6 +42,7 @@ async function activate(context) {
   }));
   context.subscriptions.push({ dispose: () => panels.forEach(panel => panel.dispose()) });
   await registerFileIntegrations(context);
+  preload();
 }
 
 function openDesign(context, initialDocument, panel) {

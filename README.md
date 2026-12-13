@@ -8,6 +8,10 @@ Open, preview, and edit web pages, presentations, documents, spreadsheets, image
 
 Open files refresh automatically when another tool saves or replaces them. If you have unsaved changes, keep a copy of your edits before reloading the file from disk.
 
+### Restoring previews at startup
+
+When VS Code restores a window, File Viewer and Editor briefly switches through its restored tabs to load the previews, then returns to the original tab in each editor group. It skips unsaved tabs. Selecting another tab during loading stops the sequence. To reduce startup work and memory use, turn off `fileEditor.preloadRestoredTabs` in Settings.
+
 ## Supported files
 
 | Type | Formats and capabilities |

@@ -205,8 +205,10 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
                 config: this.getMarkdownWebviewConfig(config),
                 viewerSettings,
             })
-            this.updateCount(content)
-            this.countStatus.show()
+            if (handler.panel.active) {
+                this.updateCount(content)
+                this.countStatus.show()
+            }
         }).on("externalUpdate", e => {
             const updatedText = e.document.getText()?.replace(/\r/g, '');
             // A delayed writeback can arrive after the webview has already sent newer edits.
