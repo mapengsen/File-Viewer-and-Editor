@@ -285,13 +285,10 @@ export function getHtmlForWebview(
             height: auto;
             max-width: none;
             max-height: none;
-            cursor: zoom-in;
+            cursor: default;
         }
         #imagePreview.show-shadow {
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        }
-        .image-container img.zoomed {
-            cursor: zoom-out;
         }
         .image-toolbar {
             box-sizing: border-box;
@@ -500,10 +497,6 @@ export function getHtmlForWebview(
             object-fit: contain;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
             cursor: pointer;
-            transition: transform 0.2s ease;
-        }
-        .thumbnail-image:hover {
-            transform: scale(1.05);
         }
         .remove-exif-button {
             width: 100%;
@@ -1065,7 +1058,7 @@ export function getHtmlForWebview(
         </div>
         <div class="image-container" id="imageContainer">
             <div class="image-wrapper">
-                <img ${imageSrc} alt="Image Preview" id="imagePreview" />
+                <img ${imageSrc} alt="Image Preview" id="imagePreview" tabindex="-1" />
             </div>
         </div>
         <div class="metadata-panel" id="metadataPanel" hidden>
@@ -1284,7 +1277,6 @@ export function getHtmlForWebview(
             vscode.setState({ ...vscode.getState(), zoom: currentZoom });
             sizePreview();
             zoomLevelDisplay.textContent = Math.round(currentZoom * 100) + '%';
-            imagePreview.classList.toggle('zoomed', currentZoom !== 1);
         }
 
         updateZoom(vscode.getState()?.zoom ?? 1);
@@ -1311,15 +1303,10 @@ export function getHtmlForWebview(
             }
         });
         
-        // Click to toggle zoom
-        imagePreview.addEventListener('click', function(e) {
-            if (currentZoom === 1) {
-                updateZoom(2);
-            } else {
-                resetZoom();
-            }
-        });
-        
+        const focusPreview = () => imagePreview.focus({ preventScroll: true });
+        imagePreview.addEventListener('click', focusPreview);
+        document.querySelector('.thumbnail-image')?.addEventListener('click', focusPreview);
+
         // Keyboard shortcuts
         window.addEventListener('load', () => vscode.postMessage({ type: 'fileEditorShortcutsReady' }), { once: true });
         document.addEventListener('keydown', function(e) {
@@ -1401,17 +1388,6 @@ export function getHtmlForWebview(
                 document.body.style.userSelect = 'auto';
             }
         });
-
-        // Thumbnail click to focus image
-        const thumbnailImage = document.querySelector('.thumbnail-image');
-        if (thumbnailImage) {
-            thumbnailImage.addEventListener('click', function() {
-                imageContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                if (currentZoom === 1) {
-                    zoomIn();
-                }
-            });
-        }
 
         // Collapsible sections functionality
         function toggleSection(sectionId) {
