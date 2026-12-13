@@ -274,17 +274,17 @@ export function getHtmlForWebview(
         .image-wrapper {
             flex: 1;
             display: flex;
-            align-items: center;
-            justify-content: center;
             overflow: auto;
+            overflow-anchor: none;
             padding: 20px;
             min-height: 0;
         }
         .image-container img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-            transition: transform 0.2s ease;
+            flex: none;
+            margin: auto;
+            height: auto;
+            max-width: none;
+            max-height: none;
             cursor: zoom-in;
         }
         #imagePreview.show-shadow {
@@ -292,8 +292,6 @@ export function getHtmlForWebview(
         }
         .image-container img.zoomed {
             cursor: zoom-out;
-            max-width: none;
-            max-height: none;
         }
         .image-toolbar {
             box-sizing: border-box;
@@ -1220,6 +1218,7 @@ export function getHtmlForWebview(
         
         const imagePreview = document.getElementById('imagePreview');
         const imageContainer = document.getElementById('imageContainer');
+        const imageWrapper = document.querySelector('.image-wrapper');
         const zoomLevelDisplay = document.getElementById('zoomLevel');
         const metadataPanel = document.getElementById('metadataPanel');
         const shadowButton = document.getElementById('toggleImageShadow');
@@ -1259,18 +1258,34 @@ export function getHtmlForWebview(
             vscode.postMessage({ command: 'copyFilePath' });
         }
         
+        function sizePreview() {
+            const { naturalWidth, naturalHeight } = imagePreview;
+            if (!naturalWidth || !naturalHeight) return;
+
+            // Exclude padding, but keep the fit size independent of zoom-induced scrollbars.
+            const style = getComputedStyle(imageWrapper);
+            const width = imageWrapper.offsetWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const height = imageWrapper.offsetHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+            if (width <= 0 || height <= 0) return;
+
+            const fitScale = Math.min(width / naturalWidth, height / naturalHeight);
+            const centerX = (imageWrapper.scrollLeft + imageWrapper.clientWidth / 2) / imageWrapper.scrollWidth;
+            const centerY = (imageWrapper.scrollTop + imageWrapper.clientHeight / 2) / imageWrapper.scrollHeight;
+            imagePreview.style.width = naturalWidth * fitScale * currentZoom + 'px';
+            imageWrapper.scrollLeft = centerX * imageWrapper.scrollWidth - imageWrapper.clientWidth / 2;
+            imageWrapper.scrollTop = centerY * imageWrapper.scrollHeight - imageWrapper.clientHeight / 2;
+        }
+
+        imagePreview.addEventListener('load', sizePreview);
+        new ResizeObserver(sizePreview).observe(imageContainer);
+
         function updateZoom(newZoom) {
             currentZoom = Math.max(minZoom, Math.min(maxZoom, newZoom));
-            imagePreview.style.transform = \`scale(\${currentZoom})\`;
+            sizePreview();
             zoomLevelDisplay.textContent = Math.round(currentZoom * 100) + '%';
-            
-            if (currentZoom !== 1) {
-                imagePreview.classList.add('zoomed');
-            } else {
-                imagePreview.classList.remove('zoomed');
-            }
+            imagePreview.classList.toggle('zoomed', currentZoom !== 1);
         }
-        
+
         function zoomIn() {
             updateZoom(currentZoom + zoomStep);
         }
@@ -1281,27 +1296,6 @@ export function getHtmlForWebview(
         
         function resetZoom() {
             updateZoom(1);
-        }
-        
-        function fitToScreen() {
-            const imageWrapper = document.querySelector('.image-wrapper');
-            const wrapperRect = imageWrapper.getBoundingClientRect();
-            const imageRect = imagePreview.getBoundingClientRect();
-            
-            // Get original image dimensions (without current zoom)
-            const originalWidth = imageRect.width / currentZoom;
-            const originalHeight = imageRect.height / currentZoom;
-            
-            // Calculate available space (considering padding)
-            const availableWidth = wrapperRect.width - 40;
-            const availableHeight = wrapperRect.height - 40;
-            
-            // Calculate scale to fit
-            const scaleX = availableWidth / originalWidth;
-            const scaleY = availableHeight / originalHeight;
-            
-            // Use the smaller scale to ensure image fits completely
-            updateZoom(Math.min(scaleX, scaleY, 1));
         }
         
         // Zoom with mouse wheel
@@ -1367,7 +1361,7 @@ export function getHtmlForWebview(
             showCopyFeedback(text, clickedElement);
         }
         
-        const actions = { toggleDetails, toggleImageShadow, copyFilePath, toggleSection, zoomOut, zoomIn, resetZoom, fitToScreen, setDisplayMode,
+        const actions = { toggleDetails, toggleImageShadow, copyFilePath, toggleSection, zoomOut, zoomIn, resetZoom, fitToScreen: resetZoom, setDisplayMode,
             removeExifData, requestResize, viewJsonMetadata, closeJsonModal, copyJsonMetadata, closeResizeModal, applyResize };
         document.addEventListener('click', (event) => {
             const copy = event.target.closest('[data-copy]');
