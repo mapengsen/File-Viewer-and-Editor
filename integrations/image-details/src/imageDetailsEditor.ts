@@ -8,7 +8,8 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { randomUUID } from 'node:crypto';
+import { watchFile } from '../../../src/file-refresh.js';
+import { createHash, randomUUID } from 'node:crypto';
 import sizeOf from 'image-size';
 import ExifReader from 'exifreader';
 import { bindShortcutSettings } from '../../../src/shortcut-settings.js';
@@ -118,7 +119,7 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                 localResourceRoots: [vscode.Uri.joinPath(document.uri, '..'), assetRoot, shortcutRoot],
             };
 
-            let metadata = await this.getImageMetadata(document.uri);
+            let metadata: any;
             let writing = false;
             const converter = /\.(?:heic|heif|tiff?)$/i.test(document.uri.path)
                 ? webview.asWebviewUri(vscode.Uri.joinPath(assetRoot, 'dist', 'preview.js'))
@@ -129,6 +130,16 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                     this.getSectionStates(), this.getDisplayMode(), shortcuts, converter,
                 );
             };
+            watchFile(webviewPanel, document.uri, async (current: () => boolean) => {
+                if (writing || !metadata) return false;
+                const next = await this.getImageMetadata(document.uri);
+                if (!current() || writing || !next.fileSizeBytes) return false;
+                if (next.revision !== metadata.revision) {
+                    metadata = next;
+                    render();
+                }
+            });
+            metadata = await this.getImageMetadata(document.uri);
             render();
 
             // Handle messages from the webview
@@ -318,7 +329,7 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                 extension: path.extname(filePath),
                 created: stats.ctime ? new Date(stats.ctime).toLocaleString() : 'Unknown',
                 modified: new Date(stats.mtime).toLocaleString(),
-                revision: stats.mtime,
+                revision: stats.mtime + '-' + createHash('sha256').update(bytes).digest('hex'),
                 colorInfo: colorInfo,
                 exif: exifData
             };

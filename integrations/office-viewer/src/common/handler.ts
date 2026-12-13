@@ -3,6 +3,7 @@ import { SimpleEventEmitter } from "./simpleEventEmitter";
 import { WebviewPanel } from "vscode";
 import { Output } from "./Output";
 import { bindShortcutSettings } from '../../../../src/shortcut-settings.js';
+import { watchFile } from '../../../../src/file-refresh.js';
 
 export class Handler {
 
@@ -37,11 +38,6 @@ export class Handler {
         bindShortcutSettings(panel, uri);
         const eventEmitter = new SimpleEventEmitter();
 
-        const fileWatcher = Handler.createFileWatcher(uri);
-        fileWatcher?.onDidChange(e => {
-            eventEmitter.emit("fileChange", e)
-        })
-
         const changeDocumentSubscription = vscode.workspace.onDidChangeTextDocument(e => {
             if (e.document.uri.toString() === uri.toString() && e.contentChanges.length > 0) {
                 eventEmitter.emit("externalUpdate", e)
@@ -50,7 +46,6 @@ export class Handler {
         const handle = new Handler(panel, eventEmitter)
         panel.onDidDispose(() => {
             handle.isEnd = true;
-            fileWatcher?.dispose()
             changeDocumentSubscription.dispose()
             eventEmitter.emit("dispose")
         });
@@ -62,18 +57,19 @@ export class Handler {
         return handle;
     }
 
-    private static createFileWatcher(uri: vscode.Uri): vscode.FileSystemWatcher | undefined {
-        const folder = vscode.workspace.getWorkspaceFolder(uri);
-        if (folder) {
-            const relativePath = vscode.workspace.asRelativePath(uri, false);
-            return vscode.workspace.createFileSystemWatcher(
-                new vscode.RelativePattern(folder, relativePath)
-            );
-        }
-        if (uri.scheme === 'file') {
-            return vscode.workspace.createFileSystemWatcher(uri.fsPath);
-        }
-        return undefined;
+    // Re-run the original loader (including archive parsing) on disk changes.
+    onFileOpen(uri: vscode.Uri, load: () => Promise<void>, event = 'init') {
+        let ready = false;
+        let loading = Promise.resolve();
+        const enqueue = () => {
+            const result = loading.then(() => { if (!this.isEnd) return load(); });
+            loading = result.catch(() => {});
+            return result;
+        };
+        this.on(event, () => {
+            ready = true;
+            return enqueue();
+        });
+        watchFile(this.panel, uri, () => ready ? enqueue() : undefined);
     }
-
 }

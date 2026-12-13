@@ -1,16 +1,10 @@
 import { spawn } from 'child_process';
 import { basename, dirname, extname, isAbsolute, relative } from 'path';
 import { extensions, Uri, workspace, type Webview } from 'vscode';
-import { Handler } from '@/common/handler';
-import { isUriReadOnly } from '@/common/fileReadOnly';
 import { isWebExtensionHost } from '@/common/extensionHost';
 
 export function isVirtualUri(uri: Uri): boolean {
     return uri.scheme !== 'file';
-}
-
-function getPayloadPath(uri: Uri): string {
-    return uri.toString();
 }
 
 /** 与 markdown documentCacheId 一致，用于 webview localStorage 键前缀 */
@@ -156,45 +150,19 @@ export function bytesToPayloadBuffer(data: Uint8Array): number[] {
     return buffer;
 }
 
-export async function emitVirtualOfficeOpen(handler: Handler, uri: Uri): Promise<void> {
-    const now = Date.now();
+export async function loadOfficePayload(uri: Uri, webview: Webview, readOnly: boolean) {
+    const nonce = Date.now();
     const ext = extname(uri.fsPath);
-    const readOnly = await isUriReadOnly(uri);
-    try {
-        const data = await readUriBytes(uri);
-        const payload: Record<string, unknown> = {
-            ext,
-            path: getPayloadPath(uri),
-            fileName: basename(uri.fsPath),
-            scheme: uri.scheme,
-            documentCacheId: buildDocumentCacheId(uri),
-            readOnly,
-            nonce: now,
-        };
-        payload.buffer = bytesToPayloadBuffer(data);
-        handler.emit('open', payload);
-    } catch (error) {
-        handler.emit('open', {
-            ext,
-            path: getPayloadPath(uri),
-            fileName: basename(uri.fsPath),
-            scheme: uri.scheme,
-            documentCacheId: buildDocumentCacheId(uri),
-            readOnly,
-            error: error instanceof Error ? error.message : 'Failed to read file',
-            nonce: now,
-        });
+    const base = { ext, fileName: basename(uri.fsPath), documentCacheId: buildDocumentCacheId(uri), readOnly, nonce };
+    if (ext.toLowerCase() === '.svg') {
+        return { ...base, scheme: uri.scheme, path: uri.fsPath, content: await readUriText(uri) };
     }
-}
-
-export async function emitFileOfficeOpen(handler: Handler, uri: Uri, webview: Webview): Promise<void> {
-    const now = Date.now();
-    const readOnly = await isUriReadOnly(uri);
-    handler.emit('open', {
-        ext: extname(uri.fsPath),
-        path: webview.asWebviewUri(uri).toString(),
-        fileName: basename(uri.fsPath),
-        documentCacheId: buildDocumentCacheId(uri),
-        readOnly,
-    });
+    if (isVirtualUri(uri)) {
+        const buffer = bytesToPayloadBuffer(await readUriBytes(uri));
+        return { ...base, scheme: uri.scheme, path: uri.toString(), buffer };
+    }
+    // Keep the document cache key stable, but request fresh bytes from the webview.
+    const resource = webview.asWebviewUri(uri);
+    const query = [resource.query, 'v=' + nonce].filter(Boolean).join('&');
+    return { ...base, path: resource.with({ query }).toString() };
 }

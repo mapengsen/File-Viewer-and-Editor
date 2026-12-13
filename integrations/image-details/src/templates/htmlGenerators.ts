@@ -1281,10 +1281,13 @@ export function getHtmlForWebview(
 
         function updateZoom(newZoom) {
             currentZoom = Math.max(minZoom, Math.min(maxZoom, newZoom));
+            vscode.setState({ ...vscode.getState(), zoom: currentZoom });
             sizePreview();
             zoomLevelDisplay.textContent = Math.round(currentZoom * 100) + '%';
             imagePreview.classList.toggle('zoomed', currentZoom !== 1);
         }
+
+        updateZoom(vscode.getState()?.zoom ?? 1);
 
         function zoomIn() {
             updateZoom(currentZoom + zoomStep);

@@ -239,8 +239,8 @@ function SvgViewerInner() {
         setContent(value);
         contentRef.current = value;
         const isDirty = value !== lastSavedRef.current;
-        if (isDirty && !dirtyRef.current) {
-            handler.emit('change');
+        if (isDirty !== dirtyRef.current) {
+            handler.emit('change', isDirty);
         }
         dirtyRef.current = isDirty;
         setDirty(isDirty);

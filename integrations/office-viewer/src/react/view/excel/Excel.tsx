@@ -319,12 +319,14 @@ function ExcelViewer() {
         const container = document.getElementById('container');
         let disposeLineMarks: (() => void) | undefined;
 
-        const initSpreadsheet = async (buffer: ArrayBuffer, payload: any) => {
+        let generation = 0;
+        const initSpreadsheet = async (buffer: ArrayBuffer, payload: any, request: number) => {
             const fileReadOnly = payload.readOnly === true;
             if (payload.ext?.match(/csv/i)) {
                 csvEncodingRef.current = detectCsvEncoding(buffer);
             }
             const { sheets, maxLength, maxCols, csvDelimiter } = await loadSheets(buffer, payload.ext);
+            if (request !== generation) return;
             if (csvDelimiter) {
                 csvDelimiterRef.current = csvDelimiter;
             }
@@ -413,27 +415,24 @@ function ExcelViewer() {
             initialFormattingRef.current = buildFormattingSnapshot(spreadSheet.getData());
         };
 
-        handler.on("open", (payload) => {
+        handler.on("open", async (payload) => {
+            const request = ++generation;
             extRef.current = payload.ext ?? '';
             documentCacheIdRef.current = payload.documentCacheId ?? '';
             const fileReadOnly = payload.readOnly === true;
             readOnlyRef.current = fileReadOnly;
             setReadOnly(fileReadOnly);
-            loadOfficeBuffer(payload).then(async (buffer) => {
-                try {
-                    await initSpreadsheet(buffer, payload);
-                } catch (e) {
-                    const msg = (e as Error).message || String(e);
-                    console.error(`Failed to load Excel file: ${msg}`, e);
-                    setLoadError(msg);
-                    setLoading(false);
-                }
-            }).catch(error => {
+            setLoadError(null);
+            try {
+                const buffer = await loadOfficeBuffer(payload);
+                if (request === generation) await initSpreadsheet(buffer, payload, request);
+            } catch (error) {
+                if (request !== generation) return;
                 const msg = (error as Error).message || String(error);
-                console.error(`Failed to load Excel file: ${msg}`, error);
+                console.error('Failed to load Excel file: ' + msg, error);
                 setLoadError(msg);
                 setLoading(false);
-            });
+            }
         }).on("saveDone", () => {
         }).emit("init")
 
@@ -445,6 +444,7 @@ function ExcelViewer() {
         themeObserver.observe(document.head, { childList: true, subtree: true });
 
         return () => {
+            generation++;
             disposeLineMarks?.();
             spreadSheetRef.current = null;
             setActiveSpreadsheet(null);

@@ -18,7 +18,7 @@ export async function handleRar(uri: Uri, handler: Handler) {
     const decompressPath = handlerCommonDecompress(uri, handler);
     let archivePassword: string | undefined;
 
-    handler.on('init', async () => {
+    handler.onFileOpen(uri, async () => {
         const data = (await workspace.fs.readFile(uri)) as Buffer;
         const extractor = await createExtractorFromData({
             data: new Uint8Array(data).buffer as ArrayBuffer,

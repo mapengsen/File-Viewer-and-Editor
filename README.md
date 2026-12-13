@@ -6,6 +6,8 @@
 
 Open, preview, and edit web pages, presentations, documents, spreadsheets, images, and more in desktop VS Code and Remote SSH workspaces.
 
+Open files refresh automatically when another tool saves or replaces them. If you have unsaved changes, keep a copy of your edits before reloading the file from disk.
+
 ## Supported files
 
 | Type | Formats and capabilities |

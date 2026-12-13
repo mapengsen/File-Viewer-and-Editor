@@ -4,15 +4,11 @@ import { Handler } from "@/common/handler";
 import { isUriReadOnly } from '@/common/fileReadOnly';
 import { Uri, workspace } from 'vscode';
 import JSZip from 'jszip';
-import { emitFileOfficeOpen, emitVirtualOfficeOpen, isVirtualUri } from '@/provider/handlers/officeContent';
+import { loadOfficePayload } from '@/provider/handlers/officeContent';
+import { createHash } from 'node:crypto';
+import { watchFile } from '../../../../../src/file-refresh.js';
 
-const fileSaveTimes: Record<string, number> = {};
-const INTERNAL_SAVE_CHANGE_WINDOW_MS = 1500;
-
-export function shouldSkipFileChange(uri: Uri): boolean {
-    const lastSaveTime = fileSaveTimes[uri.toString()];
-    return !!(lastSaveTime && Date.now() - lastSaveTime < INTERNAL_SAVE_CHANGE_WINDOW_MS);
-}
+const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 function setDirty(handler: Handler, uri: Uri, dirty: boolean) {
     const panel = handler.panel;
@@ -26,28 +22,64 @@ function setDirty(handler: Handler, uri: Uri, dirty: boolean) {
 export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOpen?: boolean }) {
     const extension = extname(uri.path).toLowerCase();
     let readOnly = false;
-    const send = async () => {
-        if (shouldSkipFileChange(uri)) {
-            return;
+    let dirty = false;
+    let conflict = false;
+    let saving = false;
+    let savedHash: string | undefined;
+    let generation = 0;
+    const send = async (current?: () => boolean) => {
+        const request = ++generation;
+        try {
+            readOnly = await isUriReadOnly(uri);
+            const payload = await loadOfficePayload(uri, handler.panel.webview, readOnly);
+            if (current && (!current() || dirty || saving)) return false;
+            if (generation === request) handler.emit('open', payload);
+        } catch (error) {
+            if (current) throw error;
+            if (generation === request) handler.emit('open', {
+                path: uri.fsPath, scheme: uri.scheme, ext: extension, error: error.message,
+            });
         }
-        readOnly = await isUriReadOnly(uri);
-        if (isVirtualUri(uri)) {
-            void emitVirtualOfficeOpen(handler, uri);
-            return;
+    };
+    const write = async (target: Uri, bytes: Uint8Array) => {
+        if (target.toString() !== uri.toString()) return workspace.fs.writeFile(target, bytes);
+        if (conflict) throw new Error('The file changed on disk. Save your changes to a different file.');
+        saving = true;
+        try {
+            await workspace.fs.writeFile(target, bytes);
+            savedHash = digest(bytes);
+        } finally {
+            saving = false;
         }
-        await emitFileOfficeOpen(handler, uri, handler.panel.webview);
-    }
+    };
     const events = handler
         .on("editInVSCode", (full: boolean) => {
             const side = full ? vscode.ViewColumn.Active : vscode.ViewColumn.Beside;
             vscode.commands.executeCommand('vscode.openWith', uri, "default", side);
         })
     if (!options?.skipOpen) {
-        events.on("init", () => { void send(); }).on("fileChange", () => { void send(); })
+        events.on("init", () => send());
+        watchFile(handler.panel, uri, async (current: () => boolean) => {
+            if (saving) return false;
+            // Only ignore our own bytes. An AI edit can follow a save immediately.
+            if (savedHash && digest(await workspace.fs.readFile(uri)) === savedHash) return;
+            if (!current() || saving) return false;
+            savedHash = undefined;
+            if (dirty) {
+                if (!conflict) void vscode.window.showWarningMessage(
+                    basename(uri.fsPath) + ' changed on disk. Your unsaved edits were kept. Save a copy before reloading.'
+                );
+                conflict = true;
+                return false;
+            }
+            conflict = false;
+            return send(current);
+        });
     }
     events
-        .on("change", () => {
-            setDirty(handler, uri, true);
+        .on("change", (changed = true) => {
+            dirty = changed;
+            setDirty(handler, uri, dirty);
         })
         .on("save", async (content) => {
             let res = Array.isArray(content) ? new Uint8Array(content) : new TextEncoder().encode(content);
@@ -66,9 +98,8 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
                 ));
                 res = await zip.generateAsync({ type: 'uint8array' });
             }
-            fileSaveTimes[uri.toString()] = Date.now();
-            await workspace.fs.writeFile(uri, res)
-            fileSaveTimes[uri.toString()] = Date.now();
+            await write(uri, res);
+            dirty = false;
             setDirty(handler, uri, false);
             handler.emit("saveDone")
         })
@@ -102,9 +133,8 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             if (extension === '.xlsm' && target.toString() === uri.toString()) {
                 throw new Error('Save the edited workbook as a new .xlsx file to keep the original macros.');
             }
-            fileSaveTimes[target.toString()] = Date.now();
-            await workspace.fs.writeFile(target, res);
-            fileSaveTimes[target.toString()] = Date.now();
+            await write(target, res);
+            dirty = false;
             setDirty(handler, uri, false);
             handler.emit("saveDone");
             await vscode.commands.executeCommand('vscode.openWith', target, 'fileEditor.officeViewer');
@@ -114,8 +144,5 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             if (url) {
                 vscode.env.openExternal(vscode.Uri.parse(url));
             }
-        })
-        .on('dispose', () => {
-            delete fileSaveTimes[uri.toString()];
         })
 }

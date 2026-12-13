@@ -12,7 +12,7 @@ import { handlerCommonDecompress } from './decompressHandler';
 
 export async function handleTarGz(uri: Uri, handler: Handler, gzip = true) {
     const decompressPath = handlerCommonDecompress(uri, handler);
-    handler.on('init', async () => {
+    handler.onFileOpen(uri, async () => {
         const data = (await workspace.fs.readFile(uri)) as Buffer;
         const tarEntries = await listTarEntries(data, gzip);
         const items = tarEntries.map((entry) => ({

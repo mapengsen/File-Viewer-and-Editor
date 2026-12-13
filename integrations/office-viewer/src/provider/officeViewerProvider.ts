@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { Handler } from '../common/handler';
 import { Util } from '../common/util';
 import { handleImage, isImage } from './handlers/imageHanlder';
-import { handleSvg } from './handlers/svgHandler';
+import { watchFile } from '../../../../src/file-refresh.js';
 import { readUriText } from './handlers/officeContent';
 import { handleCommonEvent } from './compress/commonHandler';
 
@@ -44,10 +44,9 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 		let route: string;
 		const suffix = getFileSuffix(uri.fsPath);
 		const isSvg = /\.svg$/i.test(suffix);
-		handleCommonEvent(uri, handler, isSvg ? { skipOpen: true } : undefined);
+		handleCommonEvent(uri, handler, { skipOpen: isImage(suffix) || suffix === '.xhtml' });
 		if (isSvg) {
 			route = 'svg';
-			handleSvg(handler, uri);
 		} else if (isImage(suffix)) {
 			handleImage(handler, uri, webview);
 			route = 'image';
@@ -123,6 +122,7 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				<iframe id="preview-document" title="XHTML preview" sandbox="allow-same-origin" srcdoc="${escapeAttribute(source)}"></iframe>
 				<script type="module" src="${asset('line-marks.mjs')}"></script></body></html>`;
 		};
+		watchFile(panel, uri, refresh);
 		await refresh();
 		Util.listen(panel, uri, () => void refresh().catch(error => console.error(error)));
 	}

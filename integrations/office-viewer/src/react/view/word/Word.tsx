@@ -130,7 +130,9 @@ export default function Word() {
         emitSave(buffer);
     }, [emitSave]);
 
+    const loadGeneration = useRef(0);
     const loadDocument = useCallback(async (payload: WordOpenPayload) => {
+        const request = ++loadGeneration.current;
         setLoading(true);
         setError(null);
         setDocumentBuffer(undefined);
@@ -144,11 +146,11 @@ export default function Word() {
             skipCommentsAutoOpenRef.current = true;
             setCommentsSidebarOpen(false);
             const buffer = await loadOfficeBuffer(payload);
-            setDocumentBuffer(buffer);
+            if (request === loadGeneration.current) setDocumentBuffer(buffer);
         } catch (e) {
-            setError(e instanceof Error ? e.message : "Failed to load document");
+            if (request === loadGeneration.current) setError(e instanceof Error ? e.message : "Failed to load document");
         } finally {
-            setLoading(false);
+            if (request === loadGeneration.current) setLoading(false);
         }
     }, []);
 

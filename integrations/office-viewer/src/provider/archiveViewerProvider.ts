@@ -36,7 +36,7 @@ export class ArchiveViewerProvider implements vscode.CustomReadonlyEditorProvide
 
 		const handler = Handler.bind(webviewPanel, uri);
 		const suffix = getFileSuffix(uri.fsPath);
-		handleCommonEvent(uri, handler);
+		handleCommonEvent(uri, handler, { skipOpen: true });
 
 		switch (suffix) {
 			case '.zip':

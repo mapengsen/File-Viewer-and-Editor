@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const { Presentation } = require('./pptx');
 const { escapeAttribute } = require('./html');
 const { bindShortcutSettings } = require('./shortcut-settings');
+const { watchFile } = require('./file-refresh');
 
 const viewType = 'fileEditor.powerpoint';
 const backupPrefix = 'PPTX EDITOR BACKUP 1\n';
@@ -59,13 +60,25 @@ class PowerPointProvider {
       diskHash = hash(bytes);
     }
     const presentation = openDeck(bytes);
-    return { uri, presentation, diskHash, saving: Promise.resolve(), dispose() {} };
+    return { uri, presentation, diskHash, state: context.backupId ? Symbol() : null, saved: null, saving: Promise.resolve(), dispose() {} };
   }
 
   resolveCustomEditor(document, panel) {
     bindShortcutSettings(panel, document.uri);
     const view = { panel, slide: 0, thumbnails: new Set() };
     this.views.set(document, view);
+    watchFile(panel, document.uri, async current => {
+      await document.saving;
+      if (!current() || document.state !== document.saved) return false;
+      const saving = document.saving;
+      const bytes = await vscode.workspace.fs.readFile(document.uri);
+      if (!current() || saving !== document.saving || document.state !== document.saved) return false;
+      const diskHash = hash(bytes);
+      if (diskHash === document.diskHash) return;
+      document.presentation = openDeck(bytes);
+      document.diskHash = diskHash;
+      this.sendSlide(document, view, true);
+    });
     panel.webview.options = { enableScripts: true, localResourceRoots: [this.media, this.lineMarks] };
     const listener = panel.webview.onDidReceiveMessage(async message => {
       try {
@@ -129,7 +142,7 @@ class PowerPointProvider {
       } else if (current.thumbnails.has(index)) this.sendThumbnail(document, current, index);
     };
     apply(true, kind === 'text');
-    this.events.fire({
+    this.recordEdit({
       document, label: kind === 'text' ? 'Insert text box' : 'Insert shape',
       undo: () => apply(false), redo: () => apply(true)
     });
@@ -149,7 +162,7 @@ class PowerPointProvider {
       } else if (current.thumbnails.has(index)) this.sendThumbnail(document, current, index);
     };
     apply(true);
-    this.events.fire({
+    this.recordEdit({
       document, label: 'Delete PowerPoint objects', undo: () => apply(false), redo: () => apply(true)
     });
   }
@@ -181,7 +194,7 @@ class PowerPointProvider {
       else if (current.thumbnails.has(index)) this.sendThumbnail(document, current, index);
     };
     apply(false);
-    this.events.fire({
+    this.recordEdit({
       document, label: 'Format PowerPoint text', undo: () => apply(true), redo: () => apply(false)
     });
   }
@@ -204,10 +217,23 @@ class PowerPointProvider {
       if (current.slide === index) void current.panel.webview.postMessage({ type: 'values', values });
       else if (current.thumbnails.has(index)) this.sendThumbnail(document, current, index);
     };
-    this.events.fire({
+    this.recordEdit({
       document, label: 'Edit PowerPoint text',
       undo: () => apply(true), redo: () => apply(false)
     });
+  }
+
+  recordEdit({ document, label, undo, redo }) {
+    // Track undo back to a saved revision, including edits made during an async save.
+    const deck = document.presentation;
+    const previous = document.state;
+    const next = document.state = Symbol();
+    const apply = (action, state) => {
+      if (document.presentation !== deck) return;
+      action();
+      document.state = state;
+    };
+    this.events.fire({ document, label, undo: () => apply(undo, previous), redo: () => apply(redo, next) });
   }
 
   saveCustomDocument(document, token) {
@@ -219,6 +245,7 @@ class PowerPointProvider {
   }
 
   write(document, target, token, sameFile) {
+    const state = document.state;
     const bytes = document.presentation.serialize();
     const save = document.saving.then(async () => {
       const verify = async () => {
@@ -232,7 +259,10 @@ class PowerPointProvider {
         await verify();
         await vscode.workspace.fs.writeFile(target, bytes);
       }
-      if (sameFile) document.diskHash = hash(bytes);
+      if (sameFile) {
+        document.diskHash = hash(bytes);
+        document.saved = state;
+      }
     });
     document.saving = save.catch(() => {});
     return save;
@@ -243,6 +273,7 @@ class PowerPointProvider {
     const bytes = await vscode.workspace.fs.readFile(document.uri);
     document.presentation = openDeck(bytes);
     document.diskHash = hash(bytes);
+    document.state = document.saved = null;
     const view = this.views.get(document);
     if (view) this.sendSlide(document, view, true);
   }

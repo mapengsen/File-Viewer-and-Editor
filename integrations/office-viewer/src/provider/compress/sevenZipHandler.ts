@@ -33,7 +33,7 @@ export async function handleSevenZip(uri: Uri, handler: Handler) {
         handler.emit('init');
     });
 
-    handler.on('init', async () => {
+    handler.onFileOpen(uri, async () => {
         const stat = await workspace.fs.stat(uri);
 
         try {
