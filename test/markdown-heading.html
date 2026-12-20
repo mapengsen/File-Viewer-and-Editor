@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Markdown heading bold regression</title>
+<!-- Open in a browser after npm run build. Uses the same editor and serializer as the VSIX. -->
+<output id="results">Running…</output>
+<div id="editor"></div>
+<script src="../integrations/office-viewer/resource/markdown/dist/index.min.js"></script>
+<script>
+  const result = document.getElementById('results');
+  window.addEventListener('error', event => { result.textContent = event.message; });
+  const editor = new Vditor('editor', {
+    mode: 'wysiwyg',
+    cdn: '../integrations/office-viewer/resource/markdown',
+    cache: { enable: false },
+    lang: 'zh_CN',
+    toolbar: ['bold', 'headings', 'undo', 'redo'],
+    value: '示例标题',
+    after() { setTimeout(test, 0); }
+  });
+
+  function test() {
+    const body = document.querySelector('.vditor-wysiwyg .vditor-reset');
+    const click = name => document.querySelector('[data-type="' + name + '"]').click();
+    function select(node, start, end) {
+      body.focus();
+      getSelection().setBaseAndExtent(node, start, node, end);
+      body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    }
+    function expect(markdown) {
+      const actual = editor.getValue().trim();
+      if (actual !== markdown) throw new Error('Expected ' + markdown + ', got ' + actual);
+    }
+
+    select(body.querySelector('p').firstChild, 0, 4);
+    click('bold');
+    click('headings');
+    document.querySelector('[data-tag="h1"]').click();
+    expect('# **示例标题**');
+    if (getSelection().toString() !== '示例标题') throw new Error('Heading conversion lost selection');
+    click('bold');
+    expect('# 示例标题');
+    click('undo');
+    expect('# **示例标题**');
+    click('redo');
+    expect('# 示例标题');
+
+    const title = body.querySelector('h1');
+    title.normalize();
+    select(title.firstChild, 0, 4);
+    click('bold');
+    title.normalize();
+    select(title.querySelector('strong').firstChild, 1, 3);
+    click('bold');
+    expect('# **示**例标**题**');
+    click('bold');
+    expect('# **示例标题**');
+    title.normalize();
+    select(title.querySelector('strong').firstChild, 1, 1);
+    click('bold');
+    expect('# 示例标题');
+    result.textContent = 'Passed';
+  }
+</script>

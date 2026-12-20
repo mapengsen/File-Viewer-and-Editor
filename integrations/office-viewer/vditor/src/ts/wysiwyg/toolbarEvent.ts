@@ -1,3 +1,5 @@
+import {toggleHeadingBold} from "../markdown/inlineColors";
+import {hasClosestByHeadings} from "../util/hasClosestByHeadings";
 import {Constants} from "../constants";
 import {removeCurrentToolbar} from "../toolbar/setToolbar";
 import {listToggle} from "../util/fixBrowserBehavior";
@@ -89,6 +91,13 @@ export const toolbarEvent = (vditor: IVditor, actionBtn: Element, event: Event) 
     const range = getEditorRange(vditor);
 
     let commandName = actionBtn.getAttribute("data-type");
+
+    // A heading's CSS weight makes execCommand("bold") unreliable. Toggle Markdown emphasis directly.
+    if (commandName === "bold" && hasClosestByHeadings(range.commonAncestorContainer) &&
+        toggleHeadingBold(vditor, range)) {
+        highlightToolbarWYSIWYG(vditor);
+        return;
+    }
 
     // 移除
     if (actionBtn.classList.contains("vditor-menu--current")) {

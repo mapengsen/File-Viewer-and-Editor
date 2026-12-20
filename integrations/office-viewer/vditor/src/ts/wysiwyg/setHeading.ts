@@ -1,5 +1,5 @@
 import {hasClosestBlock} from "../util/hasClosest";
-import {getEditorRange, setRangeByWbr} from "../util/selection";
+import {getEditorRange, setRangeByWbr, setSelectionFocus} from "../util/selection";
 import {renderTocNow} from "../util/toc";
 import {setListHeading} from "../util/listHeading";
 
@@ -17,6 +17,20 @@ export const setHeading = (vditor: IVditor, tagName: string) => {
         blockElement = vditor.wysiwyg.element;
     }
     if (blockElement && !blockElement.classList.contains("vditor-wysiwyg__block")) {
+        // Keep the selected run available for subsequent inline formatting.
+        if (!range.collapsed && blockElement.contains(range.commonAncestorContainer) &&
+            blockElement !== vditor.wysiwyg.element && blockElement.tagName !== "BLOCKQUOTE") {
+            const {startContainer, startOffset, endContainer, endOffset} = range;
+            const heading = document.createElement(tagName);
+            heading.dataset.block = "0";
+            heading.append(...Array.from(blockElement.childNodes));
+            blockElement.replaceWith(heading);
+            range.setStart(startContainer === blockElement ? heading : startContainer, startOffset);
+            range.setEnd(endContainer === blockElement ? heading : endContainer, endOffset);
+            setSelectionFocus(range);
+            renderTocNow(vditor);
+            return;
+        }
         range.insertNode(document.createElement("wbr"));
         // Firefox 需要 trim https://github.com/Vanessa219/vditor/issues/207
         if (blockElement.innerHTML.trim() === "<wbr>") {

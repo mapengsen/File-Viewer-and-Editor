@@ -296,7 +296,7 @@ function isEditorMarker(node: Node): boolean {
     return node instanceof Element && node.matches(editorMarkers);
 }
 
-function splitInlineElement(element: HTMLElement, center: Node, keepCenter = !element.matches(inlineFormat)): Node {
+function splitInlineElement(element: HTMLElement, center: Node, keepCenter: boolean): Node {
     const siblings = Array.from(element.childNodes);
     const index = siblings.indexOf(center as ChildNode);
     const left = siblings.slice(0, index);
@@ -343,19 +343,66 @@ function releaseRed(text: Text, editor: HTMLElement) {
     }
 }
 
+const boldSelector = "strong, b";
+
+export function toggleHeadingBold(vditor: IVditor, range: Range): boolean {
+    const editor = vditor.wysiwyg.element;
+    if (range.collapsed) {
+        const {startContainer, startOffset} = range;
+        const anchor = startContainer instanceof Element ? startContainer : startContainer.parentElement;
+        const bold = anchor?.closest(boldSelector);
+        if (!bold || !editor.contains(bold)) return false;
+        recordHistoryPosition(vditor);
+        const parent = bold.parentNode;
+        const index = Array.prototype.indexOf.call(parent.childNodes, bold);
+        bold.replaceWith(...Array.from(bold.childNodes));
+        if (startContainer === bold) document.getSelection()?.setPosition(parent, index + startOffset);
+        else document.getSelection()?.setPosition(startContainer, startOffset);
+        recordHistoryChange(vditor);
+        return true;
+    }
+    const regions = selectedRegions(editor, range).filter(({text, start, end}) =>
+        text.data.slice(start, end).replace(/\u200b/g, "").trim());
+    if (!regions.length) return false;
+    if (regions.every(({text}) => text.parentElement.closest(boldSelector))) {
+        return removeInlineFormats(vditor, range, boldSelector);
+    }
+    return editSelection(vditor, range, text => {
+        if (text.parentElement.closest(boldSelector)) return;
+        // Rejoining a split run must not serialize as adjacent Markdown delimiters (****).
+        // History bookmarks can leave empty text nodes between the pieces.
+        while (text.previousSibling instanceof Text && !text.previousSibling.length) text.previousSibling.remove();
+        while (text.nextSibling instanceof Text && !text.nextSibling.length) text.nextSibling.remove();
+        const previous = text.previousSibling;
+        const next = text.nextSibling;
+        const strong = previous instanceof HTMLElement && previous.matches(boldSelector)
+            ? previous : document.createElement("strong");
+        if (!strong.parentNode) text.before(strong);
+        strong.append(text);
+        if (next instanceof HTMLElement && next.matches(boldSelector)) {
+            strong.append(...Array.from(next.childNodes));
+            next.remove();
+        }
+    }, true);
+}
+
 export function clearInlineFormatting(vditor: IVditor, range: Range): boolean {
+    return removeInlineFormats(vditor, range, inlineFormat);
+}
+
+function removeInlineFormats(vditor: IVditor, range: Range, selector: string): boolean {
     const editor = vditor[vditor.currentMode].element;
     return editSelection(vditor, range, text => {
         let outer: HTMLElement | undefined;
         for (let element = text.parentElement; element && element !== editor; element = element.parentElement) {
-            if (element.matches(inlineFormat)) outer = element;
+            if (element.matches(selector)) outer = element;
         }
         if (!outer) return;
         // Split only the inline ancestors of this text slice so the surrounding formatting survives.
         let center: Node = text;
         while (center.parentElement) {
             const parent = center.parentElement;
-            center = splitInlineElement(parent, center);
+            center = splitInlineElement(parent, center, !parent.matches(selector));
             if (parent === outer) break;
         }
     });

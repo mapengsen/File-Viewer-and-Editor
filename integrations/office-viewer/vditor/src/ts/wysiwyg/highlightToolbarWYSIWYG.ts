@@ -225,7 +225,6 @@ export const highlightToolbarWYSIWYG = (vditor: IVditor) => {
                 setCurrentToolbar(vditor.toolbar.elements, ["inline-code"]);
             }
         } else if (headingElement) {
-            disableToolbar(vditor.toolbar.elements, ["bold"]);
             setCurrentToolbar(vditor.toolbar.elements, ["headings"]);
         } else if (tableElement) {
             disableToolbar(vditor.toolbar.elements, ["table"]);
