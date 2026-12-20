@@ -285,7 +285,7 @@ export function getHtmlForWebview(
             height: auto;
             max-width: none;
             max-height: none;
-            cursor: default;
+            cursor: copy;
         }
         #imagePreview.show-shadow {
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -496,7 +496,7 @@ export function getHtmlForWebview(
             max-height: 120px;
             object-fit: contain;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-            cursor: pointer;
+            cursor: copy;
         }
         .remove-exif-button {
             width: 100%;
@@ -1303,9 +1303,12 @@ export function getHtmlForWebview(
             }
         });
         
-        const focusPreview = () => imagePreview.focus({ preventScroll: true });
-        imagePreview.addEventListener('click', focusPreview);
-        document.querySelector('.thumbnail-image')?.addEventListener('click', focusPreview);
+        function focusAndCopyPath() {
+            imagePreview.focus({ preventScroll: true });
+            copyFilePath();
+        }
+        imagePreview.addEventListener('click', focusAndCopyPath);
+        document.querySelector('.thumbnail-image')?.addEventListener('click', focusAndCopyPath);
 
         // Keyboard shortcuts
         window.addEventListener('load', () => vscode.postMessage({ type: 'fileEditorShortcutsReady' }), { once: true });

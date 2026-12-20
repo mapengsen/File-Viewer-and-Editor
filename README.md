@@ -29,7 +29,7 @@ When VS Code restores a window, File Viewer and Editor briefly switches through 
 
 Right-click a file in Explorer and select **Open With…** to choose an editor. For SVG, choose between **Image Details** and **SVG Editor**. Image Details provides zoom, metadata, EXIF, JSON, field copying, resizing, and metadata removal. Formats that support resizing or metadata removal show the corresponding buttons. These operations save a backup first.
 
-Images open with the details sidebar and image shadow hidden. Clicking the image or its thumbnail focuses the preview and keeps the current zoom and scroll position. Use the toolbar in the bottom-left corner to zoom, show details, copy the full path, or toggle the image shadow.
+Images open with the details sidebar and image shadow hidden. Click the image or its thumbnail to copy the full file path and focus the preview. The zoom level and scroll position stay the same. Use the toolbar in the bottom-left corner to zoom, show details, copy the full path, or toggle the image shadow.
 
 The Markdown editor offers source and visual modes, an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 
