@@ -298,6 +298,31 @@ export const insertBeforeBlock = (vditor: IVditor, event: KeyboardEvent, range: 
 
 export const listToggle = (vditor: IVditor, range: Range, type: string, cancel = true) => {
     const itemElement = hasClosestByMatchTag(range.startContainer, "LI");
+    if (!cancel && (type === "list" || type === "ordered-list") &&
+        vditor.currentMode === "wysiwyg" && !range.collapsed) {
+        const editor = vditor.wysiwyg.element;
+        if (editor.contains(range.commonAncestorContainer)) {
+            const selectedBlocks = Array.from(editor.children).filter((element): element is HTMLElement =>
+                element instanceof HTMLElement &&
+                element.getAttribute("data-block") === "0" &&
+                range.intersectsNode(element));
+            const paragraphs = selectedBlocks.filter((element) =>
+                element.tagName === "P" || /^H[1-6]$/.test(element.tagName));
+            if (paragraphs.length > 1 && paragraphs.length === selectedBlocks.length) {
+                const list = document.createElement(type === "ordered-list" ? "ol" : "ul");
+                list.setAttribute("data-block", "0");
+                list.setAttribute("data-marker", type === "ordered-list" ? "1." : "*");
+                paragraphs.forEach((paragraph) => {
+                    const item = document.createElement("li");
+                    item.append(...Array.from(paragraph.childNodes));
+                    list.appendChild(item);
+                });
+                paragraphs[0].before(list);
+                paragraphs.forEach((paragraph) => paragraph.remove());
+                return;
+            }
+        }
+    }
     vditor[vditor.currentMode].element.querySelectorAll("wbr").forEach((wbr) => {
         wbr.remove();
     });
