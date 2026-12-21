@@ -1040,6 +1040,8 @@ export function getHtmlForWebview(
 <body${converter ? ` data-preview-url="${imageWebviewUri}" data-preview-format="${escapeHtml(metadata.extension)}"` : ''}>
     <div class="container">
         <div class="image-toolbar">
+            <button type="button" class="zoom-button" data-action="refreshImage"
+                title="${escapeHtml(t.refreshImage)}" aria-label="${escapeHtml(t.refreshImage)}"><span aria-hidden="true">⟳</span></button>
             <button type="button" class="zoom-button" data-action="zoomOut" title="Zoom Out (Ctrl + -)">−</button>
             <div class="zoom-level" id="zoomLevel">100%</div>
             <button type="button" class="zoom-button" data-action="zoomIn" title="Zoom In (Ctrl + +)">+</button>
@@ -1250,6 +1252,10 @@ export function getHtmlForWebview(
         function copyFilePath() {
             vscode.postMessage({ command: 'copyFilePath' });
         }
+
+        function refreshImage() {
+            vscode.postMessage({ command: 'refreshImage' });
+        }
         
         function sizePreview() {
             const { naturalWidth, naturalHeight } = imagePreview;
@@ -1354,7 +1360,7 @@ export function getHtmlForWebview(
             showCopyFeedback(text, clickedElement);
         }
         
-        const actions = { toggleDetails, toggleImageShadow, copyFilePath, toggleSection, zoomOut, zoomIn, resetZoom, fitToScreen: resetZoom, setDisplayMode,
+        const actions = { toggleDetails, toggleImageShadow, copyFilePath, refreshImage, toggleSection, zoomOut, zoomIn, resetZoom, fitToScreen: resetZoom, setDisplayMode,
             removeExifData, requestResize, viewJsonMetadata, closeJsonModal, copyJsonMetadata, closeResizeModal, applyResize };
         document.addEventListener('click', (event) => {
             const copy = event.target.closest('[data-copy]');

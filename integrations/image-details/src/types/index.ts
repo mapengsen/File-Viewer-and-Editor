@@ -4,6 +4,8 @@
 
 export interface Translations {
     imageShadow: string;
+    refreshImage: string;
+    refreshImageError: string;
     imageDetails: string;
     showDetails: string;
     hideDetails: string;

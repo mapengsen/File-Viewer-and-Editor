@@ -2,6 +2,8 @@ import { Translations } from '../../types';
 
 export const en: Translations = {
     imageShadow: 'Image shadow',
+    refreshImage: 'Refresh Image',
+    refreshImageError: 'Could not refresh the image.',
     imageDetails: 'Image Details',
     showDetails: 'Show Details',
     hideDetails: 'Hide Details',

@@ -161,6 +161,16 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                             }
                             break;
                         }
+                        case 'refreshImage': {
+                            try {
+                                metadata = await this.getImageMetadata(document.uri);
+                                render();
+                            } catch (error) {
+                                const errorMsg = error instanceof Error ? error.message : String(error);
+                                void vscode.window.showErrorMessage(`${this.getTranslations().refreshImageError} ${errorMsg}`);
+                            }
+                            break;
+                        }
                         case 'toggleSection':
                             this.saveSectionState(message.sectionId, message.isExpanded);
                             break;

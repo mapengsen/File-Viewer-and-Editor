@@ -2,6 +2,8 @@ import { Translations } from '../../types';
 
 export const ptBr: Translations = {
     imageShadow: 'Sombra da imagem',
+    refreshImage: 'Atualizar imagem',
+    refreshImageError: 'Não foi possível atualizar a imagem.',
     imageDetails: 'Detalhes da Imagem',
     showDetails: 'Mostrar detalhes',
     hideDetails: 'Ocultar detalhes',

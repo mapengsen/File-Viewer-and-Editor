@@ -2,6 +2,8 @@ import { Translations } from '../../types';
 
 export const zhCn: Translations = {
     imageShadow: '图片阴影',
+    refreshImage: '刷新图片',
+    refreshImageError: '无法刷新图片。',
     imageDetails: '图像详情',
     showDetails: '显示详情',
     hideDetails: '隐藏详情',
