@@ -7,6 +7,7 @@ const { printDocument } = require('./print');
 const { registerPowerPoint } = require('./powerpoint');
 const { registerFileIntegrations } = require('./integrations');
 const { bindShortcutSettings } = require('./shortcut-settings');
+const { bindRefresh, refreshFile } = require('./file-refresh');
 const { prepareRestoredTabs } = require('./startup');
 const defaultHtmlZoom = 85;
 const defaultOutlineDepth = 3;
@@ -17,6 +18,7 @@ async function activate(context) {
   const preload = prepareRestoredTabs(vscode, context);
   context.subscriptions.push(vscode.commands.registerCommand('fileEditor.configureShortcuts', () =>
     vscode.commands.executeCommand('workbench.action.openSettings', '@id:fileEditor.shortcuts')));
+  context.subscriptions.push(vscode.commands.registerCommand('fileEditor.refresh', refreshFile));
   registerPowerPoint(context);
   context.subscriptions.push(vscode.window.registerCustomEditorProvider('fileEditor.html', {
     resolveCustomTextEditor(document, panel) {
@@ -83,6 +85,12 @@ function openDesign(context, initialDocument, panel) {
       baseUrl, documentUrl, filename, delay: config(), scrollPosition
     });
   }
+
+  bindRefresh(panel, uri, async current => {
+    const document = await documentNow();
+    if (!current() || expectedWrite) return false;
+    return sendDocument(document, 'refresh');
+  });
 
   function saveScrollPosition() {
     clearTimeout(scrollSaveTimer);

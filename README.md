@@ -6,7 +6,7 @@
 
 Open, preview, and edit web pages, presentations, documents, spreadsheets, images, and more in desktop VS Code and Remote SSH workspaces.
 
-Open files refresh automatically when another tool saves or replaces them. If you have unsaved changes, keep a copy of your edits before reloading the file from disk.
+Open files refresh automatically when another tool saves or replaces them. Click **Refresh File** (↻) in the upper-right corner of any File Viewer and Editor tab to refresh it manually. Markdown also reloads local images. Text editors use the current VS Code document. If refreshing would overwrite unsaved edits, save your work first.
 
 ### Restoring previews at startup
 

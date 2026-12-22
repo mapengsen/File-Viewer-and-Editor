@@ -40,7 +40,7 @@ await Promise.all([
     buildWebview({ root, configFile: join(root, 'vite.config.ts'), mode: 'production' }),
     bundle({
         ...nodeOptions, absWorkingDir: root, entryPoints: ['src/extension.ts'],
-        outfile: join(output, 'extension.js'), external: ['vscode', tomlFormatter, ...optionalLibraries],
+        outfile: join(output, 'extension.js'), external: ['vscode', '../../src/file-refresh.js', tomlFormatter, ...optionalLibraries],
     }),
     bundle({
         ...nodeOptions, absWorkingDir: root, minify: true,

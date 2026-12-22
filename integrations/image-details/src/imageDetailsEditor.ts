@@ -130,11 +130,13 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                     this.getSectionStates(), this.getDisplayMode(), shortcuts, converter,
                 );
             };
-            watchFile(webviewPanel, document.uri, async (current: () => boolean) => {
+            const refreshImage = watchFile(webviewPanel, document.uri, async (current: () => boolean, manual: boolean) => {
                 if (writing || !metadata) return false;
                 const next = await this.getImageMetadata(document.uri);
+                if (manual && !next.fileSizeBytes) throw new Error(this.getTranslations().refreshImageError);
                 if (!current() || writing || !next.fileSizeBytes) return false;
-                if (next.revision !== metadata.revision) {
+                if (manual || next.revision !== metadata.revision) {
+                    if (manual) next.previewRevision = Date.now();
                     metadata = next;
                     render();
                 }
@@ -161,16 +163,9 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                             }
                             break;
                         }
-                        case 'refreshImage': {
-                            try {
-                                metadata = await this.getImageMetadata(document.uri);
-                                render();
-                            } catch (error) {
-                                const errorMsg = error instanceof Error ? error.message : String(error);
-                                void vscode.window.showErrorMessage(`${this.getTranslations().refreshImageError} ${errorMsg}`);
-                            }
+                        case 'refreshImage':
+                            await refreshImage();
                             break;
-                        }
                         case 'toggleSection':
                             this.saveSectionState(message.sectionId, message.isExpanded);
                             break;

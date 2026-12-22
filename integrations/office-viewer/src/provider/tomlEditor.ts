@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { bindRefresh } from '../../../../src/file-refresh.js';
 import { Handler } from '../common/handler';
 import { ReactApp } from '../common/reactApp';
 import { getExtensionResourceRoots } from '../common/extensionResource';
@@ -27,6 +28,12 @@ export class TomlEditorProvider implements vscode.CustomTextEditorProvider {
             if (ready && event.uris.some(uri => uri.toString() === document.uri.toString())) reportProblem();
         });
         panel.onDidDispose(() => diagnosticListener.dispose());
+
+        bindRefresh(panel, document.uri, () => {
+            if (!ready || writing) return false;
+            handler.emit('tomlSnapshot', snapshot());
+            reportProblem();
+        });
 
         handler.on('init', () => {
             ready = true;

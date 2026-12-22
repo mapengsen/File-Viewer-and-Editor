@@ -69,14 +69,14 @@ class PowerPointProvider {
     bindShortcutSettings(panel, document.uri);
     const view = { panel, slide: 0, thumbnails: new Set() };
     this.views.set(document, view);
-    watchFile(panel, document.uri, async current => {
+    watchFile(panel, document.uri, async (current, manual) => {
       await document.saving;
       if (!current() || document.state !== document.saved) return false;
       const saving = document.saving;
       const bytes = await vscode.workspace.fs.readFile(document.uri);
       if (!current() || saving !== document.saving || document.state !== document.saved) return false;
       const diskHash = hash(bytes);
-      if (diskHash === document.diskHash) return;
+      if (!manual && diskHash === document.diskHash) return;
       document.presentation = openDeck(bytes);
       document.diskHash = diskHash;
       this.sendSlide(document, view, true);

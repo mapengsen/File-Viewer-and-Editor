@@ -111,14 +111,15 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 		const resource = extensionResource(this.context, 'resource');
 		const asset = (name: string) => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(resource, name)).toString());
 		webview.options = { enableScripts: true, localResourceRoots: [folder, resource] };
-		const refresh = async () => {
+		const refresh = async (current = () => true, manual = false) => {
 			const content = vscode.workspace.textDocuments.find(doc => doc.uri.toString() === uri.toString())?.getText() ?? await readUriText(uri);
+			if (!current()) return;
 			const source = Util.buildPath(content, webview, folder);
 			webview.html = `<!doctype html><html><head><meta charset="utf-8">
 				<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline' https: http:; frame-src about:; img-src ${webview.cspSource} https: http: data:; font-src ${webview.cspSource} https: http: data:; media-src ${webview.cspSource} https: http: data:;">
 				<link rel="stylesheet" href="${asset('line-marks.css')}">
 				<style>html,body{margin:0;width:100%;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style></head>
-				<body data-line-marks-file="${escapeAttribute(uri.toString())}" data-line-marks-language="${escapeAttribute(vscode.env.language)}">
+				<body data-refresh="${manual ? Date.now() : 0}" data-line-marks-file="${escapeAttribute(uri.toString())}" data-line-marks-language="${escapeAttribute(vscode.env.language)}">
 				<iframe id="preview-document" title="XHTML preview" sandbox="allow-same-origin" srcdoc="${escapeAttribute(source)}"></iframe>
 				<script type="module" src="${asset('line-marks.mjs')}"></script></body></html>`;
 		};

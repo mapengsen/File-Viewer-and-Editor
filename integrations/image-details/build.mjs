@@ -7,7 +7,7 @@ await build({
     platform: 'node',
     target: 'node18',
     outfile: 'dist/extension.js',
-    external: ['vscode'],
+    external: ['vscode', '../../src/file-refresh.js'],
 });
 
 await build({

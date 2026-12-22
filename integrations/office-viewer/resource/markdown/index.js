@@ -130,7 +130,17 @@ handler.on("open", async (md) => {
         }
       }, true);
       const { viewerSettings } = md;
-      observeMarkdownImages(document.getElementById('vditor'), workspaceBaseUrl, handler);
+      const refreshImages = observeMarkdownImages(document.getElementById('vditor'), workspaceBaseUrl, handler);
+      handler.on('refreshMarkdown', text => {
+        // An edit may still be in the webview's input debounce window.
+        if (!editor.isDirty() && !document.querySelector('.cm-editor.cm-focused')) {
+          const root = view[view.currentMode].element;
+          const top = root.scrollTop;
+          editor.setValue(text);
+          root.scrollTop = top;
+        }
+        refreshImages();
+      });
       if (viewerSettings?.enabled) {
         editor.setViewerSettingsSyncEnabled(true);
         if (viewerSettings.settings) {

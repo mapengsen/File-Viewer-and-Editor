@@ -17,6 +17,7 @@ import {
 } from '@/service/markdown/blockScroll';
 import { ViewerSettingsService } from '@/service/viewerSettingsService';
 import { parseWebviewResourceUri } from '@/common/webviewUri';
+import { bindRefresh } from '../../../../src/file-refresh.js';
 import { MarkdownDocumentSync } from '@/service/markdown/documentSync';
 import { MarkdownImageWatcher } from '@/service/markdown/imageWatcher';
 import { openLinkedFile } from '@/service/markdown/linkedFile';
@@ -192,6 +193,11 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         handler.panel.onDidDispose(() => {
             void flushDocumentSync();
             unregisterMarkdownWebview(uri);
+        });
+        bindRefresh(handler.panel, uri, () => {
+            const text = document.getText().replace(/\r/g, '');
+            if (pendingDocumentSync !== undefined || documentSync.isWriteback(text) || content.replace(/\r/g, '') !== text) return false;
+            handler.emit('refreshMarkdown', text);
         });
         handler.on("init", async () => {
             const viewerSettings = await ViewerSettingsService.loadForWebview();

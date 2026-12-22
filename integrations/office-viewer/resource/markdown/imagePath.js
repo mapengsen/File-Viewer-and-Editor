@@ -35,6 +35,7 @@ export function observeMarkdownImages(root, workspaceBaseUrl, handler) {
     if (workspaceBaseUrl) origins.add(new URL(workspaceBaseUrl).origin);
     const revisions = new Map();
     let lastSources = '';
+    let manualRevision;
     let timer;
 
     const sync = () => {
@@ -59,7 +60,7 @@ export function observeMarkdownImages(root, workspaceBaseUrl, handler) {
             }
             const key = url.origin + url.pathname;
             sources.add(key);
-            const revision = revisions.get(key);
+            const revision = revisions.get(key) ?? manualRevision;
             if (revision) {
                 url.searchParams.append('__file_editor_image_revision', revision);
                 setImageRenderSource(image, url.href);
@@ -90,6 +91,11 @@ export function observeMarkdownImages(root, workspaceBaseUrl, handler) {
         sync();
     });
     sync();
+    return () => {
+        manualRevision = String(Date.now());
+        revisions.clear();
+        sync();
+    };
 }
 
 export function restoreWorkspaceBaseUrls(markdown, workspaceBaseUrl) {

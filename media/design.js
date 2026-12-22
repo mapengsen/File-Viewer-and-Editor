@@ -699,7 +699,13 @@ function showConflict() {
 }
 
 window.addEventListener('message', ({ data: message }) => {
-  if (message.type === 'snapshot') {
+  if (message.type === 'refresh') {
+    if (conflict || inFlight || message.version < version || (readBody && readBody() !== acknowledgedBody)) {
+      status.textContent = 'Refresh paused · Finish editing first';
+      return;
+    }
+    displayDocument(message);
+  } else if (message.type === 'snapshot') {
     if (message.version <= version) return;
     if (conflict || inFlight || (readBody && readBody() !== acknowledgedBody)) showConflict();
     else displayDocument(message);

@@ -59,8 +59,9 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
         })
     if (!options?.skipOpen) {
         events.on("init", () => send());
-        watchFile(handler.panel, uri, async (current: () => boolean) => {
+        watchFile(handler.panel, uri, async (current: () => boolean, manual: boolean) => {
             if (saving) return false;
+            if (manual) return dirty ? false : send(current);
             // Only ignore our own bytes. An AI edit can follow a save immediately.
             if (savedHash && digest(await workspace.fs.readFile(uri)) === savedHash) return;
             if (!current() || saving) return false;

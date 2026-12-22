@@ -70,6 +70,6 @@ export class Handler {
             ready = true;
             return enqueue();
         });
-        watchFile(this.panel, uri, () => ready ? enqueue() : undefined);
+        watchFile(this.panel, uri, (_current: () => boolean, manual: boolean) => ready || manual ? enqueue() : undefined);
     }
 }

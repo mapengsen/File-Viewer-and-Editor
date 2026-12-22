@@ -235,7 +235,7 @@ export function getHtmlForWebview(
   // Implementation moved from imageDetailsEditor.ts
   // Convert the image URI to a webview URI
   const baseUri = webview.asWebviewUri(imageUri);
-  const imageWebviewUri = escapeHtml(baseUri.with({ query: [baseUri.query, 'v=' + metadata.revision].filter(Boolean).join('&') }).toString());
+  const imageWebviewUri = escapeHtml(baseUri.with({ query: [baseUri.query, 'v=' + (metadata.previewRevision ?? metadata.revision)].filter(Boolean).join('&') }).toString());
   const nonce = randomBytes(18).toString('base64');
   const imageSrc = converter ? '' : `src="${imageWebviewUri}"`;
   const fileExtension = String(metadata.extension).toLowerCase();
