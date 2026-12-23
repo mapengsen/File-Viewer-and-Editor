@@ -171,8 +171,33 @@ const applyRowHeight = (rows: RowMap, ri: number, excelRow: ExcelJS.Row) => {
     }
 };
 
-const readWorkbookSortStateXml = async (buffer: ArrayBuffer) => {
-    const zip = await JSZip.loadAsync(buffer);
+// ExcelJS indexes table parts by "../tables/tableN.xml" and looks them up
+// using the literal worksheet relationship target. An absolute package path
+// refers to the same part. Normalize only those links in the in-memory copy.
+const normalizeTableTargets = async (zip: JSZip, original: ArrayBuffer) => {
+    if (!zip.file(/^xl\/tables\/table\d+\.xml$/).length) return original;
+    let changed = false;
+    for (const file of zip.file(/^xl\/worksheets\/_rels\/sheet\d+\.xml\.rels$/)) {
+        const xml = await file.async('string');
+        if (!xml.includes('/xl/tables/')) continue;
+        const doc = new DOMParser().parseFromString(xml, 'application/xml');
+        let modified = false;
+        for (const rel of Array.from(doc.getElementsByTagNameNS('*', 'Relationship'))) {
+            if (!rel.getAttribute('Type')?.endsWith('/table') || rel.getAttribute('TargetMode') === 'External') continue;
+            const target = rel.getAttribute('Target');
+            if (!target || !/^\/xl\/tables\/table\d+\.xml$/.test(target) || !zip.file(target.slice(1))) continue;
+            rel.setAttribute('Target', target.replace('/xl/', '../'));
+            modified = true;
+        }
+        if (modified) {
+            zip.file(file.name, new XMLSerializer().serializeToString(doc));
+            changed = true;
+        }
+    }
+    return changed ? zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' }) : original;
+};
+
+const readWorkbookSortStateXml = async (zip: JSZip) => {
     const entries = new Map<number, ReturnType<typeof readWorksheetSortStateXml>>();
     const worksheetFiles = Object.keys(zip.files)
         .map((name) => {
@@ -313,8 +338,9 @@ const convertExcelJsWorkbook = (
 
 const loadWithExcelJs = async (buffer: ArrayBuffer): Promise<ExcelData> => {
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
-    const sortStateXmlMap = await readWorkbookSortStateXml(buffer);
+    const zip = await JSZip.loadAsync(buffer);
+    await workbook.xlsx.load(await normalizeTableTargets(zip, buffer));
+    const sortStateXmlMap = await readWorkbookSortStateXml(zip);
     return convertExcelJsWorkbook(workbook, sortStateXmlMap);
 };
 
