@@ -1249,8 +1249,8 @@ export function getHtmlForWebview(
             vscode.setState({ ...vscode.getState(), detailsVisible: visible });
         }
 
-        function copyFilePath() {
-            vscode.postMessage({ command: 'copyFilePath' });
+        function copyFilePath(silent) {
+            vscode.postMessage({ command: 'copyFilePath', silent: silent === true });
         }
 
         function refreshImage() {
@@ -1311,7 +1311,7 @@ export function getHtmlForWebview(
         
         function focusAndCopyPath() {
             imagePreview.focus({ preventScroll: true });
-            copyFilePath();
+            copyFilePath(true);
         }
         imagePreview.addEventListener('click', focusAndCopyPath);
         document.querySelector('.thumbnail-image')?.addEventListener('click', focusAndCopyPath);

@@ -157,7 +157,9 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                             const filePath = document.uri.fsPath;
                             try {
                                 await vscode.env.clipboard.writeText(filePath);
-                                void webview.postMessage({ command: 'filePathCopied', filePath });
+                                if (message.silent !== true) {
+                                    void webview.postMessage({ command: 'filePathCopied', filePath });
+                                }
                             } catch {
                                 void vscode.window.showErrorMessage(this.getTranslations().copyPathError);
                             }
