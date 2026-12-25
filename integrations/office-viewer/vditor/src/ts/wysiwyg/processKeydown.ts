@@ -297,7 +297,7 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
                     if (!focusWysiwygCodeBlock(prevBlock, vditor, false) && prevPreview) {
                         showCode(prevPreview, vditor, false);
                     }
-                    if (blockElement.innerHTML.trim().replace(Constants.ZWSP, "") === "") {
+                    if (blockElement.innerHTML.trim().replace(/<br\s*\/?>/gi, "").replace(Constants.ZWSP, "") === "") {
                         // 当前块为空且不是最后一个时，需要删除
                         blockElement.remove();
                         recordHistoryChange(vditor);

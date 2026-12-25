@@ -70,9 +70,18 @@ export const processAfterRender = (vditor: IVditor, options = {
         getHistoryMaxWaitFactor(vditor),
     );
     vditor.ir.processTimeoutId = window.setTimeout(() => {
+        vditor.ir.processTimeoutId = 0;
         recordHistory(vditor, options);
     }, wait);
 };
+
+export function flushPendingIRProcess(vditor: IVditor) {
+    if (vditor.ir?.processTimeoutId) {
+        clearTimeout(vditor.ir.processTimeoutId);
+        vditor.ir.processTimeoutId = 0;
+        recordHistory(vditor);
+    }
+}
 
 export const processHeading = (vditor: IVditor, value: string) => {
     const range = getEditorRange(vditor);

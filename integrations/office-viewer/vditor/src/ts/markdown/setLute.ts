@@ -1,3 +1,4 @@
+import {bindBlankLineRendering} from "./blankLines";
 import {bindInlineColorRendering} from "./inlineColors";
 
 export const setLute = (options: ILuteOptions) => {
@@ -27,5 +28,6 @@ export const setLute = (options: ILuteOptions) => {
         lute.SetImageLazyLoading(options.lazyLoadImage);
     }
     bindInlineColorRendering(lute);
+    bindBlankLineRendering(lute);
     return lute;
 };

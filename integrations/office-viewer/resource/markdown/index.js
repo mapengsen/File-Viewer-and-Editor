@@ -193,6 +193,11 @@ handler.on("open", async (md) => {
       if (pendingFragment) {
         editor.scrollToBlock(pendingFragment);
       }
+      const flushBeforeHide = () => editor.flushPendingInput?.();
+      window.addEventListener("pagehide", flushBeforeHide);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") flushBeforeHide();
+      });
     }
   })
   bindShortcut(handler, editor, workspaceBaseUrl);

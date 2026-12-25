@@ -1,12 +1,12 @@
 import { Constants } from "../constants";
 import { isInsideCodeBlockChrome, isInsideCodeMirror, isPlantumlRenderImage } from "../codeBlock/codeMirrorManager";
-import { processHeading } from "../ir/process";
+import { flushPendingIRProcess, processHeading } from "../ir/process";
 import { processKeydown as irProcessKeydown } from "../ir/processKeydown";
 import { getMarkdown } from "../markdown/getMarkdown";
 import { previewImage } from "../preview/image";
 import { setEditMode } from "../toolbar/EditMode";
 import { hidePanel } from "../toolbar/setToolbar";
-import { afterRenderEvent, handlerHistoryEvent } from "../wysiwyg/afterRenderEvent";
+import { afterRenderEvent, flushPendingAfterRender, handlerHistoryEvent } from "../wysiwyg/afterRenderEvent";
 import { exitLinkPopoverToElement, hideLinkPopover } from "../wysiwyg/highlightToolbarWYSIWYG";
 import { processKeydown } from "../wysiwyg/processKeydown";
 import { removeHeading, setHeading } from "../wysiwyg/setHeading";
@@ -175,6 +175,8 @@ export const blurEvent = (vditor: IVditor, editorElement: HTMLElement) => {
             vditor[vditor.currentMode].range = getEditorRange(vditor);
             saveCacheFocus(vditor);
         }
+        flushPendingAfterRender(vditor);
+        flushPendingIRProcess(vditor);
         if (vditor.options.blur) {
             vditor.options.blur(getMarkdown(vditor));
         }

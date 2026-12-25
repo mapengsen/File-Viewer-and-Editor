@@ -12,7 +12,7 @@ import { Constants, VDITOR_VERSION } from "./ts/constants";
 import { Hint } from "./ts/hint/index";
 import { IR } from "./ts/ir/index";
 import { input as irInput } from "./ts/ir/input";
-import { processAfterRender } from "./ts/ir/process";
+import { flushPendingIRProcess, processAfterRender } from "./ts/ir/process";
 import { getHTML } from "./ts/markdown/getHTML";
 import { getMarkdown } from "./ts/markdown/getMarkdown";
 import { applyInlineColor, clearInlineFormatting, getInlineColors, setRedEditing } from "./ts/markdown/inlineColors";
@@ -53,7 +53,7 @@ import {
     restoreEditorSelection,
     showFrozenSelection,
 } from "./ts/util/frozenSelection";
-import { afterRenderEvent } from "./ts/wysiwyg/afterRenderEvent";
+import { afterRenderEvent, flushPendingAfterRender } from "./ts/wysiwyg/afterRenderEvent";
 import { renderToc } from "./ts/util/toc";
 import { scrollToBlock as scrollToBlockUtil } from "./ts/util/scrollToBlock";
 import { configureHistoryDeferByDocumentLength } from "./ts/util/historySchedule";
@@ -180,6 +180,13 @@ class Vditor {
     /** 获取 Markdown 内容 */
     public getValue() {
         return getMarkdown(this.vditor);
+    }
+
+    /** 立即冲刷尚未触发的输入历史与同步回调 */
+    public flushPendingInput() {
+        if (!this.vditor) return;
+        flushPendingAfterRender(this.vditor);
+        flushPendingIRProcess(this.vditor);
     }
 
     /** 标记当前内容已保存，并禁用工具栏保存按钮 */

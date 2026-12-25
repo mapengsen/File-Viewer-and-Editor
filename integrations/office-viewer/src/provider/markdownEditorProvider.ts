@@ -158,6 +158,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
                 this.updateCount(content)
                 this.countStatus.show()
             } else {
+                void flushDocumentSync()
                 this.countStatus.hide()
             }
         });

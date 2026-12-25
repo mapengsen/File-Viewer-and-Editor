@@ -13,6 +13,7 @@ export function handlerHistoryEvent(event: KeyboardEvent, vditor: IVditor,): boo
 
     if (matchesShortcut(event, 'save', 'mod+s') || matchHotkeyNew("^x", event)) {
         clearTimeout(vditor.wysiwyg.afterRenderTimeoutId);
+        vditor.wysiwyg.afterRenderTimeoutId = 0;
         recordHistory(vditor)
     }
 
@@ -34,9 +35,18 @@ export const afterRenderEvent = (vditor: IVditor, options = {
         getHistoryMaxWaitFactor(vditor),
     );
     vditor.wysiwyg.afterRenderTimeoutId = window.setTimeout(() => {
+        vditor.wysiwyg.afterRenderTimeoutId = 0;
         recordHistory(vditor, options);
     }, wait);
 };
+
+export function flushPendingAfterRender(vditor: IVditor) {
+    if (vditor.wysiwyg?.afterRenderTimeoutId) {
+        clearTimeout(vditor.wysiwyg.afterRenderTimeoutId);
+        vditor.wysiwyg.afterRenderTimeoutId = 0;
+        recordHistory(vditor);
+    }
+}
 
 export function recordHistory(vditor: IVditor, options = { enableAddUndoStack: true, enableInput: true, }) {
     if (vditor.wysiwyg.composingLock) {
