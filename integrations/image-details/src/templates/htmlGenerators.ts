@@ -279,6 +279,14 @@ export function getHtmlForWebview(
             padding: 20px;
             min-height: 0;
         }
+        .image-wrapper.is-pannable,
+        .image-wrapper.is-pannable img {
+            cursor: grab;
+        }
+        .image-wrapper.is-dragging,
+        .image-wrapper.is-dragging img {
+            cursor: grabbing;
+        }
         .image-container img {
             flex: none;
             margin: auto;
@@ -286,6 +294,8 @@ export function getHtmlForWebview(
             max-width: none;
             max-height: none;
             cursor: copy;
+            user-select: none;
+            -webkit-user-drag: none;
         }
         #imagePreview.show-shadow {
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -1060,7 +1070,7 @@ export function getHtmlForWebview(
         </div>
         <div class="image-container" id="imageContainer">
             <div class="image-wrapper">
-                <img ${imageSrc} alt="Image Preview" id="imagePreview" tabindex="-1" />
+                <img ${imageSrc} alt="Image Preview" id="imagePreview" tabindex="-1" draggable="false" />
             </div>
         </div>
         <div class="metadata-panel" id="metadataPanel" hidden>
@@ -1257,6 +1267,13 @@ export function getHtmlForWebview(
             vscode.postMessage({ command: 'refreshImage' });
         }
         
+        function updatePannableState() {
+            const pannable =
+                imageWrapper.scrollWidth > imageWrapper.clientWidth + 1 ||
+                imageWrapper.scrollHeight > imageWrapper.clientHeight + 1;
+            imageWrapper.classList.toggle('is-pannable', pannable);
+        }
+
         function sizePreview() {
             const { naturalWidth, naturalHeight } = imagePreview;
             if (!naturalWidth || !naturalHeight) return;
@@ -1273,6 +1290,7 @@ export function getHtmlForWebview(
             imagePreview.style.width = naturalWidth * fitScale * currentZoom + 'px';
             imageWrapper.scrollLeft = centerX * imageWrapper.scrollWidth - imageWrapper.clientWidth / 2;
             imageWrapper.scrollTop = centerY * imageWrapper.scrollHeight - imageWrapper.clientHeight / 2;
+            updatePannableState();
         }
 
         imagePreview.addEventListener('load', sizePreview);
@@ -1309,12 +1327,79 @@ export function getHtmlForWebview(
             }
         });
         
+        const dragThreshold = 4;
+        let isPointerDown = false;
+        let hasDragged = false;
+        let suppressNextImageClick = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let dragStartScrollLeft = 0;
+        let dragStartScrollTop = 0;
+
+        imageWrapper.addEventListener('mousedown', function(event) {
+            if (event.button !== 0) return;
+            const rect = imageWrapper.getBoundingClientRect();
+            const onScrollbar =
+                event.clientX >= rect.left + (imageWrapper.clientLeft || 0) + imageWrapper.clientWidth ||
+                event.clientY >= rect.top + (imageWrapper.clientTop || 0) + imageWrapper.clientHeight;
+            if (onScrollbar) return;
+
+            event.preventDefault();
+            imagePreview.focus({ preventScroll: true });
+            isPointerDown = true;
+            hasDragged = false;
+            dragStartX = event.clientX;
+            dragStartY = event.clientY;
+            dragStartScrollLeft = imageWrapper.scrollLeft;
+            dragStartScrollTop = imageWrapper.scrollTop;
+        });
+
+        window.addEventListener('mousemove', function(event) {
+            if (!isPointerDown) return;
+            if (event.buttons !== undefined && (event.buttons & 1) === 0) {
+                stopImageDrag();
+                return;
+            }
+            const dx = event.clientX - dragStartX;
+            const dy = event.clientY - dragStartY;
+            if (!hasDragged && Math.hypot(dx, dy) >= dragThreshold) {
+                hasDragged = true;
+                imageWrapper.classList.add('is-dragging');
+            }
+            if (hasDragged) {
+                imageWrapper.scrollLeft = dragStartScrollLeft - dx;
+                imageWrapper.scrollTop = dragStartScrollTop - dy;
+            }
+        });
+
+        function stopImageDrag() {
+            if (!isPointerDown) return;
+            if (hasDragged) {
+                suppressNextImageClick = true;
+                setTimeout(() => { suppressNextImageClick = false; }, 0);
+            }
+            isPointerDown = false;
+            hasDragged = false;
+            imageWrapper.classList.remove('is-dragging');
+        }
+
+        window.addEventListener('mouseup', stopImageDrag);
+        window.addEventListener('blur', stopImageDrag);
+        imagePreview.addEventListener('dragstart', event => event.preventDefault());
+
         function focusAndCopyPath() {
+            if (suppressNextImageClick) {
+                suppressNextImageClick = false;
+                return;
+            }
             imagePreview.focus({ preventScroll: true });
             copyFilePath(true);
         }
         imagePreview.addEventListener('click', focusAndCopyPath);
-        document.querySelector('.thumbnail-image')?.addEventListener('click', focusAndCopyPath);
+        document.querySelector('.thumbnail-image')?.addEventListener('click', () => {
+            imagePreview.focus({ preventScroll: true });
+            copyFilePath(true);
+        });
 
         // Keyboard shortcuts
         window.addEventListener('load', () => vscode.postMessage({ type: 'fileEditorShortcutsReady' }), { once: true });

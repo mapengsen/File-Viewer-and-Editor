@@ -52,12 +52,17 @@ function makeElement(id, attrs = {}) {
     naturalHeight: 1,
     offsetWidth: 400,
     offsetHeight: 300,
+    clientLeft: 0,
+    clientTop: 0,
     clientWidth: 400,
     clientHeight: 300,
     scrollWidth: 400,
     scrollHeight: 300,
     scrollLeft: 0,
     scrollTop: 0,
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: this.offsetWidth, height: this.offsetHeight };
+    },
     classList: {
       add: name => classes.add(name),
       remove: name => classes.delete(name),
@@ -182,6 +187,9 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
   let state = {};
   const pendingMessages = [];
 
+  const windowListeners = new Map();
+  const scheduled = [];
+
   const sandbox = {
     acquireVsCodeApi: () => ({
       getState: () => state,
@@ -208,11 +216,19 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
     window: {
       addEventListener(type, fn) {
         if (type === 'message') webviewMessageHandler = fn;
+        if (!windowListeners.has(type)) windowListeners.set(type, []);
+        windowListeners.get(type).push(fn);
+      },
+      dispatchEvent(type, event = {}) {
+        for (const fn of windowListeners.get(type) || []) fn(event);
       },
     },
     getComputedStyle: () => ({ paddingLeft: '20', paddingRight: '20', paddingTop: '20', paddingBottom: '20' }),
     ResizeObserver: class { observe() {} },
-    setTimeout: fn => fn,
+    setTimeout: (fn, ms) => {
+      if (ms === 0) scheduled.push(fn);
+      return fn;
+    },
     clearTimeout: () => {},
   };
   runInNewContext(scripts[0][1], sandbox);
@@ -242,4 +258,55 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
   assert.deepEqual(postedToWebview, [{ command: 'filePathCopied', filePath: targetPath }]);
   assert.equal(elements.get('copyFeedback').classList.contains('show'), true);
   assert.match(elements.get('copyFeedback').textContent, /已复制/);
+
+  // 4. Zoomed-in pannable state and drag-to-pan left/right/up/down without triggering clipboard copy
+  imageWrapper.scrollWidth = 1200;
+  imageWrapper.scrollHeight = 900;
+  imageWrapper.scrollLeft = 300;
+  imageWrapper.scrollTop = 200;
+  elements.get('imagePreview').dispatchEvent('load');
+  assert.equal(imageWrapper.classList.contains('is-pannable'), true);
+
+  let defaultPrevented = false;
+  imageWrapper.dispatchEvent('mousedown', {
+    button: 0,
+    clientX: 250,
+    clientY: 180,
+    preventDefault() { defaultPrevented = true; },
+  });
+  assert.equal(defaultPrevented, true);
+
+  // Drag left by 120px and up by 60px -> scrollLeft increases by 120, scrollTop increases by 60
+  sandbox.window.dispatchEvent('mousemove', { clientX: 130, clientY: 120, buttons: 1 });
+  assert.equal(imageWrapper.classList.contains('is-dragging'), true);
+  assert.equal(imageWrapper.scrollLeft, 420);
+  assert.equal(imageWrapper.scrollTop, 260);
+
+  // Drag right by 50px -> scrollLeft moves back to 300 + 70 = 370
+  sandbox.window.dispatchEvent('mousemove', { clientX: 180, clientY: 120, buttons: 1 });
+  assert.equal(imageWrapper.scrollLeft, 370);
+
+  sandbox.window.dispatchEvent('mouseup', {});
+  assert.equal(imageWrapper.classList.contains('is-dragging'), false);
+
+  // Synthetic click right after drag must NOT copy path
+  const copyCountBeforePostDragClick = copied.length;
+  elements.get('imagePreview').dispatchEvent('click');
+  await Promise.all(pendingMessages.splice(0));
+  assert.equal(copied.length, copyCountBeforePostDragClick);
+  while (scheduled.length) scheduled.shift()();
+
+  // Subsequent genuine click (with tiny 2px hand jitter) still copies path silently
+  imageWrapper.dispatchEvent('mousedown', { button: 0, clientX: 100, clientY: 100, preventDefault() {} });
+  sandbox.window.dispatchEvent('mousemove', { clientX: 102, clientY: 101, buttons: 1 });
+  sandbox.window.dispatchEvent('mouseup', {});
+  elements.get('imagePreview').dispatchEvent('click');
+  await Promise.all(pendingMessages.splice(0));
+  assert.equal(copied.length, copyCountBeforePostDragClick + 1);
+
+  // Mousedown on native scrollbar region does not start custom drag
+  const prevLeft = imageWrapper.scrollLeft;
+  imageWrapper.dispatchEvent('mousedown', { button: 0, clientX: 405, clientY: 100, preventDefault() {} });
+  sandbox.window.dispatchEvent('mousemove', { clientX: 200, clientY: 100, buttons: 1 });
+  assert.equal(imageWrapper.scrollLeft, prevLeft);
 });
