@@ -19,7 +19,7 @@ export async function handleRar(uri: Uri, handler: Handler) {
     let archivePassword: string | undefined;
 
     handler.onFileOpen(uri, async () => {
-        const data = (await workspace.fs.readFile(uri)) as Buffer;
+        const data = Buffer.from(await handler.takePreloaded(uri) ?? await workspace.fs.readFile(uri));
         const extractor = await createExtractorFromData({
             data: new Uint8Array(data).buffer as ArrayBuffer,
             password: archivePassword,

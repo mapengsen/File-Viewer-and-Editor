@@ -1,14 +1,44 @@
-// VS Code restores editor headers before it creates their webviews. Resolve
-// restored text and built-in preview tabs against the same selectors as Open With.
+// VS Code only supplies a webview when a tab is shown. Warm documents and
+// file data without asking the workbench to select, replace or reveal any tab.
+const textEditors = new Set(['fileEditor.html', 'fileEditor.markdownViewer', 'fileEditor.toml']);
+const MiB = 1024 * 1024;
+const cache = new Map();
+
+function keyOf(uri) {
+  return process.platform === 'win32' && uri.scheme === 'file'
+    ? uri.fsPath.toLowerCase() : uri.toString();
+}
+
+// Single use. A subsequent refresh, save or conflict check must read the disk.
+// Wait for an in-flight read if a user switches tabs during startup.
+async function takePreloaded(uri) {
+  const key = keyOf(uri);
+  const entry = cache.get(key);
+  if (!entry || entry.claimed) return;
+  entry.claimed = true;
+  try {
+    const bytes = await entry.read;
+    if (!bytes || cache.get(key) !== entry) return;
+    const current = await entry.fs.stat(uri);
+    const { size, mtime, ctime } = entry.stat;
+    if (cache.get(key) === entry && current.size === size &&
+        current.mtime === mtime && current.ctime === ctime) return bytes;
+  } catch {
+    // Failed speculation must never prevent the normal viewer from loading.
+  } finally {
+    entry.release();
+  }
+}
+
 function editorForTab(vscode, editors, tab) {
   const input = tab?.input;
+  if (!['file', 'vscode-remote'].includes(input?.uri?.scheme)) return;
   if (input instanceof vscode.TabInputCustom) {
     if (editors.some(editor => editor.viewType === input.viewType)) return input.viewType;
     if (!['imagePreview.previewEditor', 'vscode.markdown.editor'].includes(input.viewType)) return;
   } else if (!(input instanceof vscode.TabInputText)) return;
 
   const { uri } = input;
-  if (!['file', 'vscode-remote'].includes(uri.scheme)) return;
   const name = uri.path.split('/').pop().toLowerCase();
   const matches = editors.filter(editor => editor.selector.some(({ filenamePattern }) =>
     filenamePattern.startsWith('*.') && name.endsWith(filenamePattern.slice(1).toLowerCase())));
@@ -25,106 +55,136 @@ function editorForTab(vscode, editors, tab) {
 
 function prepareRestoredTabs(vscode, context) {
   const { tabGroups } = vscode.window;
-  const enabled = () => vscode.workspace.getConfiguration('fileEditor').get('preloadRestoredTabs', true);
+  const { workspace } = vscode;
   const editors = context.extension.packageJSON.contributes.customEditors;
+  const enabled = () => workspace.getConfiguration('fileEditor').get('preloadRestoredTabs', true);
+  const folders = new Map();
+  const pending = new Map();
+  let remaining = 96 * MiB;
   let stopped = false;
   let timer;
   let listener;
+
   function stop() {
     stopped = true;
     clearTimeout(timer);
     listener?.dispose();
+    for (const entry of pending.values()) entry.release();
   }
   context.subscriptions.push({ dispose: stop });
 
-  async function run() {
-    const focused = tabGroups.activeTabGroup;
-    const first = focused.activeTab;
-    const canShow = tab => tab?.input instanceof vscode.TabInputCustom || tab?.input instanceof vscode.TabInputText;
-    if (!canShow(first)) return;
-    const all = tabGroups.all.flatMap(group => group.tabs);
-    function target(tab) {
-      if (tab.isDirty) return;
-      const type = editorForTab(vscode, editors, tab);
-      if (!type) return;
-      const replace = type !== tab.input.viewType;
-      // Reopening by resource is ambiguous if the file has a second editor.
-      if (replace && all.some(t => t !== tab && t.input?.uri?.toString() === tab.input.uri.toString())) return;
-      return { tab, type, replace };
+  // Observe replacements too, including same-size writes on coarse clocks.
+  function watch(uri, key) {
+    const parent = vscode.Uri.joinPath(uri, '..');
+    const folder = keyOf(parent);
+    let group = folders.get(folder);
+    if (!group) {
+      const watcher = workspace.createFileSystemWatcher(new vscode.RelativePattern(parent, '*'));
+      const invalidate = file => pending.get(keyOf(file))?.release();
+      watcher.onDidChange(invalidate);
+      watcher.onDidCreate(invalidate);
+      watcher.onDidDelete(invalidate);
+      group = { watcher, keys: new Set() };
+      folders.set(folder, group);
     }
-    const groups = tabGroups.all.filter(group => canShow(group.activeTab) && !group.activeTab.isDirty)
-      .map(group => ({
-        group, original: group.activeTab, column: group.viewColumn,
-        tabs: group.tabs.filter(tab => !tab.isActive).map(target).filter(Boolean),
-        active: target(group.activeTab)
-      })).filter(({ tabs, active }) => tabs.length || active?.replace)
-      .sort((a, b) => Number(a.group === focused) - Number(b.group === focused));
-
-    let expected;
-    const matches = tab => tab === expected?.tab || (expected?.replace &&
-      tab?.input?.viewType === expected.type && tab.input.uri.toString() === expected.tab.input.uri.toString());
-    listener = tabGroups.onDidChangeTabs(event => {
-      // Reopen emits an open and a close for the same URI. All other user
-      // navigation takes precedence over the preload queue.
-      if (event.opened.some(tab => !matches(tab)) ||
-          event.closed.some(tab => !expected?.replace || tab !== expected.tab) ||
-          event.changed.some(tab => tab.isActive && (!matches(tab) || tab.isDirty))) stop();
-    });
-
-    async function show(item, column, preserveFocus = true) {
-      expected = item;
-      const { tab, type, replace } = item;
-      if (replace) {
-        // openWith would create an extra tab beside an existing text editor.
-        await vscode.commands.executeCommand('reopenActiveEditorWith', type, tab.input.uri);
-      } else {
-        await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, type, {
-          viewColumn: column, preserveFocus, preview: tab.isPreview
-        });
+    group.keys.add(key);
+    return () => {
+      group.keys.delete(key);
+      if (!group.keys.size) {
+        group.watcher.dispose();
+        folders.delete(folder);
       }
+    };
+  }
+
+  function eligible(tab) {
+    return !stopped && !tab.isDirty && !tab.isActive && tabGroups.all.some(g => g.tabs.includes(tab));
+  }
+
+  async function warm({ tab, type }) {
+    if (!eligible(tab)) return;
+    const { uri } = tab.input;
+    const key = keyOf(uri);
+    const stat = await workspace.fs.stat(uri);
+    if (!eligible(tab) || !enabled() || !stat.size || stat.size > remaining) return;
+    if (textEditors.has(type)) {
+      // Reuse VS Code's live model, including its encoding and change tracking.
+      if (stat.size > 8 * MiB) return;
+      remaining -= stat.size;
+      await workspace.openTextDocument(uri);
+      return;
     }
-    const existing = tab => ({ tab, type: tab.input.viewType ?? 'default' });
-    for (const { group, original, column, tabs, active } of groups) {
-      if (stopped || group.activeTab !== original || tabGroups.activeTabGroup !== focused) return;
-      let current = original;
-      const unchanged = () => !stopped && tabGroups.all.includes(group) && group.viewColumn === column &&
-        group.tabs.includes(original) && group.activeTab === current && !current.isDirty;
-      for (const item of tabs) {
-        if (!enabled() || !unchanged()) break;
-        if (!group.tabs.includes(item.tab) || item.tab.isDirty) continue;
-        try {
-          await show(item, column);
-        } catch (error) {
-          console.warn('Unable to preload tab', error);
-        }
-        if (matches(group.activeTab)) current = group.activeTab;
+    if (stat.size > 32 * MiB) return;
+    const unwatch = watch(uri, key);
+    remaining -= stat.size;
+    const entry = {
+      fs: workspace.fs, stat,
+      release() {
+        if (pending.get(key) !== entry) return;
+        pending.delete(key);
+        if (cache.get(key) === entry) cache.delete(key);
+        unwatch();
+        remaining += stat.size;
       }
-      if (!unchanged()) return;
-      // Convert the original tab last so the selected file and tab order survive.
-      if (active?.replace && enabled()) await show(active, column);
-      else if (current !== original) await show(existing(original), column);
-      if (!stopped && group !== focused && tabGroups.activeTabGroup === group &&
-          focused.activeTab === first && tabGroups.all.includes(focused)) {
-        await show(existing(first), focused.viewColumn, false);
-      }
+    };
+    pending.set(key, entry);
+    cache.set(key, entry);
+    try {
+      entry.read = workspace.fs.readFile(uri);
+      const bytes = await entry.read;
+      if (bytes.byteLength !== stat.size) entry.release();
+    } catch {
+      entry.release();
     }
   }
 
-  // Snapshot after registration, not during activation: the tab list may
-  // still be empty when the first custom editor activates the extension.
+  function start() {
+    if (stopped || !enabled()) return;
+    const tabs = tabGroups.all.flatMap(group => group.tabs);
+    const skip = new Set(tabs.filter(t => (t.isActive || t.isDirty) && t.input?.uri)
+      .map(t => keyOf(t.input.uri)));
+    const queue = [];
+    for (const tab of tabs) {
+      const type = editorForTab(vscode, editors, tab);
+      if (!type) continue;
+      const key = keyOf(tab.input.uri);
+      if (skip.has(key)) continue;
+      skip.add(key);
+      queue.push({ tab, type });
+    }
+    if (!queue.length) return;
+    listener = tabGroups.onDidChangeTabs(({ closed, changed }) => {
+      for (const tab of [...closed, ...changed.filter(t => t.isDirty)]) {
+        if (tab.input?.uri) pending.get(keyOf(tab.input.uri))?.release();
+      }
+    });
+    // Bound speculative reads and release unused data even for never-visited tabs.
+    timer = setTimeout(stop, 5 * 60 * 1000);
+    timer.unref?.();
+    async function worker() {
+      while (!stopped && queue.length && enabled()) {
+        try {
+          await warm(queue.shift());
+        } catch {
+          // Missing or inaccessible restored files are handled on normal open.
+        }
+      }
+    }
+    return Promise.all([worker(), worker()]);
+  }
+
   return () => {
     if (stopped || !enabled()) return;
     const deadline = Date.now() + 10000;
-    const start = () => {
-      if (stopped || !enabled()) return;
-      if (!tabGroups.activeTabGroup?.activeTab && Date.now() < deadline) {
-        timer = setTimeout(start, 300);
+    const ready = () => {
+      if (!tabGroups.all.some(group => group.tabs.length) && Date.now() < deadline) {
+        timer = setTimeout(ready, 300);
         return;
       }
-      void run().catch(error => console.warn('Unable to preload restored tabs', error)).finally(stop);
+      start()?.catch(stop);
     };
-    timer = setTimeout(start, 300);
+    timer = setTimeout(ready, 300);
   };
 }
 
-module.exports = { prepareRestoredTabs };
+module.exports = { prepareRestoredTabs, takePreloaded };

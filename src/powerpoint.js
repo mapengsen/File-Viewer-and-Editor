@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const { Presentation } = require('./pptx');
 const { escapeAttribute } = require('./html');
 const { bindShortcutSettings } = require('./shortcut-settings');
-const { watchFile } = require('./file-refresh');
+const { watchFile, readPreviewFile } = require('./file-refresh');
 
 const viewType = 'fileEditor.powerpoint';
 const backupPrefix = 'PPTX EDITOR BACKUP 1\n';
@@ -58,7 +58,7 @@ class PowerPointProvider {
       diskHash = header.slice(backupPrefix.length, -1);
       bytes = backup.subarray(headerLength);
     } else {
-      bytes = await vscode.workspace.fs.readFile(uri);
+      bytes = await readPreviewFile(uri);
       diskHash = hash(bytes);
     }
     const presentation = openDeck(bytes);

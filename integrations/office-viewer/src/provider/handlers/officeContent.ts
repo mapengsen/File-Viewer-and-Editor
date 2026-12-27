@@ -1,3 +1,4 @@
+import { takePreloaded, readPreviewFile } from '../../../../../src/file-refresh.js';
 import { spawn } from 'child_process';
 import { basename, dirname, extname, isAbsolute, relative } from 'path';
 import { extensions, Uri, workspace, type Webview } from 'vscode';
@@ -134,7 +135,7 @@ export async function readUriBytes(uri: Uri): Promise<Uint8Array> {
             return workspace.fs.readFile(uri);
         }
     }
-    return workspace.fs.readFile(uri);
+    return readPreviewFile(uri);
 }
 
 export async function readUriText(uri: Uri): Promise<string> {
@@ -156,6 +157,12 @@ export async function loadOfficePayload(uri: Uri, webview: Webview, readOnly: bo
     const base = { ext, fileName: basename(uri.fsPath), documentCacheId: buildDocumentCacheId(uri), readOnly, nonce };
     if (ext.toLowerCase() === '.svg') {
         return { ...base, scheme: uri.scheme, path: uri.fsPath, content: await readUriText(uri) };
+    }
+    const cached = await takePreloaded(uri);
+    if (cached) {
+        // Send a typed array, avoiding a second webview fetch or a JSON array of bytes.
+        const path = isVirtualUri(uri) ? uri.toString() : webview.asWebviewUri(uri).toString();
+        return { ...base, path, buffer: new Uint8Array(cached) };
     }
     if (isVirtualUri(uri)) {
         const buffer = bytesToPayloadBuffer(await readUriBytes(uri));

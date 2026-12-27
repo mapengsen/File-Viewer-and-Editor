@@ -3,7 +3,7 @@ import { SimpleEventEmitter } from "./simpleEventEmitter";
 import { WebviewPanel } from "vscode";
 import { Output } from "./Output";
 import { bindShortcutSettings } from '../../../../src/shortcut-settings.js';
-import { watchFile } from '../../../../src/file-refresh.js';
+import { watchFile, takePreloaded } from '../../../../src/file-refresh.js';
 
 export class Handler {
 
@@ -55,6 +55,10 @@ export class Handler {
             eventEmitter.emit(message.type, message.content)
         })
         return handle;
+    }
+
+    takePreloaded(uri: vscode.Uri): Promise<Uint8Array | undefined> {
+        return takePreloaded(uri);
     }
 
     // Re-run the original loader (including archive parsing) on disk changes.

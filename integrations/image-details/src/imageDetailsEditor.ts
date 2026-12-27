@@ -8,7 +8,7 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { watchFile } from '../../../src/file-refresh.js';
+import { watchFile, readPreviewFile } from '../../../src/file-refresh.js';
 import { createHash, randomUUID } from 'node:crypto';
 import sizeOf from 'image-size';
 import ExifReader from 'exifreader';
@@ -280,7 +280,7 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
     private async getImageMetadata(uri: vscode.Uri): Promise<any> {
         try {
             const filePath = uri.fsPath;
-            const [stats, bytes] = await Promise.all([vscode.workspace.fs.stat(uri), vscode.workspace.fs.readFile(uri)]);
+            const [stats, bytes] = await Promise.all([vscode.workspace.fs.stat(uri), readPreviewFile(uri)]);
             const buffer = Buffer.from(bytes);
             
             let dimensions = { width: 'Unknown', height: 'Unknown', type: 'Unknown' };

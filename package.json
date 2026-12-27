@@ -2,7 +2,7 @@
   "name": "vscode-visual-html-designer",
   "displayName": "File Viewer and Editor",
   "description": "Free visual file editor for HTML, PowerPoint, Markdown, Word, spreadsheets, images, and other file formats.",
-  "version": "0.3.31",
+  "version": "0.3.32",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
@@ -115,7 +115,7 @@
             "type": "boolean",
             "default": true,
             "scope": "window",
-            "description": "At startup, briefly show each restored File Viewer and Editor tab to initialize its preview, then return to your original tab. This can increase memory use."
+            "description": "Preload supported files from restored tabs in the background without switching tabs. Large files load on demand."
           },
           "htmlDesign.syncDelay": {
             "type": "number",

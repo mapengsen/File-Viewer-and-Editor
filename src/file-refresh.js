@@ -126,4 +126,11 @@ function watchFile(panel, uri, refresh) {
   return run;
 }
 
-module.exports = { watchFile, bindRefresh, refreshFile };
+// Both integration bundles import this module from the extension host.
+const { takePreloaded } = require('./startup');
+
+async function readPreviewFile(uri) {
+  return await takePreloaded(uri) ?? vscode.workspace.fs.readFile(uri);
+}
+
+module.exports = { watchFile, bindRefresh, refreshFile, readPreviewFile, takePreloaded };

@@ -37,7 +37,8 @@ export async function handleSevenZip(uri: Uri, handler: Handler) {
         const stat = await workspace.fs.stat(uri);
 
         try {
-            const { entries, encrypted } = await listSevenZipEntries(uri.fsPath, archivePassword, filenameEncoding);
+            const cached = await handler.takePreloaded(uri);
+            const { entries, encrypted } = await listSevenZipEntries(uri.fsPath, archivePassword, filenameEncoding, cached);
             const { files, folderMap, filePaths } = buildFileTree(entries);
 
             handler.emit('encrypted', encrypted);
@@ -111,15 +112,15 @@ export async function handleSevenZip(uri: Uri, handler: Handler) {
     });
 }
 
-async function listSevenZipEntries(archivePath: string, password?: string, encoding?: string) {
+async function listSevenZipEntries(archivePath: string, password?: string, encoding?: string, cached?: Uint8Array) {
     const stdout = await runSevenZipCommand(dirname(archivePath), [
         'l',
         '-slt',
         '-ba',
         ...getSevenZipCharsetArgs(encoding),
         ...(password ? [`-p${password}`] : []),
-        basename(archivePath),
-    ], encoding);
+        cached ? '/preview.7z' : basename(archivePath),
+    ], encoding, cached);
     // 7z-wasm stdout omits the dash separators between entries, so split on each "Path = " line.
     const blocks = stdout.split(/\r?\n(?=Path = )/);
     const entries: SevenZipEntry[] = [];
@@ -199,7 +200,7 @@ async function extractSevenZipEntries(
     }
 }
 
-async function runSevenZipCommand(cwd: string, args: string[], encoding?: string) {
+async function runSevenZipCommand(cwd: string, args: string[], encoding?: string, cached?: Uint8Array) {
     const stdoutBytes: number[] = [];
     const stderrBytes: number[] = [];
     const module = await SevenZip({
@@ -215,13 +216,15 @@ async function runSevenZipCommand(cwd: string, args: string[], encoding?: string
         },
     });
 
-    const hostRoot = parse(cwd).root;
-    const mountRoot = '/nodefs';
-    const mountedCwd = toMountedPath(hostRoot, cwd);
-
-    module.FS.mkdir(mountRoot);
-    module.FS.mount(module.NODEFS, { root: hostRoot }, mountRoot);
-    module.FS.chdir(mountedCwd);
+    if (cached) {
+        // Only listing uses the snapshot. Extraction always mounts the live file.
+        module.FS.writeFile('/preview.7z', cached);
+    } else {
+        const hostRoot = parse(cwd).root;
+        module.FS.mkdir('/nodefs');
+        module.FS.mount(module.NODEFS, { root: hostRoot }, '/nodefs');
+        module.FS.chdir(toMountedPath(hostRoot, cwd));
+    }
 
     try {
         module.callMain(args);

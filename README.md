@@ -10,7 +10,7 @@ Open files refresh automatically when another tool saves or replaces them. Click
 
 ### Restoring previews at startup
 
-When VS Code restores a window, File Viewer and Editor briefly switches through its restored tabs to load the previews, then returns to the original tab in each editor group. It skips unsaved tabs. Selecting another tab during loading stops the sequence. To reduce startup work and memory use, turn off `fileEditor.preloadRestoredTabs` in Settings.
+When VS Code restores a window, the extension preloads supported files in the background. Each editor group stays on its selected tab. This works for all supported formats, including files on Remote SSH. VS Code creates each preview when you first show it and keeps it available when you switch away. Unsaved tabs are skipped. Large files and files over the startup memory budget load on demand. To disable preloading, turn off `fileEditor.preloadRestoredTabs` in Settings.
 
 ## Supported files
 

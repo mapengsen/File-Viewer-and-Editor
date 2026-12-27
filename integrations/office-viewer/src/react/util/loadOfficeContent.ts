@@ -1,6 +1,6 @@
 export interface OfficeOpenPayload {
     path?: string;
-    buffer?: number[];
+    buffer?: number[] | Uint8Array;
     error?: string;
 }
 
@@ -11,11 +11,7 @@ export function arrayBufferFromPayload(payload: OfficeOpenPayload): ArrayBuffer 
     if (!payload.buffer?.length) {
         throw new Error('Empty file content');
     }
-    const bytes = new Uint8Array(payload.buffer.length);
-    for (let i = 0; i < payload.buffer.length; i++) {
-        bytes[i] = payload.buffer[i];
-    }
-    return bytes.buffer;
+    return new Uint8Array(payload.buffer).buffer;
 }
 
 export async function loadOfficeBuffer(payload: OfficeOpenPayload): Promise<ArrayBuffer> {

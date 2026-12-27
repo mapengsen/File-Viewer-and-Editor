@@ -1,8 +1,16 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { setTimeout: wait } = require('node:timers/promises');
-const { prepareRestoredTabs } = require('../src/startup');
+const { prepareRestoredTabs, takePreloaded } = require('../src/startup');
+const manifest = require('../package.json');
 
+class Uri {
+  constructor(path, scheme = 'file') {
+    Object.assign(this, { path, fsPath: path, scheme });
+  }
+  toString() { return this.scheme + ':' + this.path; }
+  static joinPath(uri) { return new Uri('/folder', uri.scheme); }
+}
 class TabInputText {
   constructor(uri) { this.uri = uri; }
 }
@@ -10,141 +18,181 @@ class TabInputCustom {
   constructor(uri, viewType) { Object.assign(this, { uri, viewType }); }
 }
 
-function session({ enabled = true, interrupt = false, associations = {} } = {}) {
-  const calls = [];
-  const group = { tabs: [], viewColumn: 1 };
-  const split = { tabs: [], viewColumn: 2 };
-  function add(target, uri, type, dirty = false) {
+function session(t, { enabled = true, associations = {} } = {}) {
+  const calls = [], reads = [], models = [], watchers = new Set(), stats = new Map();
+  const left = { tabs: [] }, right = { tabs: [] };
+  function add(name, type, group = left, scheme) {
+    const uri = new Uri('/folder/' + name, scheme);
     const tab = {
       input: type ? new TabInputCustom(uri, type) : new TabInputText(uri),
-      get isActive() { return target.activeTab === tab; },
-      isDirty: dirty, isPreview: false
+      get isActive() { return group.activeTab === tab; }
     };
-    target.tabs.push(tab);
+    group.tabs.push(tab);
     return tab;
   }
-  const first = group.activeTab = add(group, 'file.txt');
-  add(group, 'photo.png', 'fileEditor.imageDetails.viewer');
-  add(group, 'source.txt');
-  add(group, 'foreign.md', 'other.extension');
-  add(group, 'dirty.md', 'fileEditor.markdownViewer', true);
-  const second = split.activeTab = add(split, 'slides.pptx', 'fileEditor.powerpoint');
-  add(split, 'notes.md', 'fileEditor.markdownViewer');
-  const other = add(split, 'user.txt');
-  let listener;
+  let notify;
   const tabGroups = {
-    activeTabGroup: group, all: [group, split],
-    onDidChangeTabs(fn) { listener = fn; return { dispose() { listener = undefined; } }; }
+    activeTabGroup: left, all: [left, right],
+    onDidChangeTabs(fn) { notify = fn; return { dispose() { notify = undefined; } }; }
+  };
+  const workspace = {
+    getConfiguration: () => ({ get: k => k === 'editorAssociations' ? associations : enabled }),
+    async openTextDocument(uri) { models.push(uri.path); },
+    fs: {
+      async stat(uri) {
+        return stats.get(uri.path) ?? { size: 3, ctime: 1, mtime: 2 };
+      },
+      async readFile(uri) {
+        reads.push(uri.path);
+        return new Uint8Array([1, 2, 3]);
+      }
+    },
+    createFileSystemWatcher() {
+      const watcher = {
+        onDidChange(cb) { this.change = cb; },
+        onDidCreate(cb) { this.create = cb; },
+        onDidDelete(cb) { this.delete = cb; },
+        dispose() { watchers.delete(this); }
+      };
+      watchers.add(watcher);
+      return watcher;
+    }
   };
   const vscode = {
-    window: { tabGroups }, TabInputCustom, TabInputText,
-    workspace: { getConfiguration: () => ({ get: key => key === 'editorAssociations' ? associations : enabled }) },
-    commands: { async executeCommand(command, uri, type, options) {
-      if (command === 'reopenActiveEditorWith') {
-        const resource = type;
-        const target = tabGroups.all.find(g => g.tabs.some(t => t.input.uri === resource));
-        calls.push([command, resource.path, uri, target.viewColumn]);
-        const index = target.tabs.findIndex(t => t.input.uri === resource);
-        const old = target.tabs[index];
-        const replacement = add(target, resource, uri);
-        target.tabs.pop();
-        target.tabs[index] = replacement;
-        listener?.({ opened: [replacement], closed: [], changed: [] });
-        listener?.({ opened: [], closed: [old], changed: [] });
-        tabGroups.activeTabGroup = target;
-        target.activeTab = replacement;
-        listener?.({ opened: [], closed: [], changed: [replacement] });
-        return;
-      }
-      calls.push([command, uri, type, options.viewColumn]);
-      const target = tabGroups.all[options.viewColumn - 1];
-      tabGroups.activeTabGroup = target;
-      target.activeTab = target.tabs.find(tab => tab.input.uri === uri);
-      listener?.({ changed: [target.activeTab], opened: [], closed: [] });
-      if (interrupt) {
-        target.activeTab = other;
-        listener?.({ changed: [other], opened: [], closed: [] });
-      }
-    } }
+    window: { tabGroups, showTextDocument: () => calls.push('show') },
+    workspace, TabInputCustom, TabInputText, Uri, RelativePattern: class {},
+    commands: { executeCommand: cmd => calls.push(cmd) }
   };
-  const context = { extension: { packageJSON: require('../package.json') }, subscriptions: [] };
+  const context = { extension: { packageJSON: manifest }, subscriptions: [] };
   const start = prepareRestoredTabs(vscode, context);
-  return { start, calls, group, split, first, second, other, tabGroups, context, add };
-}
-
-test('preloads restored custom tabs and restores both split selections and focus', async () => {
-  const { start, calls, group, split, first, second, tabGroups } = session();
-  start();
-  await wait(380);
-  assert.deepEqual(calls.map(call => call[1]), ['notes.md', 'slides.pptx', 'file.txt', 'photo.png', 'file.txt']);
-  assert.deepEqual(calls[0], ['vscode.openWith', 'notes.md', 'fileEditor.markdownViewer', 2]);
-  assert.equal(tabGroups.activeTabGroup, group);
-  assert.equal(group.activeTab, first);
-  assert.equal(split.activeTab, second);
-});
-
-function file(path, scheme = 'file') {
-  return { path, scheme, toString() { return scheme + ':' + path; } };
-}
-
-test('restores mixed text, built-in image and custom editors in place, including the original active tab', async () => {
-  const { start, group, add, calls, tabGroups } = session();
-  tabGroups.all = [group];
-  group.tabs = [];
-  add(group, file('/work/notes.MD', 'vscode-remote'));
-  group.activeTab = add(group, file('/work/fig1.png'), 'imagePreview.previewEditor');
-  add(group, file('/work/fig2.png'), 'fileEditor.imageDetails.viewer');
-  add(group, file('/work/plan.markdown'));
-  const before = group.tabs.map(t => t.input.uri);
-  start();
-  await wait(380);
-  assert.deepEqual(group.tabs.map(t => t.input.uri), before);
-  assert.equal(group.activeTab, group.tabs[1]);
-  assert.deepEqual(group.tabs.map(t => t.input.viewType), [
-    'fileEditor.markdownViewer', 'fileEditor.imageDetails.viewer',
-    'fileEditor.imageDetails.viewer', 'fileEditor.markdownViewer'
-  ]);
-  assert.equal(calls.filter(c => c[0] === 'reopenActiveEditorWith').length, 3);
-});
-
-test('waits for late tab restoration and respects associations, unsaved edits and existing duplicate views', async () => {
-  const { start, group, add, calls, tabGroups } = session({
-    associations: { '*.svg': 'fileEditor.svgEditor', '*.md': 'default' }
+  const dispose = () => context.subscriptions.forEach(d => d.dispose());
+  t.after(() => {
+    dispose();
+    assert.deepEqual(calls, [], 'preloading must never issue UI commands');
+    assert.equal(watchers.size, 0);
   });
-  tabGroups.all = [group];
-  group.tabs = [];
-  group.activeTab = undefined;
-  start();
-  await wait(350);
-  group.activeTab = add(group, 'source.txt');
-  add(group, file('/notes.md'));
-  add(group, file('/dirty.html'), undefined, true);
-  add(group, file('/draft.toml', 'untitled'));
-  add(group, file('/same.html'));
-  add(group, file('/same.html'), 'other.extension');
-  add(group, file('/photo.svg'), 'imagePreview.previewEditor');
-  await wait(340);
-  assert.deepEqual(calls, [
-    ['reopenActiveEditorWith', '/photo.svg', 'fileEditor.svgEditor', 1],
-    ['vscode.openWith', 'source.txt', 'default', 1]
-  ]);
+  return {
+    start, add, dispose, left, right, tabGroups, reads, models, watchers, stats, workspace,
+    change: e => notify?.({ closed: [], changed: [], ...e })
+  };
+}
+
+test('warms every contributed selector across splits without selecting or replacing any tab', async t => {
+  const s = session(t);
+  const focus = s.left.activeTab = s.add('focus.png', 'fileEditor.imageDetails.viewer');
+  const split = s.right.activeTab = s.add('notes.md', 'fileEditor.markdownViewer', s.right);
+  const expectedText = [], expectedBinary = [];
+  let n = 0;
+  for (const editor of manifest.contributes.customEditors) {
+    for (const { filenamePattern } of editor.selector) {
+      const name = 'sample' + (++n) + filenamePattern.slice(1).toUpperCase();
+      const tab = s.add(name, editor.viewType, n % 2 ? s.left : s.right, n % 2 ? 'file' : 'vscode-remote');
+      (/\.(md|markdown|toml|html?)$/i.test(name) ? expectedText : expectedBinary).push(tab.input.uri.path);
+    }
+  }
+  const original = [...s.left.tabs, ...s.right.tabs];
+  s.start();
+  await wait(430);
+  assert.deepEqual(s.models.sort(), expectedText.sort());
+  assert.deepEqual(s.reads.sort(), expectedBinary.sort());
+  assert.deepEqual([...s.left.tabs, ...s.right.tabs], original);
+  assert.equal(s.tabGroups.activeTabGroup, s.left);
+  assert.equal(s.left.activeTab, focus);
+  assert.equal(s.right.activeTab, split);
+  for (const tab of original) {
+    const uri = tab.input.uri;
+    const bytes = await takePreloaded(uri);
+    if (expectedBinary.includes(uri.path)) assert.deepEqual([...bytes], [1, 2, 3]);
+    else assert.equal(bytes, undefined);
+    assert.equal(await takePreloaded(uri), undefined, 'consume once only');
+  }
+  assert.equal(s.watchers.size, 0);
 });
 
-test('manual tab selection stops startup navigation', async () => {
-  const { start, calls, split, other } = session({ interrupt: true });
-  start();
-  await wait(380);
-  assert.equal(calls.length, 1);
-  assert.equal(split.activeTab, other);
+test('restored built-in and text tabs use the manifest and respect editor overrides', async t => {
+  const s = session(t, { associations: { '*.pdf': 'another.pdf', '*.html': 'default' } });
+  s.start();
+  await wait(330);
+  s.left.activeTab = s.add('draft.md');
+  s.left.activeTab.isDirty = true;
+  s.add('photo.PNG', 'imagePreview.previewEditor');
+  s.add('photo.PNG', 'fileEditor.imageDetails.viewer', s.right);
+  s.add('notes.md', 'vscode.markdown.editor');
+  s.add('notes.TOML');
+  s.add('backup.TAR.GZ');
+  s.add('other.md', 'other.editor');
+  s.add('edited.md').isDirty = true;
+  s.add('file.pdf');
+  s.add('source.html');
+  s.add('readme.txt');
+  s.add('rev.png', 'fileEditor.imageDetails.viewer', s.right, 'git');
+  s.add('draft.md', 'fileEditor.markdownViewer', s.right);
+  await wait(400);
+  assert.deepEqual(s.models.sort(), ['/folder/notes.TOML', '/folder/notes.md']);
+  assert.deepEqual(s.reads.sort(), ['/folder/backup.TAR.GZ', '/folder/photo.PNG']);
 });
 
-test('disabled and disposed startup queues do not open any tabs', async () => {
-  const disabled = session({ enabled: false });
-  const disposed = session();
-  disabled.start();
-  disposed.start();
-  disposed.context.subscriptions.forEach(item => item.dispose());
-  await wait(380);
-  assert.deepEqual(disabled.calls, []);
-  assert.deepEqual(disposed.calls, []);
+test('overwrites, replacements, closes and edits invalidate speculative data', async t => {
+  const s = session(t);
+  const [a, b, c, d, e] = ['a.png','b.pdf','c.rar','d.svg','e.pptx'].map(name => s.add(name));
+  s.start();
+  await wait(400);
+  assert.equal(s.watchers.size, 1);
+  s.stats.set(a.input.uri.path, { size: 3, ctime: 1, mtime: 9 });
+  const [watcher] = s.watchers;
+  watcher.create(b.input.uri);
+  watcher.delete(c.input.uri);
+  e.isDirty = true;
+  s.change({ closed: [d], changed: [e] });
+  for (const tab of [a,b,c,d,e]) assert.equal(await takePreloaded(tab.input.uri), undefined);
+  assert.equal(s.watchers.size, 0);
+});
+
+test('in-flight reads are shared and manual switches are never undone', async t => {
+  const s = session(t);
+  const other = s.add('other.jpg');
+  const next = s.add('next.jpg');
+  let complete;
+  s.workspace.fs.readFile = uri => uri === next.input.uri
+    ? new Promise(resolve => { complete = resolve; }) : Promise.resolve(new Uint8Array(3));
+  s.start();
+  await wait(400);
+  s.left.activeTab = next;
+  s.change({ changed: [next, other] });
+  const read = takePreloaded(next.input.uri);
+  complete(new Uint8Array([7, 8, 9]));
+  assert.deepEqual([...(await read)], [7, 8, 9]);
+  assert.equal(s.left.activeTab, next);
+  s.dispose();
+  assert.equal(await takePreloaded(other.input.uri), undefined);
+});
+
+test('single failures and oversized files leave other tabs usable', async t => {
+  const s = session(t);
+  s.add('huge.zip');
+  s.stats.set('/folder/huge.zip', { size: 128 * 1024 * 1024 });
+  s.add('missing.pdf');
+  const ok = s.add('ok.csv');
+  const original = s.workspace.fs.readFile;
+  s.workspace.fs.readFile = async uri => {
+    if (uri.path.endsWith('missing.pdf')) throw Error('gone');
+    return original(uri);
+  };
+  s.start();
+  await wait(400);
+  assert.deepEqual(s.reads, ['/folder/ok.csv']);
+  assert.ok(await takePreloaded(ok.input.uri));
+  assert.equal(s.watchers.size, 0);
+});
+
+test('disabled and disposed sessions skip background work', async t => {
+  for (const enabled of [false, true]) {
+    const s = session(t, { enabled });
+    s.add('test.md');
+    s.add('test.png');
+    s.start();
+    if (enabled) s.dispose();
+    await wait(370);
+    assert.deepEqual([s.models, s.reads], [[], []]);
+  }
 });

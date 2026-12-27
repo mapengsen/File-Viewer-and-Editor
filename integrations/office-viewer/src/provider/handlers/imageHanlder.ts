@@ -1,3 +1,4 @@
+import { takePreloaded } from '../../../../../src/file-refresh.js';
 import { Handler } from '@/common/handler';
 import { basename, extname } from 'path';
 import * as vscode from 'vscode';
@@ -49,7 +50,9 @@ async function loadFolderImages(uri: vscode.Uri, webview: vscode.Webview) {
         fileType === vscode.FileType.File && isImage(name));
     const current = Math.max(0, files.findIndex(([name]) => name === currentFile));
     const nonce = Date.now().toString();
+    const cached = await takePreloaded(uri);
     const images = files.map(([name]) => ({
+        ...(name === currentFile && cached ? { buffer: new Uint8Array(cached), mime: getImageMime(name) } : {}),
         src: webview.asWebviewUri(vscode.Uri.joinPath(folderPath, name))
             .with({ query: `nonce=${nonce}` }).toString(),
         title: name,

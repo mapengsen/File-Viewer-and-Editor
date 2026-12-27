@@ -23,7 +23,7 @@ export async function handleZip(uri: Uri, handler: Handler) {
     let filenameEncoding: string | undefined;
 
     handler.onFileOpen(uri, async () => {
-        const data = (await workspace.fs.readFile(uri)) as Buffer;
+        const data = Buffer.from(await handler.takePreloaded(uri) ?? await workspace.fs.readFile(uri));
         const opened = await ZipArchive.open(data);
         let { files, folderMap, fileMap } = opened;
         const { archive, encrypted, encoding } = opened;
