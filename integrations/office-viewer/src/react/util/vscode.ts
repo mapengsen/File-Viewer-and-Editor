@@ -76,9 +76,9 @@ const getVscodeEvent = () => {
                         : { type: 'fileEditorShortcutsReady' });
                     queueMicrotask(() => {
                         for (const msg of initialMessages) {
-                            if (msg && events[msg.type]) {
-                                receive({ data: msg });
-                            }
+                            // Match regular host delivery, including views such as
+                            // TOML that subscribe directly to window messages.
+                            if (msg) window.dispatchEvent(new MessageEvent('message', { data: msg }));
                         }
                     });
                     return;

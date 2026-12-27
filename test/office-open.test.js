@@ -84,3 +84,30 @@ test('an inline gallery skips the duplicate listing and keeps automatic refresh 
   await listeners.images();
   assert.equal(reads, 2);
 });
+
+test('embedded TOML snapshots reach the window listener exactly once, then reload asks the host', async () => {
+  const initialMessages = [
+    { type: 'tomlSnapshot', content: { text: '[model]', reset: true, version: 1 } },
+    { type: 'tomlProblem', content: { version: 1 } },
+  ];
+  const result = buildSync({
+    entryPoints: [join(office, 'src/react/util/vscode.ts')],
+    platform: 'browser', format: 'cjs', bundle: true, write: false,
+  });
+  const module = {}, sent = [], received = [];
+  const window = new EventTarget();
+  window.acquireVsCodeApi = () => ({ postMessage: message => sent.push(message.type) });
+  window.addEventListener('message', e => received.push(e.data));
+  runInNewContext(result.outputFiles[0].text, {
+    module, window, MessageEvent, queueMicrotask, navigator: { userAgent: '' },
+    document: { getElementById: id => id === 'office-configs'
+      ? { getAttribute: () => JSON.stringify({ initialMessages }) } : null },
+  });
+  module.exports.handler.emit('init');
+  await Promise.resolve();
+  assert.deepEqual(JSON.parse(JSON.stringify(received)), initialMessages);
+  module.exports.handler.emit('init');
+  await Promise.resolve();
+  assert.equal(received.length, 2);
+  assert.deepEqual(sent, ['fileEditorShortcutsReady', 'init']);
+});
