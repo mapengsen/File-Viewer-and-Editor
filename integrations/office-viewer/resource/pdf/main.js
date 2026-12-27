@@ -508,6 +508,17 @@
         PDFViewerApplication.eventBus.off('documentloaded', optsOnLoad)
       }
       PDFViewerApplication.eventBus.on('documentloaded', optsOnLoad)
+      const initialEl = document.getElementById('pdf-initial-payload');
+      const initialRaw = initialEl && initialEl.textContent ? initialEl.textContent.trim() : '';
+      if (initialRaw && initialRaw !== '{{initialOpenPayload}}') {
+        initialEl.remove();
+        try {
+          openPdfDocument(JSON.parse(initialRaw));
+          return;
+        } catch (e) {
+          // fall back to init IPC
+        }
+      }
       vscodeEvent.emit('init')
     })
   }, { once: true });

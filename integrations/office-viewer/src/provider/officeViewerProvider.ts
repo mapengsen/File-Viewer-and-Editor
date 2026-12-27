@@ -44,11 +44,13 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 		let route: string;
 		const suffix = getFileSuffix(uri.fsPath);
 		const isSvg = /\.svg$/i.test(suffix);
-		handleCommonEvent(uri, handler, { skipOpen: isImage(suffix) || suffix === '.xhtml' });
+		const skipCommonOpen = isImage(suffix) || suffix === '.xhtml';
+		const common = handleCommonEvent(uri, handler, { skipOpen: skipCommonOpen });
+		let imageControl: ReturnType<typeof handleImage> | undefined;
 		if (isSvg) {
 			route = 'svg';
 		} else if (isImage(suffix)) {
-			handleImage(handler, uri, webview);
+			imageControl = handleImage(handler, uri, webview);
 			route = 'image';
 		}
 		switch (suffix) {
@@ -74,7 +76,7 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				route = 'font';
 				break;
 			case '.pdf':
-				return this.loadPdfViewer(webview, uri);
+				return this.loadPdfViewer(webview, uri, common.prepareInitialInlinePayload);
 			case '.epub':
 				route = 'epub';
 				break;
@@ -97,13 +99,39 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				vscode.commands.executeCommand('vscode.openWith', uri, 'default');
 		}
 
-		if (route) return ReactApp.view(webview, { route, documentCacheId: uri.toString() });
+		if (route) {
+			if (imageControl) {
+				return imageControl.prepareInitialInlineImages().then((imagesPayload) =>
+					ReactApp.view(webview, {
+						route,
+						documentCacheId: uri.toString(),
+						...(imagesPayload ? { initialMessages: [{ type: 'images', content: imagesPayload }] } : {}),
+					}),
+				);
+			}
+			if (!skipCommonOpen) {
+				return common.prepareInitialInlinePayload().then((openPayload) =>
+					ReactApp.view(webview, {
+						route,
+						documentCacheId: uri.toString(),
+						...(openPayload ? { initialMessages: [{ type: 'open', content: openPayload }] } : {}),
+					}),
+				);
+			}
+			return ReactApp.view(webview, { route, documentCacheId: uri.toString() });
+		}
 	}
 
-	private async loadPdfViewer(webview: vscode.Webview, uri: vscode.Uri) {
-		const html = await readExtensionText(this.context, 'resource', 'pdf', 'viewer.html');
-		webview.html = html.replace('{{baseUrl}}', this.getBaseUrl(webview, 'pdf'))
+	private async loadPdfViewer(webview: vscode.Webview, uri: vscode.Uri, prepareInlinePayload: () => Promise<unknown>) {
+		const [html, initialPayload] = await Promise.all([
+			readExtensionText(this.context, 'resource', 'pdf', 'viewer.html'),
+			prepareInlinePayload(),
+		]);
+		const rendered = html.replace('{{baseUrl}}', this.getBaseUrl(webview, 'pdf'))
 			.replace('{{lineMarksFile}}', () => escapeAttribute(uri.toString()));
+		webview.html = initialPayload !== undefined
+			? rendered.replace('{{initialOpenPayload}}', () => escapeJsonForScript(JSON.stringify(initialPayload)))
+			: rendered;
 	}
 
 	private async loadXhtml(panel: vscode.WebviewPanel, uri: vscode.Uri, folder: vscode.Uri) {
@@ -138,4 +166,13 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 
 function escapeAttribute(value: string) {
 	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeJsonForScript(json: string) {
+	return json
+		.replace(/&/g, '\\u0026')
+		.replace(/</g, '\\u003c')
+		.replace(/>/g, '\\u003e')
+		.replace(/\u2028/g, '\\u2028')
+		.replace(/\u2029/g, '\\u2029');
 }

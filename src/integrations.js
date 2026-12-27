@@ -15,10 +15,12 @@ function integrationContext(context, name) {
 }
 
 async function registerFileIntegrations(context) {
-  const office = require('../integrations/office-viewer/out/extension');
   const images = require('../integrations/image-details/dist/extension');
-  images.activate(integrationContext(context, 'image-details'));
-  await office.activate(integrationContext(context, 'office-viewer'));
+  const office = require('../integrations/office-viewer/out/extension');
+  await Promise.all([
+    Promise.resolve(images.activate(integrationContext(context, 'image-details'))),
+    office.activate(integrationContext(context, 'office-viewer'))
+  ]);
 }
 
 module.exports = { registerFileIntegrations };

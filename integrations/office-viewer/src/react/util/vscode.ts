@@ -1,4 +1,5 @@
 import { matchesShortcut } from '../../../resource/shortcuts.mjs';
+import { getConfigs } from './vscodeConfig';
 export { matchesShortcut };
 
 const vscode = window['acquireVsCodeApi']?.();
@@ -50,6 +51,8 @@ window.addEventListener('keydown', e => {
     }
 }, isMac ? true : undefined)
 
+let initialMessagesConsumed = false;
+
 const getVscodeEvent = () => {
     return {
         on(event: string, data) {
@@ -57,6 +60,20 @@ const getVscodeEvent = () => {
             return this;
         },
         emit(event: string, data?: any) {
+            if (event === 'init' && !initialMessagesConsumed) {
+                const initialMessages = getConfigs()?.initialMessages;
+                if (Array.isArray(initialMessages) && initialMessages.length > 0) {
+                    initialMessagesConsumed = true;
+                    queueMicrotask(() => {
+                        for (const msg of initialMessages) {
+                            if (msg && events[msg.type]) {
+                                events[msg.type](msg.content);
+                            }
+                        }
+                    });
+                    return;
+                }
+            }
             postMessage({ type: event, content: data })
         }
     }

@@ -25,7 +25,9 @@ export const recordHistory = (vditor: IVditor, options = {
     if (vditor.ir.composingLock) {
         return;
     }
-    const text = getMarkdown(vditor);
+    const useCache = Boolean(vditor.options.cache.enable && accessLocalStorage());
+    const needsMarkdown = Boolean(options.enableInput || vditor.options.counter.enable || useCache);
+    const text = needsMarkdown ? getMarkdown(vditor) : "";
     if (options.enableInput) {
         fireContentInput(vditor, text);
     }
@@ -34,7 +36,7 @@ export const recordHistory = (vditor: IVditor, options = {
         vditor.counter.render(vditor, text);
     }
 
-    if (vditor.options.cache.enable && accessLocalStorage()) {
+    if (useCache) {
         localStorage.setItem(vditor.options.cache.id, text);
         saveCacheFocus(vditor);
         if (vditor.options.cache.after) {

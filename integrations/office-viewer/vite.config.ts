@@ -19,6 +19,7 @@ export default defineConfig({
   base: '',
   build: {
     outDir: 'out/webview',
+    manifest: 'manifest.json',
     chunkSizeWarningLimit: 2048,
   }
 })

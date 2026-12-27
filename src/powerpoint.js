@@ -10,6 +10,15 @@ const viewType = 'fileEditor.powerpoint';
 const backupPrefix = 'PPTX EDITOR BACKUP 1\n';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
+function escapeJsonForScript(json) {
+  return json
+    .replace(/&/g, '\\u0026')
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 function openDeck(bytes) {
   try {
     return new Presentation(bytes);
@@ -120,7 +129,10 @@ class PowerPointProvider {
       listener.dispose();
       this.views.delete(document);
     });
-    panel.webview.html = webviewHtml(panel.webview, this.media, this.lineMarks, document.uri.toString());
+    const deck = document.presentation;
+    view.slide = Math.min(view.slide, Math.max(0, deck.slides.length - 1));
+    const initialRender = { slide: deck.slide(view.slide) || null, resetThumbnails: true };
+    panel.webview.html = webviewHtml(panel.webview, this.media, this.lineMarks, document.uri.toString(), initialRender);
   }
 
   sendSlide(document, view, resetThumbnails = false, selection) {
@@ -313,7 +325,7 @@ async function replaceFile(filename, bytes, verify) {
   }
 }
 
-function webviewHtml(webview, media, lineMarks, documentKey) {
+function webviewHtml(webview, media, lineMarks, documentKey, initialRender) {
   const nonce = randomBytes(18).toString('base64');
   const asset = name => webview.asWebviewUri(vscode.Uri.joinPath(media, name)).toString();
   const lineAsset = name => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(lineMarks, name)).toString());
@@ -369,7 +381,10 @@ function webviewHtml(webview, media, lineMarks, documentKey) {
     '<button id="zoom-out" aria-label="Zoom out" title="Zoom out" type="button">−</button>',
     '<input id="zoom-slider" aria-label="Zoom percentage" type="range" min="10" max="400" value="100">',
     '<button id="zoom-in" aria-label="Zoom in" title="Zoom in" type="button">+</button></footer>',
-    '<script nonce="' + nonce + '" src="' + asset('powerpoint-inline.js') + '"></script>',
+    ...(initialRender
+      ? ['<script id="pptx-initial-render" type="application/json" nonce="' + nonce + '">' + escapeJsonForScript(JSON.stringify(initialRender)) + '</script>']
+      : []),
+    '<script nonce="' + nonce + '" defer src="' + asset('powerpoint-inline.js') + '"></script>',
     '<script type="module" nonce="' + nonce + '" src="' + asset('powerpoint.js') + '"></script>',
     '<script type="module" nonce="' + nonce + '" src="' + lineAsset('line-marks.mjs') + '"></script></body></html>'
   ].join('\n');

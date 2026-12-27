@@ -3,11 +3,16 @@ import { getFileSuffix } from '@/common/fileSuffix';
 import { Handler } from '@/common/handler';
 import { getExtensionResourceRoots } from '@/common/extensionResource';
 import { handleCommonEvent } from '@/provider/compress/commonHandler';
-import { handleZip } from '@/provider/compress/zipHandler';
-import { handleRar } from '@/provider/compress/rarHandler';
-import { handleTarGz } from '@/provider/compress/tarHandler';
-import { handleSevenZip } from '@/provider/compress/sevenZipHandler';
 import * as vscode from 'vscode';
+
+type ArchiveHandlersModule = typeof import('./compress/archiveHandlers');
+let archiveHandlersCache: ArchiveHandlersModule | undefined;
+function getArchiveHandlers(): ArchiveHandlersModule {
+	if (!archiveHandlersCache) {
+		archiveHandlersCache = require('./archiveHandlers.js') as ArchiveHandlersModule;
+	}
+	return archiveHandlersCache;
+}
 
 /**
  * Desktop-only archive preview (zip, 7z, rar, tar, etc.).
@@ -44,19 +49,19 @@ export class ArchiveViewerProvider implements vscode.CustomReadonlyEditorProvide
 			case '.apk':
 			case '.vsix':
 			case '.crx':
-				void handleZip(uri, handler);
+				void getArchiveHandlers().handleZip(uri, handler);
 				break;
 			case '.7z':
-				void handleSevenZip(uri, handler);
+				void getArchiveHandlers().handleSevenZip(uri, handler);
 				break;
 			case '.rar':
-				void handleRar(uri, handler);
+				void getArchiveHandlers().handleRar(uri, handler);
 				break;
 			case '.tar.gz':
-				void handleTarGz(uri, handler, true);
+				void getArchiveHandlers().handleTarGz(uri, handler, true);
 				break;
 			case '.tar':
-				void handleTarGz(uri, handler, false);
+				void getArchiveHandlers().handleTarGz(uri, handler, false);
 				break;
 			default:
 				vscode.commands.executeCommand('vscode.openWith', uri, 'default');

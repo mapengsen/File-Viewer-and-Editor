@@ -33,11 +33,11 @@ See https://github.com/adobe-type-tools/cmap-resources
   <link rel="stylesheet" href="viewer_adjust.css">
   <link rel="stylesheet" href="../line-marks.css">
   <link rel="resource" type="application/l10n" href="locale/locale.properties">
-  <script src="../lib/vscode.js"></script>
-  <script src="pdf.worker.js"></script>
-  <script src="pdf.js"></script>
-  <script src="viewer.js"></script>
-  <script src="main.js"></script>
+  <script defer src="../lib/vscode.js"></script>
+  <script defer src="pdf.worker.js"></script>
+  <script defer src="pdf.js"></script>
+  <script defer src="viewer.js"></script>
+  <script defer src="main.js"></script>
   <script type="module" src="../line-marks.mjs"></script>
 </head>
 
@@ -472,6 +472,7 @@ See https://github.com/adobe-type-tools/cmap-resources
 
   </div> <!-- outerContainer -->
   <div id="printContainer"></div>
+  <script id="pdf-initial-payload" type="application/json">{{initialOpenPayload}}</script>
 </body>
 
 </html>

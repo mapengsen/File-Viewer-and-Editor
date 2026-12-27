@@ -2,6 +2,7 @@ import "./assets/less/index.less";
 import * as adapterRender from "./ts/markdown/adapterRender";
 import { codeRender } from "./ts/markdown/codeRender";
 import { codeMirrorPreviewRender } from "./ts/codeBlock/codeMirrorPreviewRender";
+import { setCodeMirrorCdn } from "./ts/codeBlock/cmRuntimeBridge";
 import { deactivateCodeMirrorsInScope, renderCodeBlocks } from "./ts/codeBlock/codeMirrorManager";
 import { mathRender } from "./ts/markdown/mathRender";
 import { mermaidRender } from "./ts/markdown/mermaidRender";
@@ -94,7 +95,7 @@ class Vditor {
     public vditor: IVditor;
     private aiDialog: AIDialog | null = null;
     private aiSelectionRange: Range | null = null;
-    private aiReviewPanel: AIReviewPanel = new AIReviewPanel();
+    private aiReviewPanel: AIReviewPanel | null = null;
     private aiReplaceAll = false;
 
     /**
@@ -525,7 +526,7 @@ class Vditor {
             this.enable();
             hideFrozenSelection(this.vditor);
             this.aiSelectionRange = null;
-            this.aiReviewPanel.close();
+            this.aiReviewPanel?.close();
             if (restoreSelection && hadSelection) {
                 restoreEditorSelection(this.vditor, range);
             } else if (restoreSelection) {
@@ -535,6 +536,7 @@ class Vditor {
                 this.vditor.options.ai?.onCancelPolish?.();
             }
         };
+        this.aiReviewPanel ??= new AIReviewPanel();
         this.aiReviewPanel.open(
             markdown,
             {
@@ -556,12 +558,12 @@ class Vditor {
 
     /** 流式接收 AI chunk，实时更新 diff 审阅面板 */
     public streamAIChunk(chunk: string) {
-        this.aiReviewPanel.stream(chunk);
+        this.aiReviewPanel?.stream(chunk);
     }
 
     /** AI 流结束，启用 Accept 按钮 */
     public endAIStream() {
-        this.aiReviewPanel.endStream();
+        this.aiReviewPanel?.endStream();
     }
 
     /** 接收 AI 润色结果：退出 loading 状态，将 markdown 并入正文 */
@@ -616,6 +618,7 @@ class Vditor {
     }
 
     private init(id: HTMLElement, mergedOptions: IOptions) {
+        setCodeMirrorCdn(mergedOptions.cdn);
         this.vditor = {
             currentMode: mergedOptions.mode,
             element: id,

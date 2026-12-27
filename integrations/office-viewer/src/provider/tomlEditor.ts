@@ -17,12 +17,15 @@ export class TomlEditorProvider implements vscode.CustomTextEditorProvider {
         let writing = false;
 
         const snapshot = () => ({ text: normalizeEol(document.getText()), version: document.version });
-        const reportProblem = () => {
+        const buildProblemPayload = () => {
             const issue = vscode.languages.getDiagnostics(document.uri).find(diagnostic => diagnostic.source === 'TOML');
-            handler.emit('tomlProblem', {
+            return {
                 version: document.version,
                 issue: issue && { line: issue.range.start.line + 1, column: issue.range.start.character + 1, message: issue.message },
-            });
+            };
+        };
+        const reportProblem = () => {
+            handler.emit('tomlProblem', buildProblemPayload());
         };
         const diagnosticListener = vscode.languages.onDidChangeDiagnostics(event => {
             if (ready && event.uris.some(uri => uri.toString() === document.uri.toString())) reportProblem();
@@ -84,6 +87,14 @@ export class TomlEditorProvider implements vscode.CustomTextEditorProvider {
             }
         });
 
-        return ReactApp.view(panel.webview, { route: 'toml', documentCacheId: document.uri.toString() });
+        ready = true;
+        return ReactApp.view(panel.webview, {
+            route: 'toml',
+            documentCacheId: document.uri.toString(),
+            initialMessages: [
+                { type: 'tomlSnapshot', content: { ...snapshot(), reset: true } },
+                { type: 'tomlProblem', content: buildProblemPayload() },
+            ],
+        });
     }
 }

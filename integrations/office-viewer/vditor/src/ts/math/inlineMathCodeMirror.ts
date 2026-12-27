@@ -1,7 +1,7 @@
 import { EditorView, keymap } from "@codemirror/view";
 import { Compartment } from "@codemirror/state";
-import { latex } from "codemirror-lang-latex";
 
+import { loadCodeMirrorHighlightLanguage } from "../codeBlock/codeBlockHighlightLanguages";
 import { stopHandledCodeMirrorKeymap, vditorCodeMirrorSetup } from "../codeBlock/codeMirrorSetup";
 import { Constants } from "../constants";
 import { mathRender } from "../markdown/mathRender";
@@ -301,8 +301,6 @@ export const enterInlineMathEdit = (vditor: IVditor, fromEl: HTMLElement, focusA
         vditor,
     };
 
-    const latexSupport = latex({ enableAutocomplete: true, enableLinting: false });
-
     const view = new EditorView({
         doc: getCodeText(codeEl),
         parent: host,
@@ -358,7 +356,7 @@ export const enterInlineMathEdit = (vditor: IVditor, fromEl: HTMLElement, focusA
                     },
                 },
             ])),
-            languageCompartment.of(latexSupport),
+            languageCompartment.of([]),
             EditorView.domEventHandlers(inlineMathDomEventHandlers(containerEl, binding)),
             EditorView.updateListener.of((update) => {
                 if (binding.updating || !update.docChanged) {
@@ -374,6 +372,13 @@ export const enterInlineMathEdit = (vditor: IVditor, fromEl: HTMLElement, focusA
 
     binding.view = view;
     bindings.set(containerEl, binding);
+    loadCodeMirrorHighlightLanguage("latex").then((lang) => {
+        if (lang && bindings.get(containerEl)?.view === view) {
+            view.dispatch({
+                effects: languageCompartment.reconfigure(lang),
+            });
+        }
+    });
 
     focusInlineMathView(view);
     const pos = focusAtStart ? 0 : view.state.doc.length;

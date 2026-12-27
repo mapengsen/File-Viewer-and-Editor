@@ -865,4 +865,16 @@ window.addEventListener('message', ({ data }) => {
 });
 
 refreshToolbar();
-vscode.postMessage({ type: 'ready' });
+const initialRenderEl = get('pptx-initial-render');
+if (initialRenderEl) {
+  const raw = initialRenderEl.textContent;
+  initialRenderEl.remove();
+  try {
+    const initial = JSON.parse(raw);
+    display(initial.slide, initial.resetThumbnails, initial.selection);
+  } catch {
+    vscode.postMessage({ type: 'ready' });
+  }
+} else {
+  vscode.postMessage({ type: 'ready' });
+}

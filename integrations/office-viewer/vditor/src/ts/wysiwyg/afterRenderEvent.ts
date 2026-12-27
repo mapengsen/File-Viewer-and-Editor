@@ -56,8 +56,11 @@ export function recordHistory(vditor: IVditor, options = { enableAddUndoStack: t
     const debug = vditor.options.debugger;
     const totalStart = debug ? performance.now() : 0;
 
+    const useCache = Boolean(vditor.options.cache.enable && accessLocalStorage());
+    const needsMarkdown = Boolean(options.enableInput || vditor.options.counter.enable || useCache);
+
     let stepStart = debug ? performance.now() : 0;
-    const text = getMarkdown(vditor);
+    const text = needsMarkdown ? getMarkdown(vditor) : "";
     const getMarkdownMs = debug ? performance.now() - stepStart : 0;
 
     stepStart = debug ? performance.now() : 0;
@@ -71,7 +74,7 @@ export function recordHistory(vditor: IVditor, options = { enableAddUndoStack: t
         vditor.counter.render(vditor, text);
     }
 
-    if (vditor.options.cache.enable && accessLocalStorage()) {
+    if (useCache) {
         localStorage.setItem(vditor.options.cache.id, text);
         saveCacheFocus(vditor);
         if (vditor.options.cache.after) {

@@ -208,8 +208,9 @@ function paragraphFields(paragraph) {
 function unpack(bytes) {
   if (bytes.length > 100 * MiB) throw new Error('This PowerPoint file exceeds 100 MB.');
   const names = new Set();
+  const deferred = [];
   let total = 0;
-  return unzipSync(bytes, {
+  const entries = unzipSync(bytes, {
     filter({ name, originalSize }) {
       if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..') ||
           ['__proto__', 'constructor', 'prototype'].includes(name) || names.has(name)) {
@@ -220,9 +221,26 @@ function unpack(bytes) {
       if (names.size > 20000 || total > 384 * MiB || (/\.(xml|rels)$/i.test(name) && originalSize > 24 * MiB)) {
         throw new Error('This PowerPoint package is too large to edit safely.');
       }
-      return true;
+      if (/\.(xml|rels)$/i.test(name)) return true;
+      deferred.push(name);
+      return false;
     }
   });
+  for (const name of deferred) {
+    Object.defineProperty(entries, name, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const value = unzipSync(bytes, { filter: file => file.name === name })[name];
+        Object.defineProperty(entries, name, { value, writable: true, enumerable: true, configurable: true });
+        return value;
+      },
+      set(value) {
+        Object.defineProperty(entries, name, { value, writable: true, enumerable: true, configurable: true });
+      }
+    });
+  }
+  return entries;
 }
 
 class Presentation {
@@ -250,6 +268,7 @@ class Presentation {
     });
     this.documents = new Map();
     this.sharedParts = new Map();
+    this.imageDataUrls = new Map();
     this.fields = new Map();
     this.edits = new Map();
     this.styles = new Map();
@@ -290,7 +309,12 @@ class Presentation {
       if (!data || !mime || data.length > (thumbnail ? 48 * 1024 : 5 * MiB) ||
           imageBytes + data.length > (thumbnail ? 96 * 1024 : 12 * MiB)) return undefined;
       imageBytes += data.length;
-      return 'data:' + mime + ';base64,' + Buffer.from(data).toString('base64');
+      let dataUrl = this.imageDataUrls.get(imagePart);
+      if (!dataUrl) {
+        dataUrl = 'data:' + mime + ';base64,' + Buffer.from(data).toString('base64');
+        this.imageDataUrls.set(imagePart, dataUrl);
+      }
+      return dataUrl;
     };
     return {
       index, count: this.slides.length, width: this.width, height: this.height, background: color,

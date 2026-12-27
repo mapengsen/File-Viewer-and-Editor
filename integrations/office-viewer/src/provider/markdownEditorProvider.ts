@@ -43,6 +43,31 @@ const MARKDOWN_SYNC_CONFIG_KEYS = [
 
 type MarkdownSyncConfigKey = typeof MARKDOWN_SYNC_CONFIG_KEYS[number];
 
+const VSCODE_TO_VDITOR_LANG = new Map<string, string>([
+    ['en', 'en_US'],
+    ['zh-cn', 'zh_CN'],
+    ['zh-tw', 'zh_TW'],
+    ['ja', 'ja_JP'],
+    ['ko', 'ko_KR'],
+    ['ru', 'ru_RU'],
+]);
+
+function resolveVditorLanguage(vscodeLanguage?: string): string {
+    if (!vscodeLanguage) {
+        return 'en_US';
+    }
+    return VSCODE_TO_VDITOR_LANG.get(vscodeLanguage.toLowerCase()) ?? 'en_US';
+}
+
+function escapeJsonForScript(json: string): string {
+    return json
+        .replace(/&/g, '\\u0026')
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+}
+
 /**
  * support view and edit office files.
  */
@@ -200,22 +225,31 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             if (pendingDocumentSync !== undefined || documentSync.isWriteback(text) || content.replace(/\r/g, '') !== text) return false;
             handler.emit('refreshMarkdown', text);
         });
-        handler.on("init", async () => {
-            const viewerSettings = await ViewerSettingsService.loadForWebview();
+        const buildOpenPayload = (viewerSettings: { enabled: boolean; settings?: unknown }) => {
             const workspaceUri = this.getWorkspaceUriByFileUtil(uri);
-            handler.emit("open", {
-                content, rootPath,
+            return {
+                content,
+                rootPath,
                 workspaceBaseUrl: workspaceUri ? webview.asWebviewUri(workspaceUri).toString().replace(/\?.+$/, '') : '',
                 documentCacheId: `${uri.scheme}:${uri.toString()}`,
                 pendingFragment: consumePendingBlockScroll(uri),
                 shouldRestoreFocus: config.get<boolean>("restoreViewState", false),
                 config: this.getMarkdownWebviewConfig(config),
                 viewerSettings,
-            })
+            };
+        };
+        const showActiveCount = () => {
             if (handler.panel.active) {
-                this.updateCount(content)
-                this.countStatus.show()
+                this.updateCount(content);
+                this.countStatus.show();
             }
+        };
+        handler.on("ready", () => {
+            showActiveCount();
+        }).on("init", async () => {
+            const viewerSettings = await ViewerSettingsService.loadForWebview();
+            handler.emit("open", buildOpenPayload(viewerSettings));
+            showActiveCount();
         }).on("externalUpdate", e => {
             const updatedText = e.document.getText()?.replace(/\r/g, '');
             // A delayed writeback can arrive after the webview has already sent newer edits.
@@ -325,10 +359,21 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const basePath = Global.getConfig('workspacePathAsImageBasePath') ?
             vscode.Uri.file(getWorkspacePath(folderPath)) : folderPath;
         const baseUrl = webview.asWebviewUri(basePath).toString().replace(/\?.+$/, '').replace('https://git', 'https://file');
-        const indexHtml = await readExtensionText(this.context, 'resource', 'markdown', 'index.html');
-        webview.html = Util.buildPath(
-            indexHtml.replace("{{baseUrl}}", baseUrl), webview, contextUri
+        const vditorLang = resolveVditorLanguage(vscode.env.language);
+        const [indexHtml, viewerSettings] = await Promise.all([
+            readExtensionText(this.context, 'resource', 'markdown', 'index.html'),
+            ViewerSettingsService.loadForWebview(),
+        ]);
+        const initialOpenJson = escapeJsonForScript(JSON.stringify(buildOpenPayload(viewerSettings)));
+        const htmlWithPaths = Util.buildPath(
+            indexHtml
+                .replace("{{baseUrl}}", baseUrl)
+                .replace(/\{\{vditorLang\}\}/g, vditorLang),
+            webview,
+            contextUri,
         );
+        webview.html = htmlWithPaths.replace("{{initialOpenPayload}}", () => initialOpenJson);
+        showActiveCount();
     }
 
     private getMarkdownWebviewConfig(configuration: vscode.WorkspaceConfiguration) {

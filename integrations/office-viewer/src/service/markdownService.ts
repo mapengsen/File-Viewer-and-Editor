@@ -8,7 +8,6 @@ import { homedir } from 'os';
 import path, { dirname, extname, isAbsolute, join, parse } from 'path';
 import * as vscode from 'vscode';
 import { Holder } from './markdown/holder';
-import { convertMd } from "./markdown/markdown-pdf";
 import { Global, i18n } from "@/common/global";
 
 export type ExportType = 'pdf' | 'html' | 'docx';
@@ -33,6 +32,7 @@ export class MarkdownService {
             if (type != 'html') { // html导出速度快, 无需等待
                 vscode.window.showInformationMessage(i18n('ext.markdown.exportStart', type))
             }
+            const { convertMd } = require('./markdownExport.js') as typeof import('./markdown/markdown-pdf');
             await convertMd({ markdownFilePath: uri.fsPath, config: this.getConfig(option) })
             vscode.window.showInformationMessage(i18n('ext.markdown.exportSuccess', type))
         } catch (error) {

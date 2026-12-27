@@ -2,6 +2,7 @@ import './polyfills/buffer';
 import ReactDOM from 'react-dom/client';
 import './util/vscode.js';
 import { getConfigs } from './util/vscodeConfig.ts';
+import { prefetchOfficeBuffer } from './util/loadOfficeContent.ts';
 import { initI18n, $t } from './i18n/i18nConfig.ts';
 import './main.css'
 import '../../resource/line-marks.css';
@@ -24,6 +25,13 @@ const TomlEditor = lazy(() => import('./view/toml/TomlEditor.tsx'))
 
 document.getElementById('_defaultStyles')?.parentNode?.removeChild(document.getElementById('_defaultStyles'))
 const configs = getConfigs();
+if (Array.isArray(configs?.initialMessages)) {
+  for (const msg of configs.initialMessages) {
+    if (msg?.type === 'open') {
+      prefetchOfficeBuffer(msg.content);
+    }
+  }
+}
 initI18n(configs?.language);
 
 export default function App() {

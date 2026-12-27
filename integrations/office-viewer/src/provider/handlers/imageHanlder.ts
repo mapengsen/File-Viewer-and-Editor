@@ -65,22 +65,43 @@ export function isImage(fileName: string) {
 }
 
 export function handleImage(handler: Handler, uri: vscode.Uri, webview: vscode.Webview) {
-    const sendImageList = async () => {
+    let preparedImagesPayload: any;
+    const loadImagesPayload = async () => {
         try {
-            const images = isVirtualUri(uri)
+            return isVirtualUri(uri)
                 ? await loadVirtualImage(uri)
                 : await loadFolderImages(uri, webview);
-            handler.emit('images', images);
         } catch (error) {
-            handler.emit('images', {
+            return {
                 images: [],
                 current: 0,
                 error: error instanceof Error ? error.message : 'Failed to read image',
-            });
+            };
         }
+    };
+    const prepareInitialInlineImages = async () => {
+        const payload = await loadImagesPayload();
+        const hasBinary = Array.isArray(payload.images) && payload.images.some(
+            (img: any) => ArrayBuffer.isView(img?.buffer) || (Array.isArray(img?.buffer) && img.buffer.length > 65536),
+        );
+        if (!hasBinary) {
+            return payload;
+        }
+        preparedImagesPayload = payload;
+        return undefined;
+    };
+    const sendImageList = async () => {
+        if (preparedImagesPayload !== undefined) {
+            const payload = preparedImagesPayload;
+            preparedImagesPayload = undefined;
+            handler.emit('images', payload);
+            return;
+        }
+        handler.emit('images', await loadImagesPayload());
     };
     handler.onFileOpen(uri, sendImageList, 'images');
     handler.on('slideTitle', (title: string) => {
         handler.panel.title = title;
     });
+    return { loadImagesPayload, prepareInitialInlineImages };
 }

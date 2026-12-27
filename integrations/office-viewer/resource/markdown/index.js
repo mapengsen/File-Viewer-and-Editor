@@ -6,7 +6,9 @@ import { bindLinkErrors } from "./linkError.js";
 import { bindLineMarks } from "../line-marks.mjs";
 import { matchesShortcut } from "../shortcuts.mjs";
 
-handler.on("open", async (md) => {
+window.fileEditorMatchesShortcut = matchesShortcut;
+
+const openMarkdown = async (md) => {
   const { content, rootPath, workspaceBaseUrl, documentCacheId, pendingFragment, shouldRestoreFocus, config, fileName } = md;
   window.__officeMarkdownFileName = fileName || 'Note';
   const {
@@ -202,4 +204,21 @@ handler.on("open", async (md) => {
   })
   bindShortcut(handler, editor, workspaceBaseUrl);
   createContextMenu(editor)
-}).emit("init")
+};
+
+handler.on("open", openMarkdown);
+
+const initialPayloadElement = document.getElementById("vditor-initial-payload");
+const initialPayloadRaw = initialPayloadElement?.textContent?.trim();
+if (initialPayloadRaw && initialPayloadRaw !== "{{initialOpenPayload}}") {
+  initialPayloadElement.remove();
+  try {
+    const initialPayload = JSON.parse(initialPayloadRaw);
+    void openMarkdown(initialPayload);
+    handler.emit("ready");
+  } catch {
+    handler.emit("init");
+  }
+} else {
+  handler.emit("init");
+}

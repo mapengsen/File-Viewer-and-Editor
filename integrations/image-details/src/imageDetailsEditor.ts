@@ -22,7 +22,8 @@ import { getTranslations } from './i18n/translations';
 
 // Import utility functions
 import { formatFileSize, getColorInfo, calculateBitDepth, extractRelevantExifData } from './utils/metadata';
-import { resizeImageSafe } from './utils/imageResize';
+
+const NON_EXIF_EXTENSIONS = new Set(['.svg', '.ico', '.cur', '.bmp', '.gif']);
 
 // Import HTML template generators
 import { getErrorHtml, getHtmlForWebview } from './templates/htmlGenerators';
@@ -302,27 +303,30 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                 // Silently handle error, return unknown dimensions
             }
 
-            // Extract EXIF data
+            // Extract EXIF data (skip formats that do not carry EXIF blocks)
+            const extLower = path.extname(filePath).toLowerCase();
             let exifData: any = null;
-            try {
-                const tags = ExifReader.load(buffer);
-                exifData = extractRelevantExifData(tags);
-                
-                // Add DPI from EXIF to colorInfo if available
-                if (exifData && exifData.dpi) {
-                    colorInfo.dpi = exifData.dpi;
-                    colorInfo.dpiX = exifData.xResolution;
-                    colorInfo.dpiY = exifData.yResolution;
-                    colorInfo.dpiUnit = exifData.dpiUnit;
+            if (!NON_EXIF_EXTENSIONS.has(extLower)) {
+                try {
+                    const tags = ExifReader.load(buffer);
+                    exifData = extractRelevantExifData(tags);
+                    
+                    // Add DPI from EXIF to colorInfo if available
+                    if (exifData && exifData.dpi) {
+                        colorInfo.dpi = exifData.dpi;
+                        colorInfo.dpiX = exifData.xResolution;
+                        colorInfo.dpiY = exifData.yResolution;
+                        colorInfo.dpiUnit = exifData.dpiUnit;
+                    }
+                    
+                    // Enhance color depth with EXIF data
+                    if (exifData && (exifData.bitsPerSample || exifData.samplesPerPixel)) {
+                        colorInfo.colorDepth = calculateBitDepth(exifData.bitsPerSample, exifData.samplesPerPixel, colorInfo.colorDepth);
+                    }
+                } catch (error) {
+                    // EXIF data not available or error reading it
+                    // Silently handle - this is expected for images without EXIF data
                 }
-                
-                // Enhance color depth with EXIF data
-                if (exifData && (exifData.bitsPerSample || exifData.samplesPerPixel)) {
-                    colorInfo.colorDepth = calculateBitDepth(exifData.bitsPerSample, exifData.samplesPerPixel, colorInfo.colorDepth);
-                }
-            } catch (error) {
-                // EXIF data not available or error reading it
-                // Silently handle - this is expected for images without EXIF data
             }
 
             return {
@@ -478,6 +482,8 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                 throw new Error('The image could not be encoded as WebP.');
             }
         } else if (/^\.(?:jpe?g|pjpeg|pjp|png)$/.test(ext)) {
+            const resizeChunkId = './imageResize.js';
+            const { resizeImageSafe } = require(resizeChunkId) as typeof import('./utils/imageResize');
             resized = await resizeImageSafe(original, width, height, ext === '.png' ? 'png' : 'jpeg', quality);
         } else {
             throw new Error('Resizing is available for JPEG, PNG and WebP.');

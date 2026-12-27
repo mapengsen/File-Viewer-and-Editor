@@ -1,5 +1,7 @@
-import {LanguageDescription} from "@codemirror/language";
-import { languages } from "@codemirror/language-data";
+interface CodeMirrorLanguageSpec {
+    name: string;
+    alias: string[];
+}
 
 interface CodeMirrorLanguageEntry {
     canonical: string;
@@ -15,72 +17,71 @@ const EXTRA_LANGUAGE_ALIASES: Record<string, string[]> = {
     Shell: ["bash", "sh", "zsh", "shell", "shellscript", "console", "terminal"],
 };
 
-const COMMON_CODE_MIRROR_LANGUAGES = new Set([
-    "Angular Template",
-    "C",
-    "C++",
-    "C#",
-    "Clojure",
-    "CMake",
-    "CoffeeScript",
-    "CSS",
-    "Dart",
-    "diff",
-    "Dockerfile",
-    "Erlang",
-    "F#",
-    "Go",
-    "Groovy",
-    "Haskell",
-    "HTML",
-    "HTTP",
-    "Java",
-    "JavaScript",
-    "Jinja",
-    "JSON",
-    "JSON-LD",
-    "JSX",
-    "Kotlin",
-    "LaTeX",
-    "LESS",
-    "Lua",
-    "Markdown",
-    "MariaDB SQL",
-    "MS SQL",
-    "MySQL",
-    "Nginx",
-    "Objective-C",
-    "Objective-C++",
-    "Perl",
-    "PHP",
-    "PLSQL",
-    "PostgreSQL",
-    "PowerShell",
-    "Properties files",
-    "ProtoBuf",
-    "Python",
-    "R",
-    "Ruby",
-    "Rust",
-    "Sass",
-    "Scala",
-    "SCSS",
-    "Shell",
-    "SQL",
-    "SQLite",
-    "Swift",
-    "TOML",
-    "TSX",
-    "TypeScript",
-    "VB.NET",
-    "Verilog",
-    "Vue",
-    "WebAssembly",
-    "XML",
-    "YAML",
-]);
-
-const codeMirrorLanguages = languages.filter((language) => COMMON_CODE_MIRROR_LANGUAGES.has(language.name));
+/** Static metadata extracted from @codemirror/language-data so grammar bundles are not eagerly pulled into index.min.js */
+const codeMirrorLanguages: CodeMirrorLanguageSpec[] = [
+    { name: "C", alias: ["c"] },
+    { name: "C++", alias: ["cpp", "c++"] },
+    { name: "CSS", alias: ["css"] },
+    { name: "Go", alias: ["go"] },
+    { name: "HTML", alias: ["xhtml", "html"] },
+    { name: "Java", alias: ["java"] },
+    { name: "JavaScript", alias: ["ecmascript", "js", "node", "javascript"] },
+    { name: "Jinja", alias: ["jinja"] },
+    { name: "JSON", alias: ["json5", "json"] },
+    { name: "JSX", alias: ["jsx"] },
+    { name: "LESS", alias: ["less"] },
+    { name: "MariaDB SQL", alias: ["mariadb sql"] },
+    { name: "Markdown", alias: ["markdown"] },
+    { name: "MS SQL", alias: ["ms sql"] },
+    { name: "MySQL", alias: ["mysql"] },
+    { name: "PHP", alias: ["php"] },
+    { name: "PLSQL", alias: ["plsql"] },
+    { name: "PostgreSQL", alias: ["postgresql"] },
+    { name: "Python", alias: ["python"] },
+    { name: "Rust", alias: ["rust"] },
+    { name: "Sass", alias: ["sass"] },
+    { name: "SCSS", alias: ["scss"] },
+    { name: "SQL", alias: ["sql"] },
+    { name: "SQLite", alias: ["sqlite"] },
+    { name: "TSX", alias: ["tsx"] },
+    { name: "TypeScript", alias: ["ts", "typescript"] },
+    { name: "WebAssembly", alias: ["webassembly"] },
+    { name: "XML", alias: ["rss", "wsdl", "xsd", "xml"] },
+    { name: "YAML", alias: ["yml", "yaml"] },
+    { name: "C#", alias: ["csharp", "cs", "c#"] },
+    { name: "Clojure", alias: ["clojure"] },
+    { name: "CMake", alias: ["cmake"] },
+    { name: "CoffeeScript", alias: ["coffee", "coffee-script", "coffeescript"] },
+    { name: "Dart", alias: ["dart"] },
+    { name: "diff", alias: ["diff"] },
+    { name: "Dockerfile", alias: ["dockerfile"] },
+    { name: "Erlang", alias: ["erlang"] },
+    { name: "F#", alias: ["fsharp", "f#"] },
+    { name: "Groovy", alias: ["groovy"] },
+    { name: "Haskell", alias: ["haskell"] },
+    { name: "HTTP", alias: ["http"] },
+    { name: "JSON-LD", alias: ["jsonld", "json-ld"] },
+    { name: "Kotlin", alias: ["kotlin"] },
+    { name: "Lua", alias: ["lua"] },
+    { name: "Nginx", alias: ["nginx"] },
+    { name: "Objective-C", alias: ["objective-c", "objc"] },
+    { name: "Objective-C++", alias: ["objective-c++", "objc++"] },
+    { name: "Perl", alias: ["perl"] },
+    { name: "PowerShell", alias: ["powershell"] },
+    { name: "Properties files", alias: ["ini", "properties", "properties files"] },
+    { name: "ProtoBuf", alias: ["protobuf"] },
+    { name: "R", alias: ["rscript", "r"] },
+    { name: "Ruby", alias: ["jruby", "macruby", "rake", "rb", "rbx", "ruby"] },
+    { name: "Scala", alias: ["scala"] },
+    { name: "Shell", alias: ["bash", "sh", "zsh", "shell"] },
+    { name: "Swift", alias: ["swift"] },
+    { name: "LaTeX", alias: ["tex", "latex"] },
+    { name: "TOML", alias: ["toml"] },
+    { name: "VB.NET", alias: ["vb.net"] },
+    { name: "Verilog", alias: ["verilog"] },
+    { name: "Vue", alias: ["vue"] },
+    { name: "Angular Template", alias: ["angular template"] },
+];
 
 const buildLanguageEntries = (): CodeMirrorLanguageEntry[] => {
     const entries: CodeMirrorLanguageEntry[] = [];
@@ -220,8 +221,8 @@ const plainTextMatchesQuery = (query: string): boolean => {
     return false;
 };
 
-export const buildCodeMirrorLanguageMap = (): Record<string, LanguageDescription> => {
-    const map: Record<string, LanguageDescription> = {};
+export const buildCodeMirrorLanguageMap = (): Record<string, CodeMirrorLanguageSpec> => {
+    const map: Record<string, CodeMirrorLanguageSpec> = {};
     for (const language of codeMirrorLanguages) {
         map[language.name.toLowerCase()] = language;
         for (const alias of language.alias) {

@@ -14,6 +14,15 @@ const defaultOutlineDepth = 3;
 const outlineDepths = [6, 1, 2, 3, 4];
 const outlineDepthKey = 'htmlDesign.outlineDepth';
 
+function escapeJsonForScript(json) {
+  return json
+    .replace(/&/g, '\\u0026')
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 async function activate(context) {
   const preload = prepareRestoredTabs(vscode, context);
   context.subscriptions.push(vscode.commands.registerCommand('fileEditor.configureShortcuts', () =>
@@ -79,11 +88,15 @@ function openDesign(context, initialDocument, panel) {
       vscode.workspace.openTextDocument(uri);
   }
 
-  function sendDocument(document, type = 'snapshot', scrollPosition) {
-    return post({
+  function buildDocumentMessage(document, type = 'snapshot', scrollPosition) {
+    return {
       type, version: document.version, html: parseSource(document.getText()),
       baseUrl, documentUrl, filename, delay: config(), scrollPosition
-    });
+    };
+  }
+
+  function sendDocument(document, type = 'snapshot', scrollPosition) {
+    return post(buildDocumentMessage(document, type, scrollPosition));
   }
 
   bindRefresh(panel, uri, async current => {
@@ -177,7 +190,20 @@ function openDesign(context, initialDocument, panel) {
     saveScrollPosition();
     subscriptions.forEach(item => item.dispose());
   });
-  webview.html = shell(webview, media, markdown, context.globalState.get(outlineDepthKey, defaultOutlineDepth), lineMarks, uri.toString());
+  const initialScrollPosition = scrollPositionKey
+    ? pendingScrollPosition ?? context.globalState.get(scrollPositionKey)
+    : undefined;
+  const initialSnapshot = buildDocumentMessage(initialDocument, 'snapshot', initialScrollPosition);
+  ready = true;
+  webview.html = shell(
+    webview,
+    media,
+    markdown,
+    context.globalState.get(outlineDepthKey, defaultOutlineDepth),
+    lineMarks,
+    uri.toString(),
+    initialSnapshot
+  );
   return panel;
 
   function acknowledge(document, raw) {
@@ -247,7 +273,7 @@ function openDesign(context, initialDocument, panel) {
   }
 }
 
-function shell(webview, media, markdown, outlineDepth, lineMarks, documentKey) {
+function shell(webview, media, markdown, outlineDepth, lineMarks, documentKey, initialSnapshot) {
   const nonce = randomBytes(18).toString('base64');
   const asset = filename => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(media, filename)).toString());
   const markAsset = name => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(lineMarks, name)).toString());
@@ -315,17 +341,20 @@ function shell(webview, media, markdown, outlineDepth, lineMarks, documentKey) {
     '<dialog id="dialog"><form method="dialog"><h2 id="dialog-title"></h2><div id="fields"></div>',
     '<div class="dialog-actions"><button value="cancel" formnovalidate>Cancel</button><button class="primary" value="apply">Apply</button></div>',
     '</form></dialog>',
-    '<script nonce="' + nonce + '" src="' + asset('source-tree.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('resources.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('html-outline.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('block-controls.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('html-paste.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' +
+    ...(initialSnapshot
+      ? ['<script id="html-initial-snapshot" type="application/json" nonce="' + nonce + '">' + escapeJsonForScript(JSON.stringify(initialSnapshot)) + '</script>']
+      : []),
+    '<script nonce="' + nonce + '" defer src="' + asset('source-tree.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' + asset('resources.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' + asset('html-outline.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' + asset('block-controls.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' + asset('html-paste.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' +
       escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(markdown, 'markdown-it.umd.min.js')).toString()) + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('markdown-paste.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('html-find.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('html-table.js') + '"></script>',
-    '<script nonce="' + nonce + '" src="' + asset('table-controls.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' + asset('markdown-paste.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' + asset('html-find.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' + asset('html-table.js') + '"></script>',
+    '<script nonce="' + nonce + '" defer src="' + asset('table-controls.js') + '"></script>',
     '<script type="module" nonce="' + nonce + '" src="' + asset('design.js') + '"></script>',
     '<script type="module" nonce="' + nonce + '" src="' + markAsset('line-marks.mjs') + '"></script></body></html>'
   ].join('\n');

@@ -58,6 +58,9 @@ export const deserializeViewerSettingsFromFile = (payload: ViewerSettingsPayload
 
 export class ViewerSettingsService {
     private static saveSubscription: vscode.Disposable | undefined;
+    private static fileWatcher: vscode.FileSystemWatcher | undefined;
+    private static cachedWebviewResult: { enabled: boolean; settings?: VditorViewerSettings } | null = null;
+    private static pendingLoadPromise: Promise<{ enabled: boolean; settings?: VditorViewerSettings }> | null = null;
     private static lastBroadcastJson = '';
 
     static getConfigUri(): vscode.Uri | undefined {
@@ -109,6 +112,7 @@ export class ViewerSettingsService {
 
     static async writeFromVditor(settings: VditorViewerSettings): Promise<void> {
         await this.writePayload(serializeViewerSettingsForFile(settings));
+        this.cachedWebviewResult = { enabled: true, settings };
         broadcastToMarkdownWebviews('viewerSettings', settings);
     }
 
@@ -119,6 +123,8 @@ export class ViewerSettingsService {
         }
         const content = JSON.stringify(payload, null, 2);
         this.lastBroadcastJson = content;
+        const settings = deserializeViewerSettingsFromFile(payload);
+        this.cachedWebviewResult = { enabled: true, settings: settings ?? undefined };
         await vscode.workspace.fs.writeFile(uri, Buffer.from(content, 'utf8'));
     }
 
@@ -137,6 +143,7 @@ export class ViewerSettingsService {
             return;
         }
         this.lastBroadcastJson = text;
+        this.cachedWebviewResult = { enabled: true, settings };
         broadcastToMarkdownWebviews('viewerSettings', settings);
     }
 
@@ -157,18 +164,66 @@ export class ViewerSettingsService {
     }
 
     static async loadForWebview(): Promise<{ enabled: boolean; settings?: VditorViewerSettings }> {
-        if (!(await this.exists())) {
-            return { enabled: false };
+        if (this.cachedWebviewResult !== null) {
+            return this.cachedWebviewResult;
         }
-        this.ensureSaveListener();
-        const settings = await this.readForVditor();
-        if (settings) {
-            const raw = await this.readRaw();
-            if (raw) {
-                this.lastBroadcastJson = JSON.stringify(raw, null, 2);
+        if (this.pendingLoadPromise) {
+            return this.pendingLoadPromise;
+        }
+        this.pendingLoadPromise = (async () => {
+            const uri = this.getConfigUri();
+            if (!uri) {
+                const disabled = { enabled: false };
+                this.cachedWebviewResult = disabled;
+                return disabled;
             }
+            this.ensureWatcher(uri);
+            const raw = await this.readRaw();
+            if (!raw) {
+                if (!(await this.exists())) {
+                    const disabled = { enabled: false };
+                    this.cachedWebviewResult = disabled;
+                    return disabled;
+                }
+                this.ensureSaveListener();
+                const emptyEnabled = { enabled: true };
+                this.cachedWebviewResult = emptyEnabled;
+                return emptyEnabled;
+            }
+            this.ensureSaveListener();
+            this.lastBroadcastJson = JSON.stringify(raw, null, 2);
+            const settings = deserializeViewerSettingsFromFile(raw);
+            const result = { enabled: true, settings: settings ?? undefined };
+            this.cachedWebviewResult = result;
+            return result;
+        })().finally(() => {
+            this.pendingLoadPromise = null;
+        });
+        return this.pendingLoadPromise;
+    }
+
+    private static invalidateCache() {
+        this.cachedWebviewResult = null;
+    }
+
+    private static ensureWatcher(uri: vscode.Uri) {
+        if (this.fileWatcher) {
+            return;
         }
-        return { enabled: true, settings: settings ?? undefined };
+        try {
+            const folder = vscode.Uri.joinPath(uri, '..');
+            const watcher = vscode.workspace.createFileSystemWatcher(
+                new vscode.RelativePattern(folder, CONFIG_FILE_NAME),
+            );
+            watcher.onDidCreate(() => this.invalidateCache());
+            watcher.onDidChange(() => this.invalidateCache());
+            watcher.onDidDelete(() => {
+                this.cachedWebviewResult = { enabled: false };
+            });
+            this.fileWatcher = watcher;
+        } catch {
+            // FileSystemWatcher outside workspace may not be supported on some hosts
+        }
     }
 
     static ensureSaveListener() {
@@ -186,5 +241,9 @@ export class ViewerSettingsService {
     static dispose() {
         this.saveSubscription?.dispose();
         this.saveSubscription = undefined;
+        this.fileWatcher?.dispose();
+        this.fileWatcher = undefined;
+        this.cachedWebviewResult = null;
+        this.pendingLoadPromise = null;
     }
 }

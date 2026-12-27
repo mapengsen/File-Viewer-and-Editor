@@ -11,12 +11,9 @@ import { activateYaml } from './provider/yaml';
 import { activateXml } from './provider/xml';
 import { activateToml } from './provider/toml';
 import { TomlEditorProvider } from './provider/tomlEditor';
-import { IconService } from './service/icon/iconService';
 
 export async function activate(context: vscode.ExtensionContext) {
 	await Global.init(context);
-
-	await IconService.getInstance().init(context);
 
 	activateYaml(context);
 	activateXml(context);

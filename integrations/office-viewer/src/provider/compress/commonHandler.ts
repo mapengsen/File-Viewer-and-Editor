@@ -3,7 +3,6 @@ import { basename, extname, join, parse } from 'path';
 import { Handler } from "@/common/handler";
 import { isUriReadOnly } from '@/common/fileReadOnly';
 import { Uri, workspace } from 'vscode';
-import JSZip from 'jszip';
 import { loadOfficePayload } from '@/provider/handlers/officeContent';
 import { createHash } from 'node:crypto';
 import { watchFile } from '../../../../../src/file-refresh.js';
@@ -27,6 +26,32 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
     let saving = false;
     let savedHash: string | undefined;
     let generation = 0;
+    let preparedPayload: any;
+    const isInlineSafePayload = (payload: any): boolean => {
+        if (!payload) return false;
+        if (ArrayBuffer.isView(payload.buffer) || payload.buffer instanceof ArrayBuffer) return false;
+        if (Array.isArray(payload.buffer) && payload.buffer.length > 65536) return false;
+        return true;
+    };
+    const prepareInitialInlinePayload = async () => {
+        const payload = await loadPayload();
+        if (isInlineSafePayload(payload)) {
+            return payload;
+        }
+        // Keep binary/typed-array payload (e.g. from takePreloaded) for structured-clone delivery on 'init'
+        preparedPayload = payload;
+        return undefined;
+    };
+    const loadPayload = async () => {
+        try {
+            readOnly = await isUriReadOnly(uri);
+            return await loadOfficePayload(uri, handler.panel.webview, readOnly);
+        } catch (error) {
+            return {
+                path: uri.fsPath, scheme: uri.scheme, ext: extension, error: error.message,
+            };
+        }
+    };
     const send = async (current?: () => boolean) => {
         const request = ++generation;
         try {
@@ -58,7 +83,15 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             vscode.commands.executeCommand('vscode.openWith', uri, "default", side);
         })
     if (!options?.skipOpen) {
-        events.on("init", () => send());
+        events.on("init", () => {
+            if (preparedPayload !== undefined) {
+                const payload = preparedPayload;
+                preparedPayload = undefined;
+                handler.emit('open', payload);
+                return;
+            }
+            return send();
+        });
         watchFile(handler.panel, uri, async (current: () => boolean, manual: boolean) => {
             if (saving) return false;
             if (manual) return dirty ? false : send(current);
@@ -89,6 +122,8 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
                 return;
             }
             if (extension === '.dotx') {
+                const jszipMod = require('jszip') as { default?: typeof import('jszip') } & typeof import('jszip');
+                const JSZip = jszipMod.default ?? jszipMod;
                 const zip = await JSZip.loadAsync(res);
                 const types = zip.file('[Content_Types].xml');
                 if (!types) throw new Error('The Word template has no content type table.');
@@ -145,5 +180,6 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             if (url) {
                 vscode.env.openExternal(vscode.Uri.parse(url));
             }
-        })
+        });
+    return { loadPayload, prepareInitialInlinePayload };
 }

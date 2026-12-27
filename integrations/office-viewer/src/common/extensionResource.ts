@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
 
+const extensionTextCache = new Map<string, Promise<string>>();
+
 export function getExtensionUri(context: vscode.ExtensionContext): vscode.Uri {
     return context.extensionUri ?? vscode.Uri.file(context.extensionPath);
 }
@@ -8,9 +10,21 @@ export function extensionResource(context: vscode.ExtensionContext, ...segments:
     return vscode.Uri.joinPath(getExtensionUri(context), ...segments);
 }
 
-export async function readExtensionText(context: vscode.ExtensionContext, ...segments: string[]): Promise<string> {
-    const bytes = await vscode.workspace.fs.readFile(extensionResource(context, ...segments));
-    return new TextDecoder().decode(bytes);
+export function readExtensionText(context: vscode.ExtensionContext, ...segments: string[]): Promise<string> {
+    const resource = extensionResource(context, ...segments);
+    const cacheKey = resource.toString();
+    let pending = extensionTextCache.get(cacheKey);
+    if (!pending) {
+        pending = Promise.resolve(vscode.workspace.fs.readFile(resource)).then(
+            (bytes) => new TextDecoder().decode(bytes),
+            (error) => {
+                extensionTextCache.delete(cacheKey);
+                throw error;
+            },
+        );
+        extensionTextCache.set(cacheKey, pending);
+    }
+    return pending;
 }
 
 export function getExtensionResourceRoots(context: vscode.ExtensionContext): vscode.Uri[] {

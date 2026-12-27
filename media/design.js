@@ -199,6 +199,17 @@ function initializeCanvas() {
       page.addEventListener(type, stopScrollRestore, { capture: true, passive: true });
       document.addEventListener(type, stopScrollRestore, { capture: true, passive: true });
     }
+    const initialSnapshotEl = byId('html-initial-snapshot');
+    if (initialSnapshotEl) {
+      const raw = initialSnapshotEl.textContent;
+      initialSnapshotEl.remove();
+      try {
+        displayDocument(JSON.parse(raw));
+        return;
+      } catch {
+        // Fall back to requesting a fresh snapshot from the extension host.
+      }
+    }
     vscode.postMessage({ type: 'ready' });
   }, { once: true });
   canvas.append(frame);
