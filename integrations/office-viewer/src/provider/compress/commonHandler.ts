@@ -46,7 +46,7 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
     const loadPayload = async () => {
         try {
             readOnly = await isUriReadOnly(uri);
-            return await loadOfficePayload(uri, handler.panel.webview, readOnly);
+            return await loadOfficePayload(uri, handler.panel.webview, readOnly, handler.takeBytes());
         } catch (error) {
             return {
                 path: uri.fsPath, scheme: uri.scheme, ext: extension, error: error.message,

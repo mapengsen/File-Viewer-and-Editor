@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { Handler } from '../common/handler';
 import { Util } from '../common/util';
 import { handleImage, isImage } from './handlers/imageHanlder';
-import { watchFile } from '../../../../src/file-refresh.js';
+import { watchFile, withFirstFrame } from '../../../../src/file-refresh.js';
 import { readUriText } from './handlers/officeContent';
 import { handleCommonEvent } from './compress/commonHandler';
 
@@ -30,7 +30,7 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 	public openCustomDocument(uri: vscode.Uri, openContext: vscode.CustomDocumentOpenContext, token: vscode.CancellationToken): vscode.CustomDocument | Thenable<vscode.CustomDocument> {
 		return { uri, dispose: (): void => { } };
 	}
-	public resolveCustomEditor(document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel, token: vscode.CancellationToken): void | Thenable<void> {
+	public async resolveCustomEditor(document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel, token: vscode.CancellationToken): Promise<void> {
 		const uri = document.uri;
 		const webview = webviewPanel.webview;
 		const folderPath = vscode.Uri.joinPath(uri, '..');
@@ -40,6 +40,8 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 		};
 
 		const handler = Handler.bind(webviewPanel, uri);
+		const frame = await handler.preparePreview(uri);
+		if (token.isCancellationRequested) return;
 
 		let route: string;
 		const suffix = getFileSuffix(uri.fsPath);
@@ -76,7 +78,7 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				route = 'font';
 				break;
 			case '.pdf':
-				return this.loadPdfViewer(webview, uri, common.prepareInitialInlinePayload);
+				return this.loadPdfViewer(webview, uri, common.prepareInitialInlinePayload, frame);
 			case '.epub':
 				route = 'epub';
 				break;
@@ -93,7 +95,7 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				route = 'parquet';
 				break;
 			case '.xhtml':
-				return this.loadXhtml(webviewPanel, uri, folderPath);
+				return this.loadXhtml(webviewPanel, uri, folderPath, handler.takeBytes(), frame);
 			default:
 				if (route) break;
 				vscode.commands.executeCommand('vscode.openWith', uri, 'default');
@@ -106,38 +108,42 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				: !skipCommonOpen
 					? common.prepareInitialInlinePayload().then(content => content && { type: 'open', content })
 					: undefined;
-			return ReactApp.view(webview, { route, documentCacheId: uri.toString() }, initial);
+			return ReactApp.view(webview, { route, documentCacheId: uri.toString() }, initial, frame);
 		}
 	}
 
-	private async loadPdfViewer(webview: vscode.Webview, uri: vscode.Uri, prepareInlinePayload: () => Promise<unknown>) {
+	private async loadPdfViewer(webview: vscode.Webview, uri: vscode.Uri, prepareInlinePayload: () => Promise<unknown>, frame?: { src?: string }) {
 		const [html, initialPayload] = await Promise.all([
 			readExtensionText(this.context, 'resource', 'pdf', 'viewer.html'),
 			prepareInlinePayload(),
 		]);
 		const rendered = html.replace('{{baseUrl}}', this.getBaseUrl(webview, 'pdf'))
 			.replace('{{lineMarksFile}}', () => escapeAttribute(uri.toString()));
-		webview.html = initialPayload !== undefined
+		webview.html = withFirstFrame(initialPayload !== undefined
 			? rendered.replace('{{initialOpenPayload}}', () => escapeJsonForScript(JSON.stringify(initialPayload)))
-			: rendered;
+			: rendered, frame);
 	}
 
-	private async loadXhtml(panel: vscode.WebviewPanel, uri: vscode.Uri, folder: vscode.Uri) {
+	private async loadXhtml(panel: vscode.WebviewPanel, uri: vscode.Uri, folder: vscode.Uri, bytes?: Uint8Array, frame?: { html?: string }) {
 		const { webview } = panel;
 		const resource = extensionResource(this.context, 'resource');
 		const asset = (name: string) => escapeAttribute(webview.asWebviewUri(vscode.Uri.joinPath(resource, name)).toString());
 		webview.options = { enableScripts: true, localResourceRoots: [folder, resource] };
 		const refresh = async (current = () => true, manual = false) => {
-			const content = vscode.workspace.textDocuments.find(doc => doc.uri.toString() === uri.toString())?.getText() ?? await readUriText(uri);
+			const live = vscode.workspace.textDocuments.find(doc => doc.uri.toString() === uri.toString());
+			const first = live ? undefined : frame;
+			const initial = bytes;
+			bytes = frame = undefined;
+			const content = live?.getText() ?? (initial ? new TextDecoder().decode(initial) : await readUriText(uri));
 			if (!current()) return;
 			const source = Util.buildPath(content, webview, folder);
-			webview.html = `<!doctype html><html><head><meta charset="utf-8">
+			webview.html = withFirstFrame(`<!doctype html><html><head><meta charset="utf-8">
 				<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline' https: http:; frame-src about:; img-src ${webview.cspSource} https: http: data:; font-src ${webview.cspSource} https: http: data:; media-src ${webview.cspSource} https: http: data:;">
 				<link rel="stylesheet" href="${asset('line-marks.css')}">
 				<style>html,body{margin:0;width:100%;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style></head>
 				<body data-refresh="${manual ? Date.now() : 0}" data-line-marks-file="${escapeAttribute(uri.toString())}" data-line-marks-language="${escapeAttribute(vscode.env.language)}">
 				<iframe id="preview-document" title="XHTML preview" sandbox="allow-same-origin" srcdoc="${escapeAttribute(source)}"></iframe>
-				<script type="module" src="${asset('line-marks.mjs')}"></script></body></html>`;
+				<script type="module" src="${asset('line-marks.mjs')}"></script></body></html>`, first);
 		};
 		watchFile(panel, uri, refresh);
 		await refresh();

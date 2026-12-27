@@ -27,8 +27,8 @@ function getImageMime(filePath: string): string {
     return IMAGE_MIME[ext] ?? 'application/octet-stream';
 }
 
-async function loadVirtualImage(uri: vscode.Uri): Promise<{ images: { title: string; ext: string; mime: string; buffer: Uint8Array }[]; current: number }> {
-    const data = await readUriBytes(uri);
+async function loadVirtualImage(uri: vscode.Uri, initial?: Uint8Array): Promise<{ images: { title: string; ext: string; mime: string; buffer: Uint8Array }[]; current: number }> {
+    const data = initial ?? await readUriBytes(uri);
     const ext = extname(uri.fsPath).toLowerCase();
     const mime = getImageMime(uri.fsPath);
     return {
@@ -42,9 +42,9 @@ async function loadVirtualImage(uri: vscode.Uri): Promise<{ images: { title: str
     };
 }
 
-async function loadFolderImages(uri: vscode.Uri, webview: vscode.Webview) {
+async function loadFolderImages(uri: vscode.Uri, webview: vscode.Webview, initial?: Uint8Array) {
     const folderPath = vscode.Uri.joinPath(uri, '..');
-    const [entries, cached] = await Promise.all([vscode.workspace.fs.readDirectory(folderPath), takePreloaded(uri)]);
+    const [entries, cached] = await Promise.all([vscode.workspace.fs.readDirectory(folderPath), initial ?? takePreloaded(uri)]);
     const currentFile = basename(uri.fsPath);
     const files = entries.filter(([name, fileType]) =>
         fileType === vscode.FileType.File && isImage(name));
@@ -68,8 +68,8 @@ export function handleImage(handler: Handler, uri: vscode.Uri, webview: vscode.W
     const loadImagesPayload = async () => {
         try {
             return isVirtualUri(uri)
-                ? await loadVirtualImage(uri)
-                : await loadFolderImages(uri, webview);
+                ? await loadVirtualImage(uri, handler.takeBytes())
+                : await loadFolderImages(uri, webview, handler.takeBytes());
         } catch (error) {
             return {
                 images: [],

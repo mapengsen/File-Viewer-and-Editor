@@ -465,7 +465,7 @@ export default function Epub() {
 
     useEffect(() => {
         handler.on('open', (payload) => {
-            loadDocument(payload);
+            return loadDocument(payload);
         }).emit('init');
         return () => destroyBook();
     }, [destroyBook, loadDocument]);

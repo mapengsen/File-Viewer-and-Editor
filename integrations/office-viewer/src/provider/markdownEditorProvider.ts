@@ -17,7 +17,7 @@ import {
 } from '@/service/markdown/blockScroll';
 import { ViewerSettingsService } from '@/service/viewerSettingsService';
 import { parseWebviewResourceUri } from '@/common/webviewUri';
-import { bindRefresh } from '../../../../src/file-refresh.js';
+import { bindRefresh, takeTextPreview, withFirstFrame } from '../../../../src/file-refresh.js';
 import { MarkdownDocumentSync } from '@/service/markdown/documentSync';
 import { MarkdownImageWatcher } from '@/service/markdown/imageWatcher';
 import { openLinkedFile } from '@/service/markdown/linkedFile';
@@ -372,7 +372,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             webview,
             contextUri,
         );
-        webview.html = htmlWithPaths.replace("{{initialOpenPayload}}", () => initialOpenJson);
+        webview.html = withFirstFrame(htmlWithPaths.replace("{{initialOpenPayload}}", () => initialOpenJson), takeTextPreview(document));
         showActiveCount();
     }
 

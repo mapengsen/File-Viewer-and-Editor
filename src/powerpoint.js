@@ -3,7 +3,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const { escapeAttribute } = require('./html');
 const { bindShortcutSettings } = require('./shortcut-settings');
-const { watchFile, readPreviewFile } = require('./file-refresh');
+const { watchFile, readPreviewFile, takeRestored, withFirstFrame } = require('./file-refresh');
 
 const viewType = 'fileEditor.powerpoint';
 const backupPrefix = 'PPTX EDITOR BACKUP 1\n';
@@ -55,7 +55,7 @@ class PowerPointProvider {
   }
 
   async openCustomDocument(uri, context) {
-    let bytes;
+    let bytes, initialFrame;
     let diskHash;
     if (context.backupId) {
       const backup = Buffer.from(await vscode.workspace.fs.readFile(vscode.Uri.parse(context.backupId)));
@@ -67,11 +67,13 @@ class PowerPointProvider {
       diskHash = header.slice(backupPrefix.length, -1);
       bytes = backup.subarray(headerLength);
     } else {
-      bytes = await readPreviewFile(uri);
+      const prepared = await takeRestored(uri);
+      initialFrame = prepared?.frame;
+      bytes = prepared?.bytes ?? await readPreviewFile(uri);
       diskHash = hash(bytes);
     }
     const presentation = openDeck(bytes);
-    return { uri, presentation, diskHash, state: context.backupId ? Symbol() : null, saved: null, saving: Promise.resolve(), dispose() {} };
+    return { uri, presentation, diskHash, initialFrame, state: context.backupId ? Symbol() : null, saved: null, saving: Promise.resolve(), dispose() {} };
   }
 
   resolveCustomEditor(document, panel) {
@@ -131,8 +133,12 @@ class PowerPointProvider {
     });
     const deck = document.presentation;
     view.slide = Math.min(view.slide, Math.max(0, deck.slides.length - 1));
-    const initialRender = { slide: deck.slide(view.slide) || null, resetThumbnails: true };
-    panel.webview.html = webviewHtml(panel.webview, this.media, this.lineMarks, document.uri.toString(), initialRender);
+    const frame = document.initialFrame;
+    document.initialFrame = undefined;
+    // Rebuild the editable field map against this document's XML nodes.
+    if (frame?.slide) deck.slideData(0);
+    const initialRender = { slide: frame?.slide ?? deck.slide(view.slide) ?? null, resetThumbnails: true };
+    panel.webview.html = withFirstFrame(webviewHtml(panel.webview, this.media, this.lineMarks, document.uri.toString(), initialRender), frame);
   }
 
   sendSlide(document, view, resetThumbnails = false, selection) {

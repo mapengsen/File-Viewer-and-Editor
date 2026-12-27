@@ -135,6 +135,10 @@ export default function Image() {
         };
     }, [info.images, activeIndex, previewStart]);
 
+    useEffect(() => {
+        if (resolvedImages[activeIndex]) document.getElementById('fve-first-frame')?.remove();
+    }, [activeIndex, resolvedImages]);
+
     const selectImage = useCallback((index: number) => {
         const count = info.images.length;
         if (!count) return;

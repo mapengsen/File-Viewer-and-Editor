@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { setTimeout: wait } = require('node:timers/promises');
-const { prepareRestoredTabs, takePreloaded } = require('../src/startup');
+const { prepareRestoredTabs, takePreloaded, takeRestored, takeTextPreview } = require('../src/startup');
 const manifest = require('../package.json');
 
 class Uri {
@@ -18,7 +18,7 @@ class TabInputCustom {
   constructor(uri, viewType) { Object.assign(this, { uri, viewType }); }
 }
 
-function session(t, { enabled = true, associations = {} } = {}) {
+function session(t, { enabled = true, associations = {}, renderer } = {}) {
   const calls = [], reads = [], models = [], watchers = new Set(), stats = new Map();
   const left = { tabs: [] }, right = { tabs: [] };
   function add(name, type, group = left, scheme) {
@@ -64,7 +64,7 @@ function session(t, { enabled = true, associations = {} } = {}) {
     commands: { executeCommand: cmd => calls.push(cmd) }
   };
   const context = { extension: { packageJSON: manifest }, subscriptions: [] };
-  const start = prepareRestoredTabs(vscode, context);
+  const start = prepareRestoredTabs(vscode, context, renderer);
   const dispose = () => context.subscriptions.forEach(d => d.dispose());
   t.after(() => {
     dispose();
@@ -182,6 +182,65 @@ test('single failures and oversized files leave other tabs usable', async t => {
   await wait(400);
   assert.deepEqual(s.reads, ['/folder/ok.csv']);
   assert.ok(await takePreloaded(ok.input.uri));
+  assert.equal(s.watchers.size, 0);
+});
+
+test('late groups prepare first views before clicks and discard edits and replaced files', async t => {
+  const rendered = [];
+  const s = session(t, { renderer: {
+    async render(input, valid) {
+      assert.ok(valid());
+      rendered.push(input.ext);
+      return { html: input.text || input.ext, cost: 50 };
+    },
+    dispose() {}
+  } });
+  const focus = s.left.activeTab = s.add('last.png');
+  const models = new Map();
+  s.workspace.openTextDocument = async uri => {
+    const doc = { uri, version: 1, getText: () => '# ' + uri.path };
+    models.set(uri, doc);
+    return doc;
+  };
+  s.start();
+  await wait(310);
+  const tabs = ['new.md', 'page.html', 'photo.png', 'edited.pdf'].map(name => s.add(name, undefined, s.right, 'vscode-remote'));
+  s.change({ opened: tabs });
+  await wait(100);
+  assert.deepEqual(rendered.sort(), ['html', 'md', 'pdf', 'png']);
+  assert.equal(s.left.activeTab, focus);
+  const [md, html, png, pdf] = tabs.map(tab => tab.input.uri);
+  const changed = models.get(html);
+  changed.version++;
+  assert.equal(takeTextPreview(changed), undefined);
+  assert.equal(takeTextPreview(models.get(md)).html, '# /folder/new.md');
+  assert.equal(takeTextPreview(models.get(md)), undefined);
+  const [watcher] = s.watchers;
+  watcher.change(pdf);
+  assert.equal(await takeRestored(pdf), undefined);
+  const photo = await takeRestored(png);
+  assert.deepEqual([...photo.bytes], [1, 2, 3]);
+  assert.equal(photo.frame.html, 'png');
+  assert.equal(await takeRestored(png), undefined);
+  assert.equal(s.watchers.size, 0);
+});
+
+test('a click can use bytes immediately while its preview is still rendering', async t => {
+  let finish;
+  const s = session(t, { renderer: {
+    render() { return new Promise(resolve => { finish = resolve; }); },
+    dispose() {}
+  } });
+  const tab = s.add('early.pdf');
+  s.start();
+  await wait(310);
+  assert.equal(typeof finish, 'function');
+  const early = await takeRestored(tab.input.uri);
+  assert.equal(early.frame, undefined);
+  assert.deepEqual([...early.bytes], [1, 2, 3]);
+  finish({ html: 'late', cost: 8 });
+  await wait(0);
+  assert.equal(await takeRestored(tab.input.uri), undefined);
   assert.equal(s.watchers.size, 0);
 });
 

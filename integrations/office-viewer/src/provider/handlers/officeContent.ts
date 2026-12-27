@@ -152,14 +152,14 @@ export function bytesToPayloadBuffer(data: Uint8Array): Uint8Array {
     return new Uint8Array(data);
 }
 
-export async function loadOfficePayload(uri: Uri, webview: Webview, readOnly: boolean) {
+export async function loadOfficePayload(uri: Uri, webview: Webview, readOnly: boolean, initial?: Uint8Array) {
     const nonce = Date.now();
     const ext = extname(uri.fsPath);
     const base = { ext, fileName: basename(uri.fsPath), documentCacheId: buildDocumentCacheId(uri), readOnly, nonce };
     if (ext.toLowerCase() === '.svg') {
-        return { ...base, scheme: uri.scheme, path: uri.fsPath, content: await readUriText(uri) };
+        return { ...base, scheme: uri.scheme, path: uri.fsPath, content: initial ? new TextDecoder().decode(initial) : await readUriText(uri) };
     }
-    const cached = await takePreloaded(uri);
+    const cached = initial ?? await takePreloaded(uri);
     if (cached) {
         // Send a typed array, avoiding a second webview fetch or a JSON array of bytes.
         const path = isVirtualUri(uri) ? uri.toString() : webview.asWebviewUri(uri).toString();

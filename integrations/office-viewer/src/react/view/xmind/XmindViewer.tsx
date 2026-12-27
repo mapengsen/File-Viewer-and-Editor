@@ -190,7 +190,7 @@ export default function XmindViewer() {
 
     useEffect(() => {
         handler.on('open', (payload) => {
-            loadXmind(payload);
+            return loadXmind(payload);
         }).on('saveDone', () => {
             setSaving(false);
             setDirty(false);

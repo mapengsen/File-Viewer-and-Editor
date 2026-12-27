@@ -30,7 +30,7 @@ export class ArchiveViewerProvider implements vscode.CustomReadonlyEditorProvide
 		return { uri, dispose: (): void => { } };
 	}
 
-	public resolveCustomEditor(document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel, _token: vscode.CancellationToken): void {
+	public async resolveCustomEditor(document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel, token: vscode.CancellationToken): Promise<void> {
 		const uri = document.uri;
 		const webview = webviewPanel.webview;
 		const folderPath = vscode.Uri.joinPath(uri, '..');
@@ -40,6 +40,8 @@ export class ArchiveViewerProvider implements vscode.CustomReadonlyEditorProvide
 		};
 
 		const handler = Handler.bind(webviewPanel, uri);
+		const frame = await handler.preparePreview(uri);
+		if (token.isCancellationRequested) return;
 		const suffix = getFileSuffix(uri.fsPath);
 		handleCommonEvent(uri, handler, { skipOpen: true });
 
@@ -68,6 +70,6 @@ export class ArchiveViewerProvider implements vscode.CustomReadonlyEditorProvide
 				return;
 		}
 
-		void ReactApp.view(webview, { route: 'zip' });
+		await ReactApp.view(webview, { route: 'zip' }, undefined, frame);
 	}
 }

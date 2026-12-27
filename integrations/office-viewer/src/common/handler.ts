@@ -4,7 +4,7 @@ import { SimpleEventEmitter } from "./simpleEventEmitter";
 import { WebviewPanel } from "vscode";
 import { Output } from "./Output";
 import { bindShortcutSettings } from '../../../../src/shortcut-settings.js';
-import { watchFile, takePreloaded } from '../../../../src/file-refresh.js';
+import { watchFile, takePreloaded, takeRestored } from '../../../../src/file-refresh.js';
 
 export class Handler {
 
@@ -58,8 +58,22 @@ export class Handler {
         return handle;
     }
 
-    takePreloaded(uri: vscode.Uri): Promise<Uint8Array | undefined> {
-        return takePreloaded(uri);
+    private initialBytes?: Uint8Array;
+
+    async preparePreview(uri: vscode.Uri) {
+        const prepared = await takeRestored(uri);
+        this.initialBytes = prepared?.bytes;
+        return prepared?.frame;
+    }
+
+    takeBytes() {
+        const bytes = this.initialBytes;
+        this.initialBytes = undefined;
+        return bytes;
+    }
+
+    async takePreloaded(uri: vscode.Uri): Promise<Uint8Array | undefined> {
+        return this.takeBytes() ?? await takePreloaded(uri);
     }
 
     // Re-run the original loader (including archive parsing) on disk changes.

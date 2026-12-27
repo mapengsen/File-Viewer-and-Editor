@@ -40,7 +40,12 @@ function receive({ data }) {
     if (!data)
         return;
     if (events[data.type]) {
-        events[data.type](data.content);
+        const handled = events[data.type](data.content);
+        const preview = document.getElementById('fve-first-frame');
+        if (preview && ['open', 'data'].includes(data.type)) {
+            const done = () => requestAnimationFrame(() => requestAnimationFrame(() => preview.remove()));
+            void Promise.resolve(handled).then(done, done);
+        }
     }
 }
 window.addEventListener('message', receive)
@@ -72,7 +77,7 @@ const getVscodeEvent = () => {
                     queueMicrotask(() => {
                         for (const msg of initialMessages) {
                             if (msg && events[msg.type]) {
-                                events[msg.type](msg.content);
+                                receive({ data: msg });
                             }
                         }
                     });

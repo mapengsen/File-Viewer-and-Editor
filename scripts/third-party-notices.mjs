@@ -34,6 +34,8 @@ for (const name of ['office-viewer', 'image-details']) {
     }
 }
 
+await addNotice('PDFium third-party licenses', join(integrations, 'office-viewer/node_modules/@hyzyla/pdfium/THIRD_PARTY_NOTICES.md'));
+
 const assetLicenses = join(integrations, 'office-viewer', 'licenses');
 for (const file of await readdir(assetLicenses, { withFileTypes: true })) {
     if (file.isFile()) await addNotice(file.name, join(assetLicenses, file.name));

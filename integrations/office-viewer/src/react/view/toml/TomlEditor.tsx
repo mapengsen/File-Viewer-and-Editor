@@ -133,6 +133,7 @@ export default function TomlEditor() {
                         blocked = pending = saveQueued = formatQueued = formatting = false;
                         setConflict(false);
                         setReady(true);
+                        document.getElementById('fve-first-frame')?.remove();
                     }
                     view.dispatch({
                         changes: { from: 0, to: view.state.doc.length, insert: next.text },

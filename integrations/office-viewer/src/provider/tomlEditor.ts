@@ -1,6 +1,6 @@
 import { notify } from '../../../../src/notifications.js';
 import * as vscode from 'vscode';
-import { bindRefresh } from '../../../../src/file-refresh.js';
+import { bindRefresh, takeTextPreview } from '../../../../src/file-refresh.js';
 import { Handler } from '../common/handler';
 import { ReactApp } from '../common/reactApp';
 import { getExtensionResourceRoots } from '../common/extensionResource';
@@ -96,6 +96,6 @@ export class TomlEditorProvider implements vscode.CustomTextEditorProvider {
                 { type: 'tomlSnapshot', content: { ...snapshot(), reset: true } },
                 { type: 'tomlProblem', content: buildProblemPayload() },
             ],
-        });
+        }, undefined, takeTextPreview(document));
     }
 }

@@ -1,3 +1,5 @@
+import { copyFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 
 // Reuse the workspace's existing esbuild installation. Keep each parser in
@@ -13,3 +15,20 @@ await build({
   format: 'cjs',
   minify: true,
 });
+
+const modules = resolve('integrations/office-viewer/node_modules');
+await Promise.all([
+  build({
+    entryPoints: ['src/preview-worker.js'],
+    nodePaths: [modules],
+    external: ['./html', './pptx', './heic'],
+    outfile: 'out/preview-worker.js',
+    platform: 'node', target: 'node18', format: 'cjs', bundle: true, minify: true,
+  }),
+  build({
+    entryPoints: [require.resolve('heic-decode')],
+    outfile: 'out/heic.js',
+    platform: 'node', target: 'node18', format: 'cjs', bundle: true, minify: true,
+  }),
+  copyFile(resolve(modules, '@hyzyla/pdfium/dist/pdfium.wasm'), 'out/pdfium.wasm'),
+]);

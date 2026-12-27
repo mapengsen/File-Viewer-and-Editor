@@ -268,7 +268,7 @@ export default function PowerPoint() {
 
     useEffect(() => {
         handler.on('open', (payload) => {
-            loadPresentation(payload);
+            return loadPresentation(payload);
         }).emit('init');
 
         return () => {

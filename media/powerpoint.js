@@ -872,6 +872,7 @@ if (initialRenderEl) {
   try {
     const initial = JSON.parse(raw);
     display(initial.slide, initial.resetThumbnails, initial.selection);
+    document.getElementById('fve-first-frame')?.remove();
   } catch {
     vscode.postMessage({ type: 'ready' });
   }

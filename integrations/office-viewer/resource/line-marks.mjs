@@ -336,6 +336,11 @@ if (document.body?.dataset.lineMarksFile) {
   const frame = document.querySelector('#canvas iframe, #preview-document');
   if (frame) {
     if (frame.id === 'preview-document') {
+      const preview = document.getElementById('fve-first-frame');
+      if (preview) {
+        if (frame.contentDocument?.readyState === 'complete') preview.remove();
+        else frame.addEventListener('load', () => preview.remove(), { once: true });
+      }
       globalThis.acquireVsCodeApi?.()?.postMessage({ type: 'fileEditorShortcutsReady' });
     }
     let dispose;

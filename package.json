@@ -2,7 +2,7 @@
   "name": "vscode-visual-html-designer",
   "displayName": "File Viewer and Editor",
   "description": "Free visual file editor for HTML, PowerPoint, Markdown, Word, spreadsheets, images, and other file formats.",
-  "version": "0.3.34",
+  "version": "0.3.35",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
@@ -121,7 +121,7 @@
             "type": "boolean",
             "default": true,
             "scope": "window",
-            "description": "Preload supported files from restored tabs in the background without switching tabs. Large files load on demand."
+            "description": "Prepare the first view of supported files in restored tabs without switching tabs. Large files load on demand."
           },
           "htmlDesign.syncDelay": {
             "type": "number",
@@ -760,6 +760,7 @@
     ]
   },
   "scripts": {
+    "pretest": "node scripts/build-parsers.mjs",
     "test": "node --test",
     "package": "vsce package",
     "setup": "npm ci --prefix integrations/office-viewer && npm ci --prefix integrations/image-details",

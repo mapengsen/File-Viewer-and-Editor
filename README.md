@@ -14,7 +14,9 @@ Popup notifications are off by default. Turn on `fileEditor.notifications` in VS
 
 ### Restoring previews at startup
 
-When VS Code restores a window, the extension preloads supported files in the background. Each editor group stays on its selected tab. This works for all supported formats, including files on Remote SSH. VS Code creates each preview when you first show it and keeps it available when you switch away. Unsaved tabs are skipped. Large files and files over the startup memory budget load on demand. To disable preloading, turn off `fileEditor.preloadRestoredTabs` in Settings.
+On startup, a background worker prepares the first view of restored files across editor groups, including Remote SSH files. Each group keeps its selected tab. Depending on the format, the preview shows an image, the first PDF page or slide, the first rows of a spreadsheet, formatted text, a font sample or an archive listing. VS Code creates the interactive editor when you first show the tab and keeps it available when you switch away.
+
+Changed or closed tabs discard their cached previews. Unsaved files, files over the size or memory limits, and previews that fail or time out use the regular editor loading path. Turn off `fileEditor.preloadRestoredTabs` in Settings to disable startup previews.
 
 ## Supported files
 

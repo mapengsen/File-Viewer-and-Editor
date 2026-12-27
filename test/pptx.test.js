@@ -35,6 +35,18 @@ function fixture() {
   return zipSync(Object.fromEntries(Object.entries(entries).map(([key, value]) => [key, typeof value === 'string' ? strToU8(value) : value])));
 }
 
+test('a restored slide uses the same editable fields and ordering as a fresh deck', async t => {
+  const renderer = require('../src/preview').createRenderer();
+  t.after(() => renderer.dispose());
+  const bytes = fixture();
+  const frame = await renderer.render({ ext: 'pptx', bytes }, () => true);
+  assert.match(frame.html, /Title original/);
+  const deck = new Presentation(bytes);
+  deck.slideData(0);
+  const field = frame.slide.objects[0].paragraphs[0][0];
+  assert.equal(deck.value(field.key), 'Title original');
+});
+
 test('PPTX editing follows slide relationships and preserves runs, fields and untouched parts', () => {
   const bytes = fixture();
   const deck = new Presentation(bytes);

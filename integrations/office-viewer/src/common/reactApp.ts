@@ -1,3 +1,4 @@
+import { withFirstFrame } from '../../../../src/file-refresh.js';
 import * as vscode from 'vscode';
 import { extensionResource, readExtensionText } from './extensionResource';
 import { IconService } from '../service/icon/iconService';
@@ -105,7 +106,7 @@ export class ReactApp {
         return tags.join('');
     }
 
-    public static async view(webview: vscode.Webview, option: ReactViewOptions, initial?: Promise<ReactViewInitialMessage | undefined>) {
+    public static async view(webview: vscode.Webview, option: ReactViewOptions, initial?: Promise<ReactViewInitialMessage | undefined>, frame?: { html?: string; src?: string }) {
         const [html, manifest, iconConfig, message] = await Promise.all([
             readExtensionText(this.context, 'out', 'webview', 'index.html'),
             this.loadManifest(),
@@ -136,9 +137,9 @@ export class ReactApp {
         }).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
         const baseUrl = webview.asWebviewUri(this.webviewUri).toString();
         const preloadTags = this.buildRoutePreloadTags(manifest, option.route);
-        webview.html = html
+        webview.html = withFirstFrame(html
             .replace('{{csp}}', policy)
             .replace('{{configs}}', () => config)
-            .replace('<base href="/">', () => `<base href="${baseUrl}/">${preloadTags}`);
+            .replace('<base href="/">', () => `<base href="${baseUrl}/">${preloadTags}`), frame);
     }
 }

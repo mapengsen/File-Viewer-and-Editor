@@ -157,7 +157,7 @@ export default function Word() {
     useEffect(() => {
         handler
             .on("open", (payload: WordOpenPayload) => {
-                void loadDocument(payload);
+                return loadDocument(payload);
             })
             .emit("init");
     }, [loadDocument]);

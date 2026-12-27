@@ -236,13 +236,17 @@ export function getHtmlForWebview(
   displayMode: string,
   shortcuts: vscode.Uri,
   converter?: vscode.Uri,
+  frame?: { src?: string; original?: boolean },
 ): string {
   // Implementation moved from imageDetailsEditor.ts
   // Convert the image URI to a webview URI
   const baseUri = webview.asWebviewUri(imageUri);
   const imageWebviewUri = escapeHtml(baseUri.with({ query: [baseUri.query, 'v=' + revision].filter(Boolean).join('&') }).toString());
   const nonce = randomBytes(18).toString('base64');
-  const imageSrc = converter ? '' : `src="${imageWebviewUri}"`;
+  const originalSrc = converter ? '' : `src="${imageWebviewUri}"`;
+  const imageSrc = frame?.src
+    ? `data-fve-ready src="${escapeHtml(frame.src)}"` + (frame.original || converter ? '' : ` data-full-src="${imageWebviewUri}"`)
+    : originalSrc;
   const fileExtension = imageUri.path.slice(imageUri.path.lastIndexOf('.')).toLowerCase();
   const jpegOrPng = /^\.(?:jpe?g|pjpeg|pjp|png)$/.test(fileExtension);
 
@@ -1103,7 +1107,7 @@ export function getHtmlForWebview(
             <div class="thumbnail-container">
                 <div class="metadata-label">🖼️ ${t.thumbnail}</div>
                 <div class="thumbnail-preview">
-                    <img ${imageSrc} alt="Thumbnail" class="thumbnail-image">
+                    <img ${frame?.src ? '' : originalSrc} alt="Thumbnail" class="thumbnail-image">
                 </div>
                 <div id="metadataActions" hidden>
                 ${
@@ -1281,6 +1285,20 @@ export function getHtmlForWebview(
         }
 
         imagePreview.addEventListener('load', sizePreview);
+        if (imagePreview.complete) sizePreview();
+        if (imagePreview.hasAttribute('data-fve-ready')) {
+            const thumbnail = document.querySelector('.thumbnail-image');
+            if (thumbnail) thumbnail.src = imagePreview.src;
+            const fullSrc = imagePreview.dataset.fullSrc;
+            if (fullSrc) requestAnimationFrame(() => {
+                const full = new Image();
+                full.onload = () => {
+                    imagePreview.src = fullSrc;
+                    if (thumbnail) thumbnail.src = fullSrc;
+                };
+                full.src = fullSrc;
+            });
+        }
         new ResizeObserver(sizePreview).observe(imageContainer);
 
         function updateZoom(newZoom) {

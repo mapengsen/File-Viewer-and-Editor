@@ -74,6 +74,7 @@ function displayDocument(message) {
   const view = page.defaultView;
   const { scrollX, scrollY } = view;
   const firstRender = version === -1;
+  if (firstRender) requestAnimationFrame(() => document.getElementById('fve-first-frame')?.remove());
   version = message.version;
   delay = message.delay;
   closeColorPicker();

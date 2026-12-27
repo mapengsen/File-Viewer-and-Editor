@@ -83,6 +83,7 @@ function makeElement(id, attrs = {}) {
     dispatchEvent(type, event = {}) {
       for (const fn of listeners.get(type) || []) fn(event);
     },
+    hasAttribute(name) { return this.attributes.has(name); },
     setAttribute(name, value) { this.attributes.set(name, value); },
     focus() { this.focused = true; },
     closest(selector) {
@@ -101,7 +102,7 @@ test('image opens without a metadata read, loads details on demand and respects 
   let webviewMessageHandler;
   let notifications = false;
   let reads = 0;
-  let refresh;
+  let refresh, restored;
 
   const vscode = {
     env: {
@@ -133,6 +134,7 @@ test('image opens without a metadata read, loads details on demand and respects 
     if (id === '../../../src/file-refresh.js') return {
       watchFile: (panel, uri, fn) => { refresh = fn; return () => fn(() => true, true); },
       readPreviewFile: vscode.workspace.fs.readFile,
+      takeRestored: async () => restored,
     };
     if (id === '../../../src/shortcut-settings.js') return { bindShortcutSettings: () => {} };
     return imageDetailsRequire(id);
@@ -344,4 +346,11 @@ test('image opens without a metadata read, loads details on demand and respects 
   await refresh(() => true, false, { size: pngBytes.length });
   assert.notEqual(panel.webview.html, initialHtml);
   assert.equal(reads, 1);
+
+  restored = { frame: { src: 'data:image/png;base64,' + pngBytes.toString('base64'), original: true } };
+  await provider.resolveCustomEditor(document, panel, {});
+  assert.match(panel.webview.html, /<img data-fve-ready src="data:image\/png;base64,/);
+  assert.equal(panel.webview.html.split(restored.frame.src).length, 2, 'only one copy of the embedded image');
+  await refresh(() => true, true, { size: pngBytes.length });
+  assert.ok(!panel.webview.html.includes(restored.frame.src), 'a manual refresh must use the current file');
 });

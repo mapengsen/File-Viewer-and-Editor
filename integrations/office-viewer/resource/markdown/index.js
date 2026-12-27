@@ -113,6 +113,7 @@ const openMarkdown = async (md) => {
       },
     },
     after() {
+      document.getElementById('fve-first-frame')?.remove();
       bindLinkErrors(handler, editor);
       bindColorControls(editor);
       const view = editor.vditor;

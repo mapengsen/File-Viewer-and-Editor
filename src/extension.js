@@ -6,7 +6,7 @@ const { escapeAttribute } = require('./html');
 const { registerPowerPoint } = require('./powerpoint');
 const { registerFileIntegrations } = require('./integrations');
 const { bindShortcutSettings } = require('./shortcut-settings');
-const { bindRefresh, refreshFile } = require('./file-refresh');
+const { bindRefresh, refreshFile, takeTextPreview, withFirstFrame } = require('./file-refresh');
 const { prepareRestoredTabs } = require('./startup');
 const defaultHtmlZoom = 85;
 const defaultOutlineDepth = 3;
@@ -88,14 +88,14 @@ function openDesign(context, initialDocument, panel) {
       vscode.workspace.openTextDocument(uri);
   }
 
-  function buildDocumentMessage(document, type = 'snapshot', scrollPosition) {
+  function buildDocumentMessage(document, type = 'snapshot', scrollPosition, preparedHtml) {
     return {
-      type, version: document.version, html: parseSource(document.getText()),
+      type, version: document.version, html: preparedHtml ?? parseSource(document.getText()),
       baseUrl, documentUrl, filename, delay: config(), scrollPosition
     };
   }
 
-  function sendDocument(document, type = 'snapshot', scrollPosition) {
+  function sendDocument(document, type = 'snapshot', scrollPosition, preparedHtml) {
     return post(buildDocumentMessage(document, type, scrollPosition));
   }
 
@@ -193,9 +193,10 @@ function openDesign(context, initialDocument, panel) {
   const initialScrollPosition = scrollPositionKey
     ? pendingScrollPosition ?? context.globalState.get(scrollPositionKey)
     : undefined;
-  const initialSnapshot = buildDocumentMessage(initialDocument, 'snapshot', initialScrollPosition);
+  const frame = takeTextPreview(initialDocument);
+  const initialSnapshot = buildDocumentMessage(initialDocument, 'snapshot', initialScrollPosition, frame?.snapshot);
   ready = true;
-  webview.html = shell(
+  webview.html = withFirstFrame(shell(
     webview,
     media,
     markdown,
@@ -203,7 +204,7 @@ function openDesign(context, initialDocument, panel) {
     lineMarks,
     uri.toString(),
     initialSnapshot
-  );
+  ), frame);
   return panel;
 
   function acknowledge(document, raw) {

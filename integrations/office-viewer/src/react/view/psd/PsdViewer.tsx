@@ -77,7 +77,7 @@ export default function PsdViewer() {
 
     useEffect(() => {
         handler.on('open', (payload) => {
-            loadPsd(payload);
+            return loadPsd(payload);
         }).emit('init');
     }, [loadPsd]);
 

@@ -351,7 +351,7 @@ function ParquetViewer() {
 
     useEffect(() => {
         handler
-            .on('open', (payload) => { void loadParquet(payload); })
+            .on('open', (payload) => { return loadParquet(payload); })
             .on('saveDone', () => {
                 savingRef.current = false;
                 setSaving(false);

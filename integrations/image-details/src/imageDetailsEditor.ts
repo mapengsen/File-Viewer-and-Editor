@@ -9,7 +9,7 @@
 import * as vscode from 'vscode';
 import { notify, notificationsEnabled } from '../../../src/notifications.js';
 import * as path from 'path';
-import { watchFile, readPreviewFile } from '../../../src/file-refresh.js';
+import { watchFile, readPreviewFile, takeRestored } from '../../../src/file-refresh.js';
 import { randomUUID } from 'node:crypto';
 import { bindShortcutSettings } from '../../../src/shortcut-settings.js';
 
@@ -125,11 +125,11 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
             const converter = /\.(?:heic|heif|tiff?)$/i.test(document.uri.path)
                 ? webview.asWebviewUri(vscode.Uri.joinPath(assetRoot, 'dist', 'preview.js'))
                 : undefined;
-            const render = () => {
+            const render = (frame?: { src?: string; original?: boolean }) => {
                 metadata = undefined;
                 webview.html = getHtmlForWebview(
                     webview, document.uri, ++revision, this.getTranslations(),
-                    this.getDisplayMode(), shortcuts, converter,
+                    this.getDisplayMode(), shortcuts, converter, frame,
                 );
             };
             const refreshImage = watchFile(webviewPanel, document.uri, async (current: () => boolean, manual: boolean, stat?: vscode.FileStat) => {
@@ -287,7 +287,9 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                 }
             );
             webviewPanel.onDidDispose(() => { revision++; subscription.dispose(); });
-            render();
+            const initialRevision = revision;
+            const prepared = await takeRestored(document.uri);
+            if (revision === initialRevision) render(prepared?.frame);
         } catch (error) {
             // Log error and show error message in webview
             console.error('Error loading image details:', error);

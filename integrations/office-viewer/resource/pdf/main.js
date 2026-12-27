@@ -497,6 +497,8 @@
       void PDFViewerApplication.initializedPromise.then(() => openPdfDocument(payload));
     });
     PDFViewerApplication.initializedPromise.then(() => {
+      const preview = document.getElementById('fve-first-frame');
+      if (preview) PDFViewerApplication.eventBus.on('pagerendered', () => preview.remove(), { once: true });
       initSidebarResize();
       setupSidebarOpenStatePersistence();
       const optsOnLoad = () => {

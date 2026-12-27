@@ -36,7 +36,7 @@ export default function IcnsViewer() {
 
     useEffect(() => {
         handler.on('open', (payload) => {
-            loadIcns(payload);
+            return loadIcns(payload);
         }).emit('init');
     }, [loadIcns]);
 
