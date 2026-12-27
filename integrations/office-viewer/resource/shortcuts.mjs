@@ -10,7 +10,9 @@ let overrides = {};
 
 if (typeof window !== 'undefined') {
   window.addEventListener('message', ({ data }) => {
-    if (data?.type === messageType && data.content && typeof data.content === 'object') overrides = data.content;
+    if (data?.type !== messageType) return;
+    if (data.content && typeof data.content === 'object') overrides = data.content;
+    document.documentElement.toggleAttribute('data-file-editor-notifications', data.notifications === true);
   });
 }
 

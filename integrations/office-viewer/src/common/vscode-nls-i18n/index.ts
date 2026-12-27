@@ -1,5 +1,5 @@
-import { ExtensionContext, env, workspace } from 'vscode';
-import { extensionResource, readExtensionText } from '../extensionResource';
+import { ExtensionContext, env } from 'vscode';
+import { readExtensionText } from '../extensionResource';
 
 interface LanguagePack {
     [key: string]: string;
@@ -38,56 +38,24 @@ class Localize {
         });
     }
 
-    private async nlsFileExists(context: ExtensionContext, fileName: string): Promise<boolean> {
-        try {
-            await workspace.fs.stat(extensionResource(context, fileName));
-            return true;
-        } catch {
-            return false;
-        }
-    }
-
-    private async readLanguagePack(context: ExtensionContext, fileName: string): Promise<LanguagePack> {
-        try {
-            const text = await readExtensionText(context, fileName);
-            return JSON.parse(text);
-        } catch {
-            return {};
-        }
-    }
-
     private async resolveLanguagePack(context: ExtensionContext): Promise<LanguagePack> {
-        let resolvedFile = DEFAULT_NLS_FILE;
-
-        if (this.options.locale) {
-            let locale = this.options.locale;
-            while (locale) {
-                const candidate = `package.nls.${locale}.json`;
-                if (await this.nlsFileExists(context, candidate)) {
-                    resolvedFile = candidate;
-                    break;
-                }
-                const index = locale.lastIndexOf('-');
-                if (index > 0) {
-                    locale = locale.substring(0, index);
-                } else {
-                    resolvedFile = DEFAULT_NLS_FILE;
-                    break;
+        const read = (file: string) => readExtensionText(context, file).then(text => JSON.parse(text) as LanguagePack);
+        // Try the locale and the default together. A missing pack needs no separate stat.
+        const local = async () => {
+            let locale = this.options.locale?.toLowerCase();
+            while (locale && locale !== 'en') {
+                try {
+                    return await read('package.nls.' + locale + '.json');
+                } catch {
+                    const split = locale.lastIndexOf('-');
+                    if (split < 0) break;
+                    locale = locale.slice(0, split);
                 }
             }
-        }
-
-        let defaultLanguageBundle: LanguagePack = {};
-        if (resolvedFile !== DEFAULT_NLS_FILE) {
-            defaultLanguageBundle = await this.readLanguagePack(context, DEFAULT_NLS_FILE);
-        }
-
-        const resolvedLanguageBundle = await this.readLanguagePack(context, resolvedFile);
-
-        return {
-            ...defaultLanguageBundle,
-            ...resolvedLanguageBundle,
+            return {};
         };
+        const [fallback, translated] = await Promise.all([read(DEFAULT_NLS_FILE).catch(() => ({})), local()]);
+        return { ...fallback, ...translated };
     }
 }
 

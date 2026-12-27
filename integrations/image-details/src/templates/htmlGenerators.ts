@@ -222,12 +222,17 @@ export function generateColorInfoHtml(
 /**
  * 🟢 Generate main webview HTML
  */
+export function getMetadataSections(metadata: any, t: Translations, states: SectionStates, mode: string): string {
+  return generateBasicInfoSection(metadata, t, states, mode)
+    + generateColorInfoHtml(metadata.colorInfo, t, states, mode)
+    + (metadata.exif ? generateExifHtml(metadata.exif, t, states, mode) : '');
+}
+
 export function getHtmlForWebview(
   webview: vscode.Webview,
   imageUri: vscode.Uri,
-  metadata: any,
+  revision: number,
   t: Translations,
-  sectionStates: SectionStates,
   displayMode: string,
   shortcuts: vscode.Uri,
   converter?: vscode.Uri,
@@ -235,10 +240,10 @@ export function getHtmlForWebview(
   // Implementation moved from imageDetailsEditor.ts
   // Convert the image URI to a webview URI
   const baseUri = webview.asWebviewUri(imageUri);
-  const imageWebviewUri = escapeHtml(baseUri.with({ query: [baseUri.query, 'v=' + (metadata.previewRevision ?? metadata.revision)].filter(Boolean).join('&') }).toString());
+  const imageWebviewUri = escapeHtml(baseUri.with({ query: [baseUri.query, 'v=' + revision].filter(Boolean).join('&') }).toString());
   const nonce = randomBytes(18).toString('base64');
   const imageSrc = converter ? '' : `src="${imageWebviewUri}"`;
-  const fileExtension = String(metadata.extension).toLowerCase();
+  const fileExtension = imageUri.path.slice(imageUri.path.lastIndexOf('.')).toLowerCase();
   const jpegOrPng = /^\.(?:jpe?g|pjpeg|pjp|png)$/.test(fileExtension);
 
   return `<!DOCTYPE html>
@@ -508,6 +513,10 @@ export function getHtmlForWebview(
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
             cursor: copy;
         }
+        #metadataActions[hidden], #removeExifBtn[hidden] {
+            display: none;
+        }
+
         .remove-exif-button {
             width: 100%;
             margin-top: 8px;
@@ -1047,7 +1056,7 @@ export function getHtmlForWebview(
         }
     </style>
 </head>
-<body${converter ? ` data-preview-url="${imageWebviewUri}" data-preview-format="${escapeHtml(metadata.extension)}"` : ''}>
+<body${converter ? ` data-preview-url="${imageWebviewUri}" data-preview-format="${escapeHtml(fileExtension)}"` : ''}>
     <div class="container">
         <div class="image-toolbar">
             <button type="button" class="zoom-button" data-action="refreshImage"
@@ -1096,9 +1105,10 @@ export function getHtmlForWebview(
                 <div class="thumbnail-preview">
                     <img ${imageSrc} alt="Thumbnail" class="thumbnail-image">
                 </div>
+                <div id="metadataActions" hidden>
                 ${
-                  metadata.exif && jpegOrPng
-                    ? `<button class="remove-exif-button" data-action="removeExifData" id="removeExifBtn">
+                  jpegOrPng
+                    ? `<button class="remove-exif-button" data-action="removeExifData" id="removeExifBtn" hidden>
                     🗑️ ${t.removeExif}
                 </button>`
                     : ""
@@ -1109,37 +1119,9 @@ export function getHtmlForWebview(
                 <button class="view-json-button" data-action="viewJsonMetadata">
                     📋 ${t.viewJsonMetadata}
                 </button>
+                </div>
             </div>
-            
-            <div class="${displayMode === "list" ? "list-mode" : ""}">
-                <!-- Basic Information Section -->
-                ${generateBasicInfoSection(
-                  metadata,
-                  t,
-                  sectionStates,
-                  displayMode
-                )}
-                
-                ${generateColorInfoHtml(
-                  metadata.colorInfo,
-                  t,
-                  sectionStates,
-                  displayMode
-                )}
-                
-                ${
-                  metadata.exif
-                    ? generateExifHtml(
-                        metadata.exif,
-                        t,
-                        sectionStates,
-                        displayMode
-                      )
-                    : ""
-                }
-            </div>
-            
-                        <p><br><br></p>
+            <div id="metadataSections" class="${displayMode === "list" ? "list-mode" : ""}" aria-busy="true">…</div>
         </div>
     </div>
     
@@ -1230,7 +1212,13 @@ export function getHtmlForWebview(
         const detailsButton = document.getElementById('toggleDetails');
         const copyPathButton = document.getElementById('copyImagePath');
 
+        const previewRevision = ${revision};
+        let requestedDetails = false;
         function showDetails(visible) {
+            if (visible && !requestedDetails) {
+                requestedDetails = true;
+                vscode.postMessage({ command: 'loadDetails', revision: previewRevision });
+            }
             metadataPanel.hidden = !visible;
             const label = visible ? detailsButton.dataset.hideLabel : detailsButton.dataset.showLabel;
             detailsButton.title = label;
@@ -1238,7 +1226,6 @@ export function getHtmlForWebview(
             detailsButton.setAttribute('aria-expanded', String(visible));
         }
 
-        showDetails(vscode.getState()?.detailsVisible === true);
 
         function showImageShadow(visible) {
             imagePreview.classList.toggle('show-shadow', visible);
@@ -1424,6 +1411,7 @@ export function getHtmlForWebview(
         
         let copyFeedbackTimer;
         function showCopyFeedback(text, clickedElement) {
+            if (!document.documentElement.hasAttribute('data-file-editor-notifications')) return;
             const feedback = document.getElementById('copyFeedback');
             const shortText = text.length > 30 ? text.substring(0, 30) + '...' : text;
             feedback.textContent = '✅ ' + copiedText + ': ' + shortText;
@@ -1562,18 +1550,10 @@ export function getHtmlForWebview(
                     text: text
                 });
                 
-                // Show feedback
-                const feedback = document.getElementById('copyFeedback');
-                if (feedback) {
-                    feedback.textContent = '✅ JSON ' + copiedText + '!';
-                    feedback.classList.add('show');
-                    setTimeout(() => {
-                        feedback.classList.remove('show');
-                    }, 2000);
-                }
+                showCopyFeedback('JSON', jsonContent);
             }
         }
-        
+
         // Resize modal functionality
         let originalWidth = 0;
         let originalHeight = 0;
@@ -1693,7 +1673,7 @@ export function getHtmlForWebview(
             applyBtn.textContent = 'Resizing...';
             
             let webp;
-            if (${JSON.stringify(String(metadata.extension).toLowerCase())} === '.webp') {
+            if (${JSON.stringify(fileExtension)} === '.webp') {
                 try {
                     const canvas = document.createElement('canvas');
                     canvas.width = width;
@@ -1750,6 +1730,21 @@ export function getHtmlForWebview(
         window.addEventListener('message', event => {
             const message = event.data;
             switch (message.command) {
+                case 'details': {
+                    if (message.revision !== previewRevision) break;
+                    const sections = document.getElementById('metadataSections');
+                    sections.setAttribute('aria-busy', 'false');
+                    if (message.error) {
+                        sections.textContent = message.error;
+                        requestedDetails = false;
+                        break;
+                    }
+                    sections.innerHTML = message.html;
+                    const remove = document.getElementById('removeExifBtn');
+                    if (remove) remove.hidden = !message.hasExif;
+                    document.getElementById('metadataActions').hidden = false;
+                    break;
+                }
                 case 'filePathCopied':
                     showCopyFeedback(message.filePath, copyPathButton);
                     break;
@@ -1807,10 +1802,7 @@ export function getHtmlForWebview(
             }
         });
         
-        // Initialize section states based on saved preferences
-        document.addEventListener('DOMContentLoaded', function() {
-            // Section states are already set server-side, no need to re-initialize
-        });
+        showDetails(vscode.getState()?.detailsVisible === true);
     </script>
 </body>
 </html>`;

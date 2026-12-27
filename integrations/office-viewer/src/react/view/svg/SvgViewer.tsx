@@ -1,3 +1,4 @@
+import { notificationsEnabled } from '../../util/vscode';
 import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowSize } from '../../util/reactUtils';
@@ -279,7 +280,7 @@ function SvgViewerInner() {
 
     const onCopy = async () => {
         await navigator.clipboard.writeText(content);
-        message.success({
+        if (notificationsEnabled()) message.success({
             duration: 2,
             content: copySuccessText,
         });

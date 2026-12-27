@@ -1,3 +1,4 @@
+import { notify } from '../../../../src/notifications.js';
 import * as vscode from 'vscode';
 import { SimpleEventEmitter } from "./simpleEventEmitter";
 import { WebviewPanel } from "vscode";
@@ -22,7 +23,7 @@ export class Handler {
                 await callback(content)
             } catch (error) {
                 Output.debug(error)
-                vscode.window.showErrorMessage(error.message)
+                notify.error(error.message)
             }
         })
         return this;
@@ -70,9 +71,9 @@ export class Handler {
             loading = result.catch(() => {});
             return result;
         };
-        this.on(event, () => {
+        this.on(event, options => {
             ready = true;
-            return enqueue();
+            if (!options?.initialPayloadConsumed) return enqueue();
         });
         watchFile(this.panel, uri, (_current: () => boolean, manual: boolean) => ready || manual ? enqueue() : undefined);
     }

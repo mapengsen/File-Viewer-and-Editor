@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { readFile } from 'node:fs/promises';
 
 const extensionTextCache = new Map<string, Promise<string>>();
 
@@ -15,13 +16,14 @@ export function readExtensionText(context: vscode.ExtensionContext, ...segments:
     const cacheKey = resource.toString();
     let pending = extensionTextCache.get(cacheKey);
     if (!pending) {
-        pending = Promise.resolve(vscode.workspace.fs.readFile(resource)).then(
-            (bytes) => new TextDecoder().decode(bytes),
-            (error) => {
-                extensionTextCache.delete(cacheKey);
-                throw error;
-            },
-        );
+        // Read bundled assets in the extension host, without a workbench round trip.
+        const read = resource.scheme === 'file'
+            ? readFile(resource.fsPath, 'utf8')
+            : Promise.resolve(vscode.workspace.fs.readFile(resource)).then(bytes => new TextDecoder().decode(bytes));
+        pending = read.catch(error => {
+            extensionTextCache.delete(cacheKey);
+            throw error;
+        });
         extensionTextCache.set(cacheKey, pending);
     }
     return pending;

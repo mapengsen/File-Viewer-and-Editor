@@ -60,10 +60,15 @@ const getVscodeEvent = () => {
             return this;
         },
         emit(event: string, data?: any) {
-            if (event === 'init' && !initialMessagesConsumed) {
+            if ((event === 'init' || event === 'images') && !initialMessagesConsumed) {
                 const initialMessages = getConfigs()?.initialMessages;
-                if (Array.isArray(initialMessages) && initialMessages.length > 0) {
+                if (Array.isArray(initialMessages) && initialMessages.length > 0 && (event === 'images') === (initialMessages[0]?.type === 'images')) {
                     initialMessagesConsumed = true;
+                    // A gallery still needs to activate its file watcher when its
+                    // initial listing was embedded in the webview.
+                    postMessage(event === 'images'
+                        ? { type: event, content: { initialPayloadConsumed: true } }
+                        : { type: 'fileEditorShortcutsReady' });
                     queueMicrotask(() => {
                         for (const msg of initialMessages) {
                             if (msg && events[msg.type]) {
@@ -79,6 +84,10 @@ const getVscodeEvent = () => {
     }
 }
 export const handler = getVscodeEvent();
+
+export function notificationsEnabled(): boolean {
+    return document.documentElement.hasAttribute('data-file-editor-notifications');
+}
 
 export function isCompose(e) {
     return e.metaKey || e.ctrlKey;

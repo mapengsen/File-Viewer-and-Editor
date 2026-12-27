@@ -100,25 +100,13 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 		}
 
 		if (route) {
-			if (imageControl) {
-				return imageControl.prepareInitialInlineImages().then((imagesPayload) =>
-					ReactApp.view(webview, {
-						route,
-						documentCacheId: uri.toString(),
-						...(imagesPayload ? { initialMessages: [{ type: 'images', content: imagesPayload }] } : {}),
-					}),
-				);
-			}
-			if (!skipCommonOpen) {
-				return common.prepareInitialInlinePayload().then((openPayload) =>
-					ReactApp.view(webview, {
-						route,
-						documentCacheId: uri.toString(),
-						...(openPayload ? { initialMessages: [{ type: 'open', content: openPayload }] } : {}),
-					}),
-				);
-			}
-			return ReactApp.view(webview, { route, documentCacheId: uri.toString() });
+			// Load the shell and its asset manifest while preparing the first document.
+			const initial = imageControl
+				? imageControl.prepareInitialInlineImages().then(content => content && { type: 'images', content })
+				: !skipCommonOpen
+					? common.prepareInitialInlinePayload().then(content => content && { type: 'open', content })
+					: undefined;
+			return ReactApp.view(webview, { route, documentCacheId: uri.toString() }, initial);
 		}
 	}
 

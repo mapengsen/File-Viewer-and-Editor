@@ -1,9 +1,8 @@
 const vscode = require('vscode');
+const { notify } = require('./notifications');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
-const { diffChars } = require('diff');
-const { parseSource, escapeAttribute } = require('./html');
-const { printDocument } = require('./print');
+const { escapeAttribute } = require('./html');
 const { registerPowerPoint } = require('./powerpoint');
 const { registerFileIntegrations } = require('./integrations');
 const { bindShortcutSettings } = require('./shortcut-settings');
@@ -38,7 +37,7 @@ async function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand('htmlDesign.open', async () => {
     const document = vscode.window.activeTextEditor?.document;
     if (document?.languageId !== 'html') {
-      vscode.window.showInformationMessage('Open an HTML file to use Design View.');
+      notify.info('Open an HTML file to use Design View.');
       return;
     }
     const key = document.uri.toString();
@@ -57,6 +56,7 @@ async function activate(context) {
 }
 
 function openDesign(context, initialDocument, panel) {
+  const { parseSource } = require('../out/html');
   const uri = initialDocument.uri;
   const uriKey = uri.toString();
   const filename = path.posix.basename(uri.path) || initialDocument.fileName;
@@ -127,7 +127,7 @@ function openDesign(context, initialDocument, panel) {
         const document = await documentNow();
         if (active && panel.visible && !expectedWrite) await sendDocument(document);
       } catch (error) {
-        if (active) void vscode.window.showErrorMessage('HTML Editor: ' + error.message);
+        if (active) void notify.error('HTML Editor: ' + error.message);
       }
     }, 120);
   }
@@ -162,7 +162,7 @@ function openDesign(context, initialDocument, panel) {
           else await vscode.commands.executeCommand('workbench.action.files.save');
         } else if (message.type === 'print') {
           const document = await documentNow();
-          await printDocument(document, workspace);
+          await require('./print').printDocument(document, workspace);
         } else if (message.type === 'fullscreen') {
           await vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
         } else if (message.type === 'copyPath' && !initialDocument.isUntitled) {
@@ -180,7 +180,7 @@ function openDesign(context, initialDocument, panel) {
       } catch (error) {
         if (!active) return;
         if (message.type === 'edit') void post({ type: 'retry' });
-        void vscode.window.showErrorMessage('HTML Editor: ' + error.message);
+        void notify.error('HTML Editor: ' + error.message);
       }
     })
   ];
@@ -227,7 +227,7 @@ function openDesign(context, initialDocument, panel) {
       return;
     }
     const edit = new vscode.WorkspaceEdit();
-    const changes = diffChars(bodySource, body, { timeout: 80 });
+    const changes = require('diff').diffChars(bodySource, body, { timeout: 80 });
     let position = start;
     const cutsLineEnding = changes && changes.some(change => {
       if (!change.added) position += change.value.length;

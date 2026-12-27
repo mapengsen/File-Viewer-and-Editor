@@ -1,6 +1,4 @@
-const parse5 = require('parse5');
-
-function htmlParts(source) {
+function htmlParts(source, parse5) {
   const document = parse5.parse(source, { sourceCodeLocationInfo: true, scriptingEnabled: false });
   const html = document.childNodes.find(node => node.tagName === 'html');
   const head = html.childNodes.find(node => node.tagName === 'head');
@@ -44,7 +42,8 @@ function record(node, source, range, innerStart, innerEnd) {
 }
 
 function parseSource(source) {
-  const { html, head, body } = htmlParts(source);
+  const parse5 = require('parse5');
+  const { html, head, body } = htmlParts(source, parse5);
   const location = body.sourceCodeLocation;
   const children = extent({ childNodes: body.childNodes });
   const start = location?.startTag?.endOffset ?? children?.[0] ??
@@ -52,9 +51,10 @@ function parseSource(source) {
     html.sourceCodeLocation?.endTag?.startOffset ?? source.length;
   const closing = location?.endTag?.startOffset ?? html.sourceCodeLocation?.endTag?.startOffset;
   const end = Math.max(start, closing ?? location?.endOffset ?? children?.[1] ?? start);
-  // The HTML parser can merge whitespace after </html> into the final body text node.
-  // Parse the editable prefix separately so its text locations never include closing tags.
-  const content = closing === undefined ? body : htmlParts(source.slice(0, end)).body;
+  // Only reparse if trailing text (even whitespace) could have been folded
+  // into the body. Adjacent closing tags cannot alter the editable subtree.
+  const cleanEnd = closing === undefined || /^(?:<\/body\s*>)?(?:<\/html\s*>)?$/i.test(source.slice(end));
+  const content = cleanEnd ? body : htmlParts(source.slice(0, end), parse5).body;
   const styles = head.childNodes.filter(node =>
     node.tagName === 'style' ||
     (node.tagName === 'link' && node.attrs.some(attr =>

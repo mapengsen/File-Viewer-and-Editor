@@ -514,6 +514,7 @@
         initialEl.remove();
         try {
           openPdfDocument(JSON.parse(initialRaw));
+          vscodeEvent.emit('fileEditorShortcutsReady');
           return;
         } catch (e) {
           // fall back to init IPC

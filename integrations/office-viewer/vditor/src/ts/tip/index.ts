@@ -7,6 +7,7 @@ export class Tip {
     }
 
     public show(text: string, time: number = 6000) {
+        if (!document.documentElement.hasAttribute("data-file-editor-notifications")) return;
         this.element.className = "vditor-tip vditor-tip--show";
         if (time === 0) {
             this.element.innerHTML = `<div class="vditor-tip__content">${text}

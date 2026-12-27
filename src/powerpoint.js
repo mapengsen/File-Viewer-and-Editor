@@ -1,7 +1,6 @@
 const vscode = require('vscode');
 const { createHash, randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
-const { Presentation } = require('./pptx');
 const { escapeAttribute } = require('./html');
 const { bindShortcutSettings } = require('./shortcut-settings');
 const { watchFile, readPreviewFile } = require('./file-refresh');
@@ -21,6 +20,7 @@ function escapeJsonForScript(json) {
 
 function openDeck(bytes) {
   try {
+    const { Presentation } = require('../out/pptx');
     return new Presentation(bytes);
   } catch (error) {
     throw new Error('Unable to open this .pptx file. ' + error.message);

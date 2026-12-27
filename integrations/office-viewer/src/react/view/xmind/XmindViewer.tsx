@@ -1,3 +1,4 @@
+import { notificationsEnabled } from '../../util/vscode';
 import { MinusOutlined, MoonOutlined, PlusOutlined, SaveOutlined, SunOutlined } from '@ant-design/icons';
 import { Alert, Button, Layout, Spin, message } from 'antd';
 import MindElixir, { type MindElixirData, type MindElixirInstance } from 'mind-elixir';
@@ -183,7 +184,7 @@ export default function XmindViewer() {
             handler.emit('save', [...content]);
         } catch (e) {
             setSaving(false);
-            message.error(e instanceof Error ? e.message : 'Failed to save XMind file');
+            if (notificationsEnabled()) message.error(e instanceof Error ? e.message : 'Failed to save XMind file');
         }
     }, [saving, syncCurrentSheet]);
 
@@ -193,7 +194,7 @@ export default function XmindViewer() {
         }).on('saveDone', () => {
             setSaving(false);
             setDirty(false);
-            message.success({ duration: 1.5, content: '保存成功' });
+            if (notificationsEnabled()) message.success({ duration: 1.5, content: '保存成功' });
         }).emit('init');
 
         return () => {

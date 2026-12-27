@@ -205,6 +205,7 @@ function initializeCanvas() {
       initialSnapshotEl.remove();
       try {
         displayDocument(JSON.parse(raw));
+        vscode.postMessage({ type: 'fileEditorShortcutsReady' });
         return;
       } catch {
         // Fall back to requesting a fresh snapshot from the extension host.
@@ -748,7 +749,7 @@ window.addEventListener('message', ({ data: message }) => {
     }
   } else if (message.type === 'config') {
     delay = message.delay;
-  } else if (message.type === 'codeCopied') {
+  } else if (message.type === 'codeCopied' && document.documentElement.hasAttribute('data-file-editor-notifications')) {
     status.textContent = '已复制代码';
   }
 });

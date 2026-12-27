@@ -1,3 +1,4 @@
+import { notify } from '../../../../../src/notifications.js';
 import { Output } from '@/common/Output';
 import { Handler } from '@/common/handler';
 import { assertSafeArchiveEntryPaths, planExtractTarget, resolveContainedPath, revealExtractResult } from '@/service/compress/archiveUtils';
@@ -8,7 +9,7 @@ import { mkdirSync } from 'fs';
 import { basename, dirname, parse, relative, sep } from 'path';
 import SevenZip from '7z-wasm';
 import { i18n } from '@/common/global';
-import { Uri, commands, window, workspace } from 'vscode';
+import { Uri, commands, workspace } from 'vscode';
 import { handlerCommonDecompress } from './decompressHandler';
 
 function applyPassword(current: string | undefined, input?: string) {
@@ -80,7 +81,7 @@ export async function handleSevenZip(uri: Uri, handler: Handler) {
                 archivePassword = applyPassword(archivePassword, inputPassword);
                 if (encrypted && !archivePassword) return;
 
-                window.showInformationMessage(i18n('ext.compress.startExtract'));
+                notify.info(i18n('ext.compress.startExtract'));
                 const plan = planExtractTarget(uri.fsPath, files.length);
                 if (plan.createSubfolder) {
                     mkdirSync(plan.targetDir, { recursive: true });
@@ -94,7 +95,7 @@ export async function handleSevenZip(uri: Uri, handler: Handler) {
                     filePaths,
                 );
                 if (success) {
-                    window.showInformationMessage(i18n('ext.compress.extractSuccess'));
+                    notify.info(i18n('ext.compress.extractSuccess'));
                     await revealExtractResult(plan, filePaths);
                 } else if (archivePassword && encrypted) {
                     archivePassword = undefined;
@@ -104,9 +105,9 @@ export async function handleSevenZip(uri: Uri, handler: Handler) {
         } catch (err) {
             Output.debug(err);
             if (isSevenZipPasswordError(err)) {
-                window.showErrorMessage(archivePassword ? i18n('ext.compress.wrongPassword') : i18n('ext.compress.passwordProtected'));
+                notify.error(archivePassword ? i18n('ext.compress.wrongPassword') : i18n('ext.compress.passwordProtected'));
             } else {
-                window.showErrorMessage((err as Error).message);
+                notify.error((err as Error).message);
             }
         }
     });
@@ -190,11 +191,11 @@ async function extractSevenZipEntries(
     } catch (err) {
         Output.debug(err);
         if (password && isSevenZipPasswordError(err)) {
-            window.showErrorMessage(i18n('ext.compress.wrongPassword'));
+            notify.error(i18n('ext.compress.wrongPassword'));
         } else if (!password && isSevenZipPasswordError(err)) {
             return false;
         } else {
-            window.showErrorMessage((err as Error).message);
+            notify.error((err as Error).message);
         }
         return false;
     }

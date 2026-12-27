@@ -1,4 +1,6 @@
+import { notify } from '../../../../src/notifications.js';
 import { homedir } from 'os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'path';
 import * as vscode from 'vscode';
 import { broadcastToMarkdownWebviews } from '@/service/markdown/blockScroll';
@@ -92,17 +94,18 @@ export class ViewerSettingsService {
         }
     }
 
-    static async readRaw(): Promise<ViewerSettingsPayload | null> {
+    static async readRaw(): Promise<ViewerSettingsPayload | null | undefined> {
         const uri = this.getConfigUri();
         if (!uri) {
             return null;
         }
         try {
-            const raw = await vscode.workspace.fs.readFile(uri);
-            const parsed = JSON.parse(Buffer.from(raw).toString('utf8'));
+            // This is the extension host's own home-directory settings file.
+            const parsed = JSON.parse(await readFile(uri.fsPath, 'utf8'));
             return parsed && typeof parsed === 'object' ? parsed as ViewerSettingsPayload : null;
-        } catch {
-            return null;
+        } catch (error) {
+            // A missing file is the normal first-open case. Avoid a second stat.
+            return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : null;
         }
     }
 
@@ -150,7 +153,7 @@ export class ViewerSettingsService {
     static async createAndOpen(settings: VditorViewerSettings): Promise<void> {
         const uri = this.getConfigUri();
         if (!uri) {
-            vscode.window.showWarningMessage('Viewer settings file is not supported in this environment.');
+            notify.warn('Viewer settings file is not supported in this environment.');
             return;
         }
         const existed = await this.exists();
@@ -180,7 +183,7 @@ export class ViewerSettingsService {
             this.ensureWatcher(uri);
             const raw = await this.readRaw();
             if (!raw) {
-                if (!(await this.exists())) {
+                if (raw === undefined || !(await this.exists())) {
                     const disabled = { enabled: false };
                     this.cachedWebviewResult = disabled;
                     return disabled;

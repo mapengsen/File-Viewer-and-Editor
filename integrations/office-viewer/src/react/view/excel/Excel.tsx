@@ -1,3 +1,4 @@
+import { notificationsEnabled } from '../../util/vscode';
 import { MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { App, Button, Modal, Radio, Spin } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -171,7 +172,7 @@ function ExcelViewer() {
             spreadSheet.setSaveEnabled(true);
             handler.emit('change');
         }
-        message.success({ duration: 1.5, content: t('viewer.autoFitDone'), className: 'excel-save-success-message' });
+        if (notificationsEnabled()) message.success({ duration: 1.5, content: t('viewer.autoFitDone'), className: 'excel-save-success-message' });
     }, [message]);
 
     const handleSaveAs = useCallback(() => {
@@ -189,7 +190,7 @@ function ExcelViewer() {
         const ext = extRef.current.replace(/^\./, '').toLowerCase();
         if (ext === 'xlsm') {
             setSaveAsFormat('xlsx');
-            message.info(t('viewer.saveMacroWorkbookCopy'));
+            if (notificationsEnabled()) message.info(t('viewer.saveMacroWorkbookCopy'));
             await handleSaveAs();
             return;
         }
@@ -395,10 +396,10 @@ function ExcelViewer() {
                 }
             });
             spreadSheet.onProtectedCellDblClick(() => {
-                message.info({ duration: 2, content: t('viewer.protectedCell'), className: 'excel-protected-cell-message' });
+                if (notificationsEnabled()) message.info({ duration: 2, content: t('viewer.protectedCell'), className: 'excel-protected-cell-message' });
             });
             spreadSheet.onValidationError((errMessage) => {
-                message.warning({ duration: 2, content: errMessage, className: 'excel-validation-error-message' });
+                if (notificationsEnabled()) message.warning({ duration: 2, content: errMessage, className: 'excel-validation-error-message' });
             });
             spreadSheet.on('change', () => {
                 if (!fileReadOnly) {

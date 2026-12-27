@@ -13,12 +13,17 @@ await Promise.all([
         ...nodeOptions,
         entryPoints: ['src/extension.ts'],
         outfile: 'dist/extension.js',
-        external: ['vscode', '../../src/file-refresh.js', './imageResize.js'],
+        external: ['vscode', '../../src/file-refresh.js', './imageResize.js', './utils/imageInspection.js'],
     }),
     build({
         ...nodeOptions,
         entryPoints: ['src/utils/imageResize.ts'],
         outfile: 'dist/imageResize.js',
+    }),
+    build({
+        ...nodeOptions,
+        entryPoints: ['src/utils/imageInspection.ts'],
+        outfile: 'dist/utils/imageInspection.js',
     }),
     build({
         entryPoints: ['src/preview.ts'],

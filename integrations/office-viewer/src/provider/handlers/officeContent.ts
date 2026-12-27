@@ -143,12 +143,13 @@ export async function readUriText(uri: Uri): Promise<string> {
     return new TextDecoder('utf-8').decode(data);
 }
 
-export function bytesToPayloadBuffer(data: Uint8Array): number[] {
-    const buffer: number[] = new Array(data.length);
-    for (let i = 0; i < data.length; i++) {
-        buffer[i] = data[i];
+// Keep the payload binary across the extension/webview boundary. Never expose
+// a pooled Buffer's unrelated bytes or let JSON expand the file into numbers.
+export function bytesToPayloadBuffer(data: Uint8Array): Uint8Array {
+    if (data.buffer instanceof ArrayBuffer && data.byteLength === data.buffer.byteLength) {
+        return new Uint8Array(data.buffer);
     }
-    return buffer;
+    return new Uint8Array(data);
 }
 
 export async function loadOfficePayload(uri: Uri, webview: Webview, readOnly: boolean) {
@@ -162,7 +163,7 @@ export async function loadOfficePayload(uri: Uri, webview: Webview, readOnly: bo
     if (cached) {
         // Send a typed array, avoiding a second webview fetch or a JSON array of bytes.
         const path = isVirtualUri(uri) ? uri.toString() : webview.asWebviewUri(uri).toString();
-        return { ...base, path, buffer: new Uint8Array(cached) };
+        return { ...base, path, buffer: bytesToPayloadBuffer(cached) };
     }
     if (isVirtualUri(uri)) {
         const buffer = bytesToPayloadBuffer(await readUriBytes(uri));

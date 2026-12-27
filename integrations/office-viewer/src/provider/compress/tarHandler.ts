@@ -1,3 +1,4 @@
+import { notify } from '../../../../../src/notifications.js';
 import { Output } from '@/common/Output';
 import { Handler } from '@/common/handler';
 import { planExtractTarget, resolveContainedPath, revealExtractResult } from '@/service/compress/archiveUtils';
@@ -7,7 +8,7 @@ import prettyBytes from '@/service/zip/pretty-bytes';
 import { mkdirSync } from 'fs';
 import { basename } from 'path';
 import { i18n } from '@/common/global';
-import { Uri, commands, window, workspace } from 'vscode';
+import { Uri, commands, workspace } from 'vscode';
 import { handlerCommonDecompress } from './decompressHandler';
 
 export async function handleTarGz(uri: Uri, handler: Handler, gzip = true) {
@@ -48,21 +49,21 @@ export async function handleTarGz(uri: Uri, handler: Handler, gzip = true) {
                 commands.executeCommand('vscode.open', Uri.file(tempPath));
             } catch (err) {
                 Output.debug(err);
-                window.showErrorMessage((err as Error).message);
+                notify.error((err as Error).message);
             }
         }).on('autoExtract', async () => {
-            window.showInformationMessage(i18n('ext.compress.startExtract'));
+            notify.info(i18n('ext.compress.startExtract'));
             const plan = planExtractTarget(uri.fsPath, files.length);
             if (plan.createSubfolder) {
                 mkdirSync(plan.targetDir, { recursive: true });
             }
             try {
                 await extractTarEntries(data, plan.targetDir, gzip);
-                window.showInformationMessage(i18n('ext.compress.extractSuccess'));
+                notify.info(i18n('ext.compress.extractSuccess'));
                 await revealExtractResult(plan, filePaths);
             } catch (err) {
                 Output.debug(err);
-                window.showErrorMessage((err as Error).message);
+                notify.error((err as Error).message);
             }
         });
     });

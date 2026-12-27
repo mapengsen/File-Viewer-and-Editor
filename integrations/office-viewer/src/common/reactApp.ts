@@ -105,13 +105,14 @@ export class ReactApp {
         return tags.join('');
     }
 
-    public static async view(webview: vscode.Webview, option: ReactViewOptions) {
-        const [html, manifest, iconConfig] = await Promise.all([
+    public static async view(webview: vscode.Webview, option: ReactViewOptions, initial?: Promise<ReactViewInitialMessage | undefined>) {
+        const [html, manifest, iconConfig, message] = await Promise.all([
             readExtensionText(this.context, 'out', 'webview', 'index.html'),
             this.loadManifest(),
             option.route === 'zip'
                 ? IconService.getInstance().getWebviewConfigAsync(this.context, webview)
                 : Promise.resolve(undefined),
+            initial,
         ]);
         const source = webview.cspSource;
         const policy = [
@@ -128,6 +129,7 @@ export class ReactApp {
         ].join('; ');
         const config = JSON.stringify({
             ...option,
+            ...(message ? { initialMessages: [message] } : {}),
             ...(iconConfig ?? {}),
             language: vscode.env.language,
             config: vscode.workspace.getConfiguration('fileEditor'),

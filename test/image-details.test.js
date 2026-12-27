@@ -94,11 +94,14 @@ function makeElement(id, attrs = {}) {
   return el;
 }
 
-test('clicking the image or thumbnail copies the path silently while the copy button still shows feedback', async () => {
+test('image opens without a metadata read, loads details on demand and respects opt-in copy feedback', async () => {
   const copied = [];
   const postedToWebview = [];
   let onMessage;
   let webviewMessageHandler;
+  let notifications = false;
+  let reads = 0;
+  let refresh;
 
   const vscode = {
     env: {
@@ -111,10 +114,10 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
       joinPath: (base, ...parts) => createUri(join(base.fsPath, ...parts)),
     },
     workspace: {
-      getConfiguration: () => ({ get: (_k, def) => def }),
+      getConfiguration: () => ({ get: (key, def) => key === 'notifications' ? notifications : def }),
       fs: {
         stat: async () => ({ size: pngBytes.length, ctime: 1, mtime: 2 }),
-        readFile: async () => pngBytes,
+        readFile: async () => { reads++; return pngBytes; },
       },
     },
     window: {
@@ -127,7 +130,10 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
   const mod = { exports: {} };
   const customRequire = id => {
     if (id === 'vscode') return vscode;
-    if (id === '../../../src/file-refresh.js') return { watchFile: () => async () => {} };
+    if (id === '../../../src/file-refresh.js') return {
+      watchFile: (panel, uri, fn) => { refresh = fn; return () => fn(() => true, true); },
+      readPreviewFile: vscode.workspace.fs.readFile,
+    };
     if (id === '../../../src/shortcut-settings.js') return { bindShortcutSettings: () => {} };
     return imageDetailsRequire(id);
   };
@@ -175,8 +181,10 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
     ['imageContainer', makeElement('imageContainer')],
     ['zoomLevel', makeElement('zoomLevel')],
     ['metadataPanel', makeElement('metadataPanel')],
+    ['metadataSections', makeElement('metadataSections')],
+    ['metadataActions', makeElement('metadataActions')],
     ['toggleImageShadow', makeElement('toggleImageShadow')],
-    ['toggleDetails', makeElement('toggleDetails', { dataset: { showLabel: '显示详情', hideLabel: '隐藏详情' } })],
+    ['toggleDetails', makeElement('toggleDetails', { dataset: { action: 'toggleDetails', showLabel: '显示详情', hideLabel: '隐藏详情' } })],
     ['copyImagePath', makeElement('copyImagePath', { dataset: { action: 'copyFilePath' } })],
     ['copyFeedback', makeElement('copyFeedback')],
     ['resizeHandle', makeElement('resizeHandle')],
@@ -200,6 +208,7 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
     }),
     document: {
       body: { style: {} },
+      documentElement: { hasAttribute: key => key === 'data-file-editor-notifications' && notifications },
       activeElement: null,
       getElementById: id => elements.get(id) || null,
       querySelector: sel => {
@@ -249,7 +258,16 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
   assert.deepEqual(postedToWebview, []);
   assert.equal(elements.get('copyFeedback').classList.contains('show'), false);
 
-  // 3. Clicking the explicit Copy Full Path toolbar button still shows feedback
+  // 3. The explicit toolbar button also copies silently unless notifications are enabled.
+  const click = async id => {
+    for (const fn of docListeners.get('click') || []) fn({ target: elements.get(id) });
+    await Promise.all(pendingMessages.splice(0));
+  };
+  await click('copyImagePath');
+  assert.equal(copied.pop(), targetPath);
+  assert.deepEqual(postedToWebview, []);
+  assert.equal(elements.get('copyFeedback').classList.contains('show'), false);
+  notifications = true;
   for (const fn of docListeners.get('click') || []) {
     fn({ target: elements.get('copyImagePath') });
   }
@@ -258,6 +276,18 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
   assert.deepEqual(postedToWebview, [{ command: 'filePathCopied', filePath: targetPath }]);
   assert.equal(elements.get('copyFeedback').classList.contains('show'), true);
   assert.match(elements.get('copyFeedback').textContent, /已复制/);
+
+  assert.equal(reads, 0);
+  const initialHtml = panel.webview.html;
+  await click('toggleDetails');
+  assert.equal(reads, 1);
+  assert.equal(postedToWebview.at(-1).command, 'details');
+  assert.match(elements.get('metadataSections').innerHTML, /fig1\.png/);
+  assert.match(elements.get('metadataSections').innerHTML, /1 x 1/);
+  assert.equal(panel.webview.html, initialHtml);
+  await click('toggleDetails');
+  await click('toggleDetails');
+  assert.equal(reads, 1);
 
   // 4. Zoomed-in pannable state and drag-to-pan left/right/up/down without triggering clipboard copy
   imageWrapper.scrollWidth = 1200;
@@ -309,4 +339,9 @@ test('clicking the image or thumbnail copies the path silently while the copy bu
   imageWrapper.dispatchEvent('mousedown', { button: 0, clientX: 405, clientY: 100, preventDefault() {} });
   sandbox.window.dispatchEvent('mousemove', { clientX: 200, clientY: 100, buttons: 1 });
   assert.equal(imageWrapper.scrollLeft, prevLeft);
+  assert.equal(await refresh(() => true, false, { size: 0 }), false);
+  assert.equal(panel.webview.html, initialHtml);
+  await refresh(() => true, false, { size: pngBytes.length });
+  assert.notEqual(panel.webview.html, initialHtml);
+  assert.equal(reads, 1);
 });

@@ -7,11 +7,10 @@
  */
 
 import * as vscode from 'vscode';
+import { notify, notificationsEnabled } from '../../../src/notifications.js';
 import * as path from 'path';
 import { watchFile, readPreviewFile } from '../../../src/file-refresh.js';
-import { createHash, randomUUID } from 'node:crypto';
-import sizeOf from 'image-size';
-import ExifReader from 'exifreader';
+import { randomUUID } from 'node:crypto';
 import { bindShortcutSettings } from '../../../src/shortcut-settings.js';
 
 // Import types
@@ -20,13 +19,13 @@ import { Translations, DisplayMode, SectionStates } from './types';
 // Import i18n
 import { getTranslations } from './i18n/translations';
 
-// Import utility functions
-import { formatFileSize, getColorInfo, calculateBitDepth, extractRelevantExifData } from './utils/metadata';
-
-const NON_EXIF_EXTENSIONS = new Set(['.svg', '.ico', '.cur', '.bmp', '.gif']);
+// Image decoders and EXIF parsing are only needed for details and resizing.
+function inspection(): typeof import('./utils/imageInspection') {
+    return require('./utils/imageInspection.js');
+}
 
 // Import HTML template generators
-import { getErrorHtml, getHtmlForWebview } from './templates/htmlGenerators';
+import { getErrorHtml, getHtmlForWebview, getMetadataSections } from './templates/htmlGenerators';
 
 export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorProvider {
     private static readonly viewType = 'fileEditor.imageDetails.viewer';
@@ -120,36 +119,53 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                 localResourceRoots: [vscode.Uri.joinPath(document.uri, '..'), assetRoot, shortcutRoot],
             };
 
-            let metadata: any;
+            let revision = Date.now();
+            let metadata: ReturnType<typeof import('./utils/imageInspection').inspectImage> | undefined;
             let writing = false;
             const converter = /\.(?:heic|heif|tiff?)$/i.test(document.uri.path)
                 ? webview.asWebviewUri(vscode.Uri.joinPath(assetRoot, 'dist', 'preview.js'))
                 : undefined;
             const render = () => {
+                metadata = undefined;
                 webview.html = getHtmlForWebview(
-                    webview, document.uri, metadata, this.getTranslations(),
-                    this.getSectionStates(), this.getDisplayMode(), shortcuts, converter,
+                    webview, document.uri, ++revision, this.getTranslations(),
+                    this.getDisplayMode(), shortcuts, converter,
                 );
             };
-            const refreshImage = watchFile(webviewPanel, document.uri, async (current: () => boolean, manual: boolean) => {
-                if (writing || !metadata) return false;
-                const next = await this.getImageMetadata(document.uri);
-                if (manual && !next.fileSizeBytes) throw new Error(this.getTranslations().refreshImageError);
-                if (!current() || writing || !next.fileSizeBytes) return false;
-                if (manual || next.revision !== metadata.revision) {
-                    if (manual) next.previewRevision = Date.now();
-                    metadata = next;
-                    render();
-                }
+            const refreshImage = watchFile(webviewPanel, document.uri, async (current: () => boolean, manual: boolean, stat?: vscode.FileStat) => {
+                if (writing) return false;
+                // During a rewrite a zero-byte file may be visible briefly.
+                const { size } = stat ?? await vscode.workspace.fs.stat(document.uri);
+                if (!current() || writing) return false;
+                if (!size && manual) throw new Error(this.getTranslations().refreshImageError);
+                if (!size) return false;
+                render();
             });
-            metadata = await this.getImageMetadata(document.uri);
-            render();
 
             // Handle messages from the webview
             const subscription = webviewPanel.webview.onDidReceiveMessage(
                 async (message: any) => {
                     if (!message || typeof message.command !== 'string' || writing) return;
                     switch (message.command) {
+                        case 'loadDetails': {
+                            const requested = revision;
+                            if (message.revision !== requested) return;
+                            try {
+                                const [stat, bytes] = await Promise.all([
+                                    vscode.workspace.fs.stat(document.uri), readPreviewFile(document.uri),
+                                ]);
+                                if (requested !== revision || writing) return;
+                                metadata = inspection().inspectImage(document.uri, stat, bytes);
+                                const html = getMetadataSections(metadata, this.getTranslations(),
+                                    this.getSectionStates(), this.getDisplayMode());
+                                await webview.postMessage({ command: 'details', revision, html, hasExif: !!metadata.exif });
+                            } catch {
+                                if (requested === revision) {
+                                    void webview.postMessage({ command: 'details', revision, error: this.getTranslations().refreshImageError });
+                                }
+                            }
+                            break;
+                        }
                         case 'copy':
                             if (typeof message.text === 'string') await vscode.env.clipboard.writeText(message.text);
                             // Visual feedback is handled in the webview
@@ -158,11 +174,11 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                             const filePath = document.uri.fsPath;
                             try {
                                 await vscode.env.clipboard.writeText(filePath);
-                                if (message.silent !== true) {
+                                if (message.silent !== true && notificationsEnabled()) {
                                     void webview.postMessage({ command: 'filePathCopied', filePath });
                                 }
                             } catch {
-                                void vscode.window.showErrorMessage(this.getTranslations().copyPathError);
+                                void notify.error(this.getTranslations().copyPathError);
                             }
                             break;
                         }
@@ -197,13 +213,12 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                                 }
                                 
                                 await this.removeExifData(document.uri);
-                                vscode.window.showInformationMessage(this.getTranslations().removeExifSuccess);
+                                notify.info(this.getTranslations().removeExifSuccess);
                                 // Reload metadata and refresh webview
-                                metadata = await this.getImageMetadata(document.uri);
                                 render();
                             } catch (error) {
                                 const errorMsg = error instanceof Error ? error.message : String(error);
-                                vscode.window.showErrorMessage(`${this.getTranslations().removeExifError}: ${errorMsg}`);
+                                notify.error(`${this.getTranslations().removeExifError}: ${errorMsg}`);
                                 // Send message to reset button state
                                 webviewPanel.webview.postMessage({
                                     command: 'resetRemoveExifButton'
@@ -213,6 +228,7 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                             }
                             break;
                         case 'viewJsonMetadata':
+                            if (!metadata) return;
                             // Send metadata as JSON to webview
                             webviewPanel.webview.postMessage({
                                 command: 'showJsonModal',
@@ -220,6 +236,7 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                             });
                             break;
                         case 'resizeImage':
+                            if (!metadata) return;
                             // Send current image dimensions to webview for modal
                             webviewPanel.webview.postMessage({
                                 command: 'showResizeModal',
@@ -235,7 +252,7 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                                 
                                 // Validate dimensions
                                 if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || width * height > 50_000_000) {
-                                    vscode.window.showErrorMessage(this.getTranslations().invalidDimensions);
+                                    notify.error(this.getTranslations().invalidDimensions);
                                     webviewPanel.webview.postMessage({ command: 'resetResizeButton' });
                                     return;
                                 }
@@ -254,14 +271,13 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                                 }
                                 
                                 await this.resizeImage(document.uri, width, height, Number.isInteger(quality) ? Math.max(0, Math.min(100, quality)) : 80, webp);
-                                vscode.window.showInformationMessage(this.getTranslations().resizeSuccess);
+                                notify.info(this.getTranslations().resizeSuccess);
                                 
                                 // Reload metadata and refresh webview
-                                metadata = await this.getImageMetadata(document.uri);
                                 render();
                             } catch (error) {
                                 const errorMsg = error instanceof Error ? error.message : String(error);
-                                vscode.window.showErrorMessage(`${this.getTranslations().resizeError}: ${errorMsg}`);
+                                notify.error(`${this.getTranslations().resizeError}: ${errorMsg}`);
                                 webviewPanel.webview.postMessage({ command: 'resetResizeButton' });
                             } finally {
                                 writing = false;
@@ -270,7 +286,8 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
                     }
                 }
             );
-            webviewPanel.onDidDispose(() => subscription.dispose());
+            webviewPanel.onDidDispose(() => { revision++; subscription.dispose(); });
+            render();
         } catch (error) {
             // Log error and show error message in webview
             console.error('Error loading image details:', error);
@@ -278,92 +295,6 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
         }
     }
     
-    private async getImageMetadata(uri: vscode.Uri): Promise<any> {
-        try {
-            const filePath = uri.fsPath;
-            const [stats, bytes] = await Promise.all([vscode.workspace.fs.stat(uri), readPreviewFile(uri)]);
-            const buffer = Buffer.from(bytes);
-            
-            let dimensions = { width: 'Unknown', height: 'Unknown', type: 'Unknown' };
-            let colorInfo: any = {};
-            
-            try {
-                const size = sizeOf(buffer);
-                dimensions = {
-                    width: size.width?.toString() || 'Unknown',
-                    height: size.height?.toString() || 'Unknown',
-                    type: size.type || 'Unknown'
-                };
-                
-                // Get color information
-                if (size.type) {
-                    colorInfo = getColorInfo(size);
-                }
-            } catch (error) {
-                // Silently handle error, return unknown dimensions
-            }
-
-            // Extract EXIF data (skip formats that do not carry EXIF blocks)
-            const extLower = path.extname(filePath).toLowerCase();
-            let exifData: any = null;
-            if (!NON_EXIF_EXTENSIONS.has(extLower)) {
-                try {
-                    const tags = ExifReader.load(buffer);
-                    exifData = extractRelevantExifData(tags);
-                    
-                    // Add DPI from EXIF to colorInfo if available
-                    if (exifData && exifData.dpi) {
-                        colorInfo.dpi = exifData.dpi;
-                        colorInfo.dpiX = exifData.xResolution;
-                        colorInfo.dpiY = exifData.yResolution;
-                        colorInfo.dpiUnit = exifData.dpiUnit;
-                    }
-                    
-                    // Enhance color depth with EXIF data
-                    if (exifData && (exifData.bitsPerSample || exifData.samplesPerPixel)) {
-                        colorInfo.colorDepth = calculateBitDepth(exifData.bitsPerSample, exifData.samplesPerPixel, colorInfo.colorDepth);
-                    }
-                } catch (error) {
-                    // EXIF data not available or error reading it
-                    // Silently handle - this is expected for images without EXIF data
-                }
-            }
-
-            return {
-                path: filePath,
-                fileName: path.basename(filePath),
-                fileSize: formatFileSize(stats.size),
-                fileSizeBytes: stats.size,
-                width: dimensions.width,
-                height: dimensions.height,
-                format: dimensions.type,
-                extension: path.extname(filePath),
-                created: stats.ctime ? new Date(stats.ctime).toLocaleString() : 'Unknown',
-                modified: new Date(stats.mtime).toLocaleString(),
-                revision: stats.mtime + '-' + createHash('sha256').update(bytes).digest('hex'),
-                colorInfo: colorInfo,
-                exif: exifData
-            };
-        } catch (error) {
-            // Return minimal metadata if file cannot be read
-            return {
-                revision: 0,
-                path: uri.fsPath,
-                fileName: path.basename(uri.fsPath),
-                fileSize: 'Unknown',
-                fileSizeBytes: 0,
-                width: 'Unknown',
-                height: 'Unknown',
-                format: 'Unknown',
-                extension: path.extname(uri.fsPath),
-                created: 'Unknown',
-                modified: 'Unknown',
-                colorInfo: {},
-                exif: null
-            };
-        }
-    }
-
     private async removeExifData(uri: vscode.Uri): Promise<void> {
         const ext = path.extname(uri.fsPath).toLowerCase();
         const original = Buffer.from(await vscode.workspace.fs.readFile(uri));
@@ -477,7 +408,7 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
         let resized: Buffer;
         if (ext === '.webp') {
             resized = Buffer.from(typeof webp === 'string' ? webp : '', 'base64');
-            const info = resized.length > 12 ? sizeOf(resized) : undefined;
+            const info = resized.length > 12 ? inspection().sizeOf(resized) : undefined;
             if (info?.type !== 'webp' || info.width !== width || info.height !== height) {
                 throw new Error('The image could not be encoded as WebP.');
             }
@@ -515,6 +446,6 @@ export class ImageDetailsEditorProvider implements vscode.CustomReadonlyEditorPr
             await fs.delete(temp).then(undefined, () => {});
             throw error;
         }
-        void vscode.window.showInformationMessage('Backup saved as ' + path.posix.basename(backup.path));
+        void notify.info('Backup saved as ' + path.posix.basename(backup.path));
     }
 }

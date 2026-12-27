@@ -6,15 +6,12 @@ export type ImageSource = {
     title?: string;
     ext?: string;
     mime?: string;
-    buffer?: number[];
+    buffer?: number[] | Uint8Array;
 };
 
-function bufferToBlob(buffer: number[], mime: string): Blob {
-    const bytes = new Uint8Array(buffer.length);
-    for (let i = 0; i < buffer.length; i++) {
-        bytes[i] = buffer[i];
-    }
-    return new Blob([bytes], { type: mime });
+function bufferToBlob(buffer: number[] | Uint8Array, mime: string): Blob {
+    return new Blob([buffer instanceof Uint8Array && buffer.buffer instanceof ArrayBuffer
+        ? buffer as Uint8Array<ArrayBuffer> : new Uint8Array(buffer)], { type: mime });
 }
 
 function getPathname(src: string): string {

@@ -14,8 +14,9 @@ function manualSetup() {
     showErrorMessage: message => warnings.push(message),
   } };
   const mod = {};
+  const notify = { warn: vscode.window.showWarningMessage, error: vscode.window.showErrorMessage };
   runInNewContext(readFileSync(require.resolve('../src/file-refresh'), 'utf8'), {
-    module: mod, require: () => vscode,
+    module: mod, require: id => id === './notifications' ? { notify } : vscode,
   });
   function panel(active) {
     return { active, visible: true, onDidDispose(fn) { this.dispose = fn; } };

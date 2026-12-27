@@ -45,6 +45,7 @@ export class Toast {
 }
 
 export const showToast = (vditor: IVditor, message: string, duration = 2000, type: "success" | "error" = "success", position: "top-right" | "bottom-right" = "top-right") => {
+    if (!document.documentElement.hasAttribute("data-file-editor-notifications")) return;
     let toast = toastMap.get(vditor.element);
     if (!toast) {
         toast = new Toast();

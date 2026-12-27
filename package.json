@@ -2,7 +2,7 @@
   "name": "vscode-visual-html-designer",
   "displayName": "File Viewer and Editor",
   "description": "Free visual file editor for HTML, PowerPoint, Markdown, Word, spreadsheets, images, and other file formats.",
-  "version": "0.3.33",
+  "version": "0.3.34",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
@@ -111,6 +111,12 @@
       {
         "title": "File Viewer and Editor",
         "properties": {
+          "fileEditor.notifications": {
+            "type": "boolean",
+            "default": false,
+            "scope": "window",
+            "description": "Show popup notifications from File Viewer and Editor. Confirmation dialogs and document error views remain available."
+          },
           "fileEditor.preloadRestoredTabs": {
             "type": "boolean",
             "default": true,
@@ -757,7 +763,7 @@
     "test": "node --test",
     "package": "vsce package",
     "setup": "npm ci --prefix integrations/office-viewer && npm ci --prefix integrations/image-details",
-    "build": "npm run build --prefix integrations/office-viewer && npm run build --prefix integrations/image-details && node scripts/third-party-notices.mjs",
+    "build": "node scripts/build-parsers.mjs && npm run build --prefix integrations/office-viewer && npm run build --prefix integrations/image-details && node scripts/third-party-notices.mjs",
     "vscode:prepublish": "npm run build"
   },
   "dependencies": {

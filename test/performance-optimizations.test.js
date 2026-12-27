@@ -17,14 +17,23 @@ test('Extension startup bundles split heavy lazy chunks and stay compact', () =>
   const officeJszip = join(officeDir, 'out/node_modules/jszip.js');
   const imageMain = join(imageDetailsDir, 'dist/extension.js');
   const imageResize = join(imageDetailsDir, 'dist/imageResize.js');
+  const imageInspection = join(imageDetailsDir, 'dist/utils/imageInspection.js');
 
-  for (const file of [officeMain, officeExport, officeArchives, officeLangs, officeJszip, imageMain, imageResize]) {
+  for (const file of [officeMain, officeExport, officeArchives, officeLangs, officeJszip, imageMain, imageResize, imageInspection]) {
     assert.equal(existsSync(file), true, `Expected built bundle: ${file}`);
   }
 
   // Startup entrypoints must stay well below 1 MB (down from 9.88 MB and 2.33 MB)
   assert.ok(statSync(officeMain).size < 600 * 1024, `office-viewer/out/extension.js too large: ${statSync(officeMain).size}`);
   assert.ok(statSync(imageMain).size < 600 * 1024, `image-details/dist/extension.js too large: ${statSync(imageMain).size}`);
+});
+
+test('bundled HTML and PowerPoint parsers work independently', () => {
+  const { parseSource } = require('../out/html');
+  const doc = '<html><body><p>图表</p></body></html>';
+  assert.equal(parseSource(doc).bodyHtml, '<p>图表</p>');
+  assert.deepEqual(parseSource(doc), require('../src/html').parseSource(doc));
+  assert.equal(typeof require('../out/pptx').Presentation, 'function');
 });
 
 test('Markdown parallel preload template, bundled bootstrap, and lazy CodeMirror language chunks are intact', () => {

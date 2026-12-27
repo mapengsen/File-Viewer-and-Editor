@@ -1,5 +1,6 @@
 node_modules/
 *.vsix
+/out/
 /integrations/office-viewer/out/
 /integrations/office-viewer/resource/markdown/dist/
 /integrations/office-viewer/vditor/dist/

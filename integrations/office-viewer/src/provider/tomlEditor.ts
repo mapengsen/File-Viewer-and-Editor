@@ -1,3 +1,4 @@
+import { notify } from '../../../../src/notifications.js';
 import * as vscode from 'vscode';
 import { bindRefresh } from '../../../../src/file-refresh.js';
 import { Handler } from '../common/handler';
@@ -73,7 +74,7 @@ export class TomlEditorProvider implements vscode.CustomTextEditorProvider {
             }
         }).on('tomlSave', async () => {
             if (await document.save()) return;
-            void vscode.window.showWarningMessage('Could not save the TOML file.');
+            void notify.warn('Could not save the TOML file.');
         }).on('tomlFormat', async () => {
             const version = document.version;
             const settings = vscode.workspace.getConfiguration('editor', { uri: document.uri, languageId: 'toml' });

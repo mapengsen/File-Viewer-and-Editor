@@ -1,4 +1,5 @@
 const vscode = require('vscode');
+const { notify } = require('./notifications');
 
 // Shared by the main extension and both bundled integrations. A URI can be
 // open in more than one group or viewer, so keep the actual panel as the key.
@@ -13,14 +14,14 @@ function bindRefresh(panel, uri, reload) {
     pending = Promise.resolve().then(async () => {
       if (!current()) return false;
       if (await reload(current) === false) {
-        if (current()) void vscode.window.showWarningMessage(chinese
+        if (current()) void notify.warn(chinese
           ? '暂时无法刷新。请先完成加载或保存修改。'
           : 'Wait for loading to finish or save your edits before refreshing.');
         return false;
       }
       return true;
     }).catch(error => {
-      if (current()) void vscode.window.showErrorMessage(
+      if (current()) void notify.error(
         (chinese ? '刷新失败 · ' : 'Refresh failed · ') + error.message);
       return false;
     }).finally(() => { pending = undefined; });
@@ -94,7 +95,7 @@ function watchFile(panel, uri, refresh) {
       if (pending || (stamp !== undefined && stamp !== next)) {
         pending = true;
         // A change event counts even when timestamps and byte length are identical.
-        if (await refresh(current) === false || !current()) return;
+        if (await refresh(current, false, stat) === false || !current()) return;
       }
       stamp = next;
       pending = false;

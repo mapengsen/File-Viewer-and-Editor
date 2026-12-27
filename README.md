@@ -8,6 +8,10 @@ Open, preview, and edit web pages, presentations, documents, spreadsheets, image
 
 Open files refresh automatically when another tool saves or replaces them. Click **Refresh File** (↻) in the upper-right corner of any File Viewer and Editor tab to refresh it manually. Markdown also reloads local images. Text editors use the current VS Code document. If refreshing would overwrite unsaved edits, save your work first.
 
+### Notifications
+
+Popup notifications are off by default. Turn on `fileEditor.notifications` in VS Code settings for feedback about copying, saving, exporting and extracting files. Confirmation dialogs and error pages remain available. The setting only affects this extension.
+
 ### Restoring previews at startup
 
 When VS Code restores a window, the extension preloads supported files in the background. Each editor group stays on its selected tab. This works for all supported formats, including files on Remote SSH. VS Code creates each preview when you first show it and keeps it available when you switch away. Unsaved tabs are skipped. Large files and files over the startup memory budget load on demand. To disable preloading, turn off `fileEditor.preloadRestoredTabs` in Settings.

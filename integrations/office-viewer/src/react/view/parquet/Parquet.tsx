@@ -1,3 +1,4 @@
+import { notificationsEnabled } from '../../util/vscode';
 import { MoonOutlined, SunOutlined } from '@ant-design/icons';
 import { App, Input, type InputRef, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -201,7 +202,7 @@ function ParquetViewer() {
             setSaving(false);
             const errMessage = e instanceof Error ? e.message : 'Failed to serialize parquet file';
             setError(errMessage);
-            message.error(errMessage);
+            if (notificationsEnabled()) message.error(errMessage);
         }
     }, [message]);
 
@@ -356,7 +357,7 @@ function ParquetViewer() {
                 setSaving(false);
                 dirtyRef.current = false;
                 setDirty(false);
-                message.success($t('parquet.saveSuccess'));
+                if (notificationsEnabled()) message.success($t('parquet.saveSuccess'));
             })
             .emit('init');
     }, [loadParquet, message]);

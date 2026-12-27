@@ -1,3 +1,4 @@
+import { notify } from '../../../../../src/notifications.js';
 import * as vscode from 'vscode';
 import { basename, extname, join, parse } from 'path';
 import { Handler } from "@/common/handler";
@@ -77,6 +78,42 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             saving = false;
         }
     };
+    const saveAs = async (payload: { content: number[] | Uint8Array, ext?: string }) => {
+        const res = payload.content instanceof Uint8Array ? payload.content : new Uint8Array(payload.content);
+        const ext = (payload.ext ?? 'xlsx').toLowerCase();
+        const { dir, name } = parse(uri.fsPath);
+        const defaultFileName = conflict ? `${name}-copy.${ext}` : `${name}.${ext}`;
+        const defaultUri = uri.scheme === 'file'
+            ? Uri.file(join(dir, defaultFileName))
+            : Uri.joinPath(uri, '..', defaultFileName);
+        const filterMap: Record<string, { label: string; exts: string[] }> = {
+            xlsx: { label: 'Excel Workbook', exts: ['xlsx'] },
+            xlsm: { label: 'Excel Macro-Enabled Workbook', exts: ['xlsm'] },
+            xls: { label: 'Excel 97-2003 Workbook', exts: ['xls'] },
+            ods: { label: 'OpenDocument Spreadsheet', exts: ['ods'] },
+            csv: { label: 'CSV (Comma delimited)', exts: ['csv'] },
+            parquet: { label: 'Apache Parquet', exts: ['parquet'] },
+            docx: { label: 'Word Document', exts: ['docx'] },
+            dotx: { label: 'Word Template', exts: ['dotx'] },
+        };
+        const info = filterMap[ext] ?? { label: ext.toUpperCase(), exts: [ext] };
+        const target = await vscode.window.showSaveDialog({
+            defaultUri,
+            filters: { [info.label]: info.exts },
+        });
+        if (!target) return;
+        if (extname(target.path).toLowerCase() !== '.' + ext) {
+            throw new Error(`Use the .${ext} extension for this export.`);
+        }
+        if (extension === '.xlsm' && target.toString() === uri.toString()) {
+            throw new Error('Save the edited workbook as a new .xlsx file to keep the original macros.');
+        }
+        await write(target, res);
+        dirty = false;
+        setDirty(handler, uri, false);
+        handler.emit("saveDone");
+        await vscode.commands.executeCommand('vscode.openWith', target, 'fileEditor.officeViewer');
+    };
     const events = handler
         .on("editInVSCode", (full: boolean) => {
             const side = full ? vscode.ViewColumn.Active : vscode.ViewColumn.Beside;
@@ -100,7 +137,7 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             if (!current() || saving) return false;
             savedHash = undefined;
             if (dirty) {
-                if (!conflict) void vscode.window.showWarningMessage(
+                if (!conflict) void notify.warn(
                     basename(uri.fsPath) + ' changed on disk. Your unsaved edits were kept. Save a copy before reloading.'
                 );
                 conflict = true;
@@ -117,8 +154,8 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
         })
         .on("save", async (content) => {
             let res = Array.isArray(content) ? new Uint8Array(content) : new TextEncoder().encode(content);
-            if (readOnly || extension === '.xlsm') {
-                handler.emit('saveAs', { content: [...res], ext: extension === '.xlsm' ? 'xlsx' : extension.slice(1) });
+            if (readOnly || conflict || extension === '.xlsm') {
+                await saveAs({ content: res, ext: extension === '.xlsm' ? 'xlsx' : extension.slice(1) });
                 return;
             }
             if (extension === '.dotx') {
@@ -139,42 +176,7 @@ export function handleCommonEvent(uri: Uri, handler: Handler, options?: { skipOp
             setDirty(handler, uri, false);
             handler.emit("saveDone")
         })
-        .on("saveAs", async (payload: { content: number[], ext?: string }) => {
-            const res = new Uint8Array(payload.content);
-            const ext = (payload.ext ?? 'xlsx').toLowerCase();
-            const { dir, name } = parse(uri.fsPath);
-            const defaultFileName = `${name}.${ext}`;
-            const defaultUri = uri.scheme === 'file'
-                ? Uri.file(join(dir, defaultFileName))
-                : Uri.joinPath(uri, '..', defaultFileName);
-            const filterMap: Record<string, { label: string; exts: string[] }> = {
-                xlsx: { label: 'Excel Workbook', exts: ['xlsx'] },
-                xlsm: { label: 'Excel Macro-Enabled Workbook', exts: ['xlsm'] },
-                xls: { label: 'Excel 97-2003 Workbook', exts: ['xls'] },
-                ods: { label: 'OpenDocument Spreadsheet', exts: ['ods'] },
-                csv: { label: 'CSV (Comma delimited)', exts: ['csv'] },
-                parquet: { label: 'Apache Parquet', exts: ['parquet'] },
-                docx: { label: 'Word Document', exts: ['docx'] },
-                dotx: { label: 'Word Template', exts: ['dotx'] },
-            };
-            const info = filterMap[ext] ?? { label: ext.toUpperCase(), exts: [ext] };
-            const target = await vscode.window.showSaveDialog({
-                defaultUri,
-                filters: { [info.label]: info.exts },
-            });
-            if (!target) return;
-            if (extname(target.path).toLowerCase() !== '.' + ext) {
-                throw new Error(`Use the .${ext} extension for this export.`);
-            }
-            if (extension === '.xlsm' && target.toString() === uri.toString()) {
-                throw new Error('Save the edited workbook as a new .xlsx file to keep the original macros.');
-            }
-            await write(target, res);
-            dirty = false;
-            setDirty(handler, uri, false);
-            handler.emit("saveDone");
-            await vscode.commands.executeCommand('vscode.openWith', target, 'fileEditor.officeViewer');
-        })
+        .on("saveAs", saveAs)
         .on('developerTool', () => vscode.commands.executeCommand('workbench.action.toggleDevTools'))
         .on('openExternal', (url: string) => {
             if (url) {

@@ -1,3 +1,4 @@
+import { notificationsEnabled } from '../../util/vscode';
 import { useCallback, useEffect, useState } from 'react';
 import { App } from 'antd';
 import { handler, loadDarkMode, applyDarkMode } from '../../util/vscode';
@@ -136,10 +137,10 @@ function ZipViewer() {
 
     useEffect(() => {
         handler
-            .on('extractToast', (toast: ExtractToastMessage) => setExtractToast(toast))
+            .on('extractToast', (toast: ExtractToastMessage) => setExtractToast(notificationsEnabled() ? toast : null))
             .on('zipChange', () => handler.emit('init'))
             .on('saveDone', () => {
-                message.success({
+                if (notificationsEnabled()) message.success({
                     duration: 2,
                     content: saveSuccessText,
                 });
