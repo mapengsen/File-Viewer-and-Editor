@@ -7,7 +7,6 @@ export function codeLineMarks() {
     const config = getConfigs();
     const key = config?.documentCacheId && config.documentCacheId + '-source-line-marks';
     const toggle = StateEffect.define<number[]>();
-    const remove = StateEffect.define<number>();
     let saved: number[] = [];
     if (key) {
         try {
@@ -27,7 +26,7 @@ export function codeLineMarks() {
                 if (effect.is(toggle)) {
                     const clear = effect.value.every(pos => map.has(pos));
                     for (const pos of effect.value) clear ? map.delete(pos) : map.add(pos);
-                } else if (effect.is(remove)) map.delete(effect.value);
+                }
             }
             const result = [...map].sort((a, b) => a - b);
             return value.length === result.length && value.every((pos, i) => pos === result[i]) ? value : result;
@@ -36,11 +35,17 @@ export function codeLineMarks() {
     });
 
     class Dot extends GutterMarker {
+        constructor(private marked: boolean) { super(); }
         toDOM(view: EditorView) {
             const button = view.dom.ownerDocument.createElement('button');
             button.type = 'button';
             button.className = 'file-line-mark-dot';
-            button.title = config?.language?.startsWith('zh') ? '取消行标记' : 'Remove line mark';
+            const zh = config?.language?.startsWith('zh');
+            button.title = this.marked ? (zh ? '取消行标记' : 'Remove line mark') : (zh ? '标记此行' : 'Mark this line');
+            if (!this.marked) {
+                button.classList.add('file-line-mark-preview');
+                button.tabIndex = -1;
+            }
             button.setAttribute('aria-label', button.title);
             return button;
         }
@@ -56,11 +61,13 @@ export function codeLineMarks() {
         view.dispatch({ effects: toggle.of([...positions]) });
     }
 
-    const dot = new Dot();
+    const dot = new Dot(true);
+    const preview = new Dot(false);
     return [marks, gutter({
         class: 'file-code-line-gutter',
         markers: view => RangeSet.of(view.state.field(marks).map(pos => dot.range(pos))),
-        initialSpacer: () => dot,
+        lineMarker: (_view, _line, markers) => markers.length ? null : preview,
+        initialSpacer: () => preview,
         domEventHandlers: {
             mousedown(_view, _line, event) {
                 if (!(event.target as Element).closest('.file-line-mark-dot')) return false;
@@ -69,7 +76,7 @@ export function codeLineMarks() {
             },
             click(view, line, event) {
                 if (!(event.target as Element).closest('.file-line-mark-dot')) return false;
-                view.dispatch({ effects: remove.of(line.from) });
+                view.dispatch({ effects: toggle.of([line.from]) });
                 return true;
             },
         },

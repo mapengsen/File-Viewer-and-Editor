@@ -14,6 +14,9 @@
   transform: translateY(-50%);
 }
 
+/* Keep row buttons above the spreadsheet's input overlay. */
+.spreadsheet-row-marks { z-index: 30; }
+
 .markdown-line-marks--gutter { overflow: visible clip; }
 
 .markdown-line-mark button.markdown-line-mark__gutter-dot {
@@ -35,7 +38,29 @@
   cursor: pointer;
 }
 
+.file-line-mark-dot.file-line-mark-preview {
+  background: #fff3bc;
+  border-color: #d29500;
+}
+
+.markdown-line-marks > .file-line-mark-preview {
+  position: absolute;
+  margin: 0;
+  transform: translateY(-50%);
+}
+
+.file-line-mark-preview:hover,
+.file-line-mark-preview:focus-visible {
+  background: #ffce39;
+  outline: 2px solid rgb(234 169 0 / 25%);
+  outline-offset: 1px;
+}
+
 .file-code-line-gutter .file-line-mark-dot { margin-inline: 4px; }
+.file-code-line-gutter .cm-gutterElement:not(:hover) .file-line-mark-preview:not(:focus-visible),
+.parquet-table tr:not(:hover) .file-line-mark-preview:not(:focus-visible) {
+  opacity: 0;
+}
 .file-code-line-marked { background: rgb(255 211 51 / 25%); }
 
 .markdown-line-mark button:hover,
@@ -85,5 +110,5 @@ button[data-line-mark-button]:focus-visible {
 }
 
 @media print {
-  .markdown-line-marks, button[data-line-mark-button] { display: none !important; }
+  .markdown-line-marks, .file-line-mark-preview, button[data-line-mark-button] { display: none !important; }
 }

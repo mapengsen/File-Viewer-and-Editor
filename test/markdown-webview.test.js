@@ -127,3 +127,39 @@ test('Markdown numbers, mark dots and insert buttons have equal compact gaps', b
     await page.waitForSelector(dot, { hidden: true });
   }
 });
+
+test('Markdown gutter marks the pointed line without changing a different selection', browserOptions, async t => {
+  const page = await openMarkdown(t, 'Keep this selection.\n\nOther text.\n\nMark this line.');
+  const root = '.vditor-wysiwyg .vditor-reset';
+  const preview = '.markdown-line-marks > .file-line-mark-preview';
+  const marked = '.markdown-line-mark__gutter-dot';
+  await page.waitForSelector(root + ' p', { visible: true });
+  await page.waitForFunction(() => document.querySelectorAll('.vditor-line-numbers__item').length >= 3);
+  const point = await page.evaluate(selector => {
+    const editor = document.querySelector(selector);
+    const rows = editor.querySelectorAll('p');
+    editor.focus();
+    getSelection().selectAllChildren(rows[0]);
+    const numbers = document.querySelector('.vditor-line-numbers');
+    const rect = rows[2].getBoundingClientRect();
+    return { x: numbers.getBoundingClientRect().right + 6, y: rect.top + rect.height / 2 };
+  }, root);
+  await page.mouse.move(point.x, point.y);
+  await page.waitForSelector(preview, { visible: true });
+  assert.equal(await page.$(marked), null);
+  await page.mouse.click(point.x, point.y);
+  await page.waitForSelector(marked, { visible: true });
+  assert.equal(await page.evaluate(() => getSelection().toString()), 'Keep this selection.');
+  const pos = await page.$eval(marked, dot => {
+    const rect = dot.getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  });
+  assert.ok(Math.abs(pos.x - point.x) < 1 && Math.abs(pos.y - point.y) < 2);
+  await page.mouse.click(point.x, point.y);
+  await page.waitForSelector(marked, { hidden: true });
+  await page.click('[data-line-mark-button]');
+  await page.waitForSelector(marked, { visible: true });
+  assert.ok(await page.$eval(marked, dot => dot.getBoundingClientRect().top) < point.y - 25);
+  await page.keyboard.press('F9');
+  await page.waitForSelector(marked, { hidden: true });
+});

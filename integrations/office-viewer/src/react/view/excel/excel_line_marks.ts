@@ -4,7 +4,7 @@ import { loadRowMarks, saveRowMarks, toggleRowMarks } from '../../util/gridLineM
 
 export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cacheId: string) {
     const layer = document.createElement('div');
-    layer.className = 'markdown-line-marks';
+    layer.className = 'markdown-line-marks spreadsheet-row-marks';
     document.body.append(layer);
     const events = new AbortController();
     let key = '';
@@ -19,10 +19,30 @@ export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cac
         marks = new Set(loadRowMarks(key));
     }
 
+    function toggleMarks(start: number, end = start) {
+        load();
+        marks = toggleRowMarks(marks, start, end);
+        saveRowMarks(key, marks);
+        paint();
+    }
+
+    const preview = document.createElement('button');
+    preview.type = 'button';
+    preview.tabIndex = -1;
+    preview.className = 'file-line-mark-dot file-line-mark-preview';
+    preview.title = getConfigs()?.language?.startsWith('zh') ? '标记此行' : 'Mark this row';
+    preview.setAttribute('aria-label', preview.title);
+    preview.style.left = '8px';
+    let hovered = -1;
+    preview.addEventListener('mousedown', event => event.preventDefault());
+    preview.addEventListener('click', () => {
+        if (hovered >= 0) toggleMarks(hovered);
+    });
+
     function paint() {
         load();
         layer.replaceChildren();
-        if (!marks.size) return;
+        hovered = -1;
         const data = sheet.data;
         const box = canvas.getBoundingClientRect();
         const scale = box.height / data.viewHeight();
@@ -46,16 +66,36 @@ export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cac
             dot.type = 'button';
             dot.title = getConfigs()?.language?.startsWith('zh') ? '取消行标记' : 'Remove row mark';
             dot.setAttribute('aria-label', dot.title);
-            dot.addEventListener('click', () => {
-                marks.delete(row);
-                saveRowMarks(key, marks);
-                paint();
-            });
+            dot.addEventListener('mousedown', event => event.preventDefault());
+            dot.addEventListener('click', () => toggleMarks(row));
             strip.append(dot);
             layer.append(strip);
         }
     }
 
+    function hidePreview() {
+        hovered = -1;
+        preview.remove();
+    }
+
+    // The sheet is canvas-backed. Use its row hit testing for frozen, hidden
+    // and resized rows rather than assuming a fixed row height.
+    document.addEventListener('pointermove', event => {
+        if (event.target === preview) return;
+        const data = sheet.data;
+        const box = canvas.getBoundingClientRect();
+        const scale = box.height / data.viewHeight();
+        const x = (event.clientX - box.left) / scale;
+        const y = (event.clientY - box.top) / scale;
+        if (event.buttons || !(scale > 0) || x < 0 || x > data.cols.indexWidth ||
+            y < data.rows.height || event.clientY > box.bottom) return hidePreview();
+        const { ri, top, height } = data.getCellRectByXY(0, y);
+        if (ri < 0 || ri >= data.rows.len || marks.has(ri) || y >= top + height) return hidePreview();
+        hovered = ri;
+        preview.style.top = ((top + height / 2) * scale) + 'px';
+        if (!preview.isConnected) layer.append(preview);
+    }, { capture: true, signal: events.signal });
+    document.documentElement.addEventListener('pointerleave', hidePreview, { signal: events.signal });
     sheet.table.onRender = paint;
     document.addEventListener('pointerdown', event => {
         if ((event.target as Element).closest?.('[data-line-mark-button]')) return;
@@ -64,10 +104,7 @@ export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cac
     function toggleSelection() {
         const { sri, eri } = sheet.data.selector.range;
         if (sri < 0 || eri < 0) return false;
-        load();
-        marks = toggleRowMarks(marks, sri, eri);
-        saveRowMarks(key, marks);
-        paint();
+        toggleMarks(sri, eri);
         return true;
     }
     onLineMarkRequest(toggleSelection, events.signal);
