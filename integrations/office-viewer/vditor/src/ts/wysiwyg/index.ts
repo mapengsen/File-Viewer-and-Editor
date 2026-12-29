@@ -1,4 +1,4 @@
-import { cloneWikilinkCopyContents } from "../util/wikilinkCopy";
+import { buildRichCopyHtml, cloneFormattedCopyContents, hasCopyBlockElements } from "../util/wikilinkCopy";
 import { bindWikilinkBoundary } from "../util/wikilinkBoundary";
 import { Constants } from "../constants";
 import { hidePanel } from "../toolbar/setToolbar";
@@ -170,25 +170,17 @@ class WYSIWYG {
             return;
         }
 
-        const aElement = hasClosestByMatchTag(range.startContainer, "A");
-        const aEndElement = hasClosestByMatchTag(range.endContainer, "A");
-        if (aElement && aEndElement && aEndElement.isSameNode(aElement)) {
-            let aTitle = aElement.getAttribute("title") || "";
-            if (aTitle) {
-                aTitle = ` "${aTitle}"`;
-            }
-            event.clipboardData.setData("text/plain",
-                `[${range.toString()}](${aElement.getAttribute("href")}${aTitle})`);
-            event.clipboardData.setData("text/html", "");
-            return;
-        }
-
         const tempElement = document.createElement("div");
-        tempElement.appendChild(cloneWikilinkCopyContents(range, vditor.wysiwyg.element));
+        tempElement.appendChild(cloneFormattedCopyContents(range, vditor.wysiwyg.element, "wysiwyg"));
         sanitizeCodeBlocksInCopyFragment(tempElement, vditor.wysiwyg.element, range);
 
-        event.clipboardData.setData("text/plain", vditor.lute.VditorDOM2Md(tempElement.innerHTML).trim());
-        event.clipboardData.setData("text/html", "");
+        const markdown = vditor.lute.VditorDOM2Md(tempElement.innerHTML).trim();
+        const richHtml = buildRichCopyHtml(
+            vditor.lute.VditorDOM2HTML(tempElement.innerHTML),
+            hasCopyBlockElements(tempElement),
+        );
+        event.clipboardData.setData("text/plain", markdown);
+        event.clipboardData.setData("text/html", richHtml);
     }
 
     private bindEvent(vditor: IVditor) {

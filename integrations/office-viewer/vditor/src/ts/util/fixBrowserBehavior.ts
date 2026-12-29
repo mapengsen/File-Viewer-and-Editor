@@ -1,7 +1,7 @@
 import { markOutlineEditing } from "../outline/updateOutlineActive";
 import { isCmCodeBlock, isInsideCodeMirror } from "../codeBlock/codeMirrorManager";
 import { input as IRInput } from "../ir/input";
-import { paintPastedText } from "../markdown/inlineColors";
+import { paintPastedText, withHtmlColorTokens } from "../markdown/inlineColors";
 import { processAfterRender } from "../ir/process";
 import { uploadFiles } from "../upload/index";
 import { setHeaders } from "../upload/setHeaders";
@@ -1804,6 +1804,7 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
         return ["", Lute.WalkContinue];
     };
 
+    const rawTextHTML = textHTML;
     // 浏览器地址栏拷贝处理
     if (textHTML.replace(/&amp;/g, "&").replace(/<(|\/)(html|body|meta)[^>]*?>/ig, "").trim() ===
         `<a href="${textPlain}">${textPlain}</a>` ||
@@ -1812,6 +1813,7 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
         textHTML = "";
     }
 
+    const isVditorCopy = rawTextHTML.includes("data-vditor-copy");
     // process word
     const doc = new DOMParser().parseFromString(textHTML, "text/html");
     if (doc.body) {
@@ -1826,7 +1828,7 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
         vscodeEditorData = event.dataTransfer.getData("vscode-editor-data");
     }
 
-    const routed = routePasteClipboard(textHTML, textPlain, vscodeEditorData);
+    const routed = routePasteClipboard(isVditorCopy ? rawTextHTML : textHTML, textPlain, vscodeEditorData);
     textHTML = routed.textHTML;
     textPlain = routed.textPlain;
 
@@ -1862,23 +1864,26 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
             textHTML = "";
         }
         if (textHTML.trim() !== "") {
-            const tempElement = document.createElement("div");
-            tempElement.innerHTML = textHTML;
-            tempElement.querySelectorAll("[style]").forEach((e) => {
-                e.removeAttribute("style");
-            });
-            tempElement.querySelectorAll(".vditor-copy").forEach((e) => {
-                e.remove();
-            });
-            if (vditor.currentMode === "ir") {
-                renderers.HTML2VditorIRDOM = { renderLinkDest };
-                vditor.lute.SetJSRenderers({ renderers });
-                insertPastedHTML(vditor.lute.HTML2VditorIRDOM(tempElement.innerHTML));
-            } else if (vditor.currentMode === "wysiwyg") {
+            const convertPastedHtml = (inputHtml: string) => {
+                const sanitized = Lute.Sanitize(inputHtml);
+                const tempElement = document.createElement("div");
+                tempElement.innerHTML = sanitized;
+                tempElement.querySelectorAll("[style]").forEach((e) => {
+                    e.removeAttribute("style");
+                });
+                tempElement.querySelectorAll(".vditor-copy").forEach((e) => {
+                    e.remove();
+                });
+                if (vditor.currentMode === "ir") {
+                    renderers.HTML2VditorIRDOM = { renderLinkDest };
+                    vditor.lute.SetJSRenderers({ renderers });
+                    return vditor.lute.HTML2VditorIRDOM(tempElement.innerHTML);
+                }
                 renderers.HTML2VditorDOM = { renderLinkDest };
                 vditor.lute.SetJSRenderers({ renderers });
-                insertPastedHTML(vditor.lute.HTML2VditorDOM(tempElement.innerHTML));
-            }
+                return vditor.lute.HTML2VditorDOM(tempElement.innerHTML);
+            };
+            insertPastedHTML(withHtmlColorTokens(rawTextHTML, convertPastedHtml));
             markOutlineEditing(vditor);
             vditor.outline.render(vditor);
         } else if (files.length > 0) {

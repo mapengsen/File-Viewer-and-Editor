@@ -565,6 +565,10 @@ function sheetReset() {
 function clearClipboard() {
   const { data, selector } = this;
   data.clearClipboard();
+  if (this.workbookClipboard && this.workbookClipboard.data) {
+    this.workbookClipboard.data.clearClipboard();
+  }
+  this.workbookClipboard = null;
   selector.hideClipboard();
 }
 
@@ -573,13 +577,24 @@ function copy(evt) {
   if (data.settings.mode === 'read') return;
   data.copy();
   data.copyToSystemClipboard(evt);
+  this.workbookClipboard = {
+    data,
+    range: data.selector.range.clone(),
+    mode: 'copy',
+  };
   selector.showClipboard();
 }
 
-function cut() {
+function cut(evt) {
   const { data, selector } = this;
   if (data.settings.mode === 'read') return;
   data.cut();
+  data.copyToSystemClipboard(evt);
+  this.workbookClipboard = {
+    data,
+    range: data.selector.range.clone(),
+    mode: 'cut',
+  };
   selector.showClipboard();
 }
 
@@ -587,6 +602,16 @@ function paste(what, evt) {
   const { data } = this;
   if (data.settings.mode === 'read') return;
   if (data.clipboard.isClear()) {
+    const wb = this.workbookClipboard;
+    if (wb && wb.data && wb.data !== data && !wb.data.clipboard.isClear()) {
+      if (data.pasteFromSheet(wb.data, wb.range, wb.mode, what, msg => xtoast('Tip', msg))) {
+        if (wb.mode === 'cut') {
+          this.workbookClipboard = null;
+        }
+        sheetReset.call(this);
+        return;
+      }
+    }
     if (evt) {
       const html = what === 'all' ? evt.clipboardData.getData('text/html') : '';
       if (html && this.data.pasteFromHtml(html)) {
@@ -604,6 +629,9 @@ function paste(what, evt) {
     };
     data.pasteFromSystemClipboard(resetSheet, eventTrigger);
   } else if (data.paste(what, msg => xtoast('Tip', msg))) {
+    if (data.clipboard.isClear() && this.workbookClipboard && this.workbookClipboard.data === data) {
+      this.workbookClipboard = null;
+    }
     sheetReset.call(this);
   } else if (evt) {
     const html = what === 'all' ? evt.clipboardData.getData('text/html') : '';
@@ -1328,6 +1356,13 @@ function sheetInitEvents() {
     evt.preventDefault();
   });
 
+  bind(window, 'cut', (evt) => {
+    if (!this.focusing) return;
+    if (this.editor.cell !== null) return;
+    cut.call(this, evt);
+    evt.preventDefault();
+  });
+
   // for selector
   bind(window, 'keydown', (evt) => {
     if (!this.focusing) return;
@@ -1353,11 +1388,6 @@ function sheetInitEvents() {
         case 89:
           // redo: ctrl + y
           this.redo();
-          evt.preventDefault();
-          break;
-        case 88:
-          // ctrl + x
-          cut.call(this);
           evt.preventDefault();
           break;
         case 86:
@@ -1459,6 +1489,7 @@ export default class Sheet {
     this.eventMap = createEventEmitter();
     this.pasteTextOnly = false;
     this.skipNextPaste = false;
+    this.workbookClipboard = null;
     this.lastZoomWheelAt = 0;
     this.formulaEditTarget = null;
     this.editSnapshot = null;

@@ -1,5 +1,6 @@
 import helper from './helper';
 import { expr2expr } from './alphabet';
+import { CellRange } from './cell_range';
 
 class Rows {
   constructor({ len, height }) {
@@ -192,8 +193,33 @@ class Rows {
   }
 
   cutPaste(srcCellRange, dstCellRange, mapRow = (ri) => ri) {
-    this.copyPaste(srcCellRange, dstCellRange, 'all', false, () => {}, mapRow);
+    const {
+      sri, sci, eri, eci,
+    } = srcCellRange;
+    const dsri = dstCellRange.sri;
+    const dsci = dstCellRange.sci;
+    const snapshot = [];
+    for (let i = sri; i <= eri; i += 1) {
+      const srcRi = mapRow(i);
+      const row = this._[srcRi];
+      if (row && row.cells) {
+        for (let j = sci; j <= eci; j += 1) {
+          if (row.cells[j]) {
+            snapshot.push({
+              dr: i - sri,
+              dc: j - sci,
+              cell: helper.cloneDeep(row.cells[j]),
+            });
+          }
+        }
+      }
+    }
     this.deleteCells(srcCellRange, 'all', mapRow);
+    const targetRange = new CellRange(dsri, dsci, dsri + (eri - sri), dsci + (eci - sci));
+    this.deleteCells(targetRange, 'all', mapRow);
+    snapshot.forEach(({ dr, dc, cell }) => {
+      this.setCell(mapRow(dsri + dr), dsci + dc, cell, 'all');
+    });
   }
 
   // src: Array<Array<String>>

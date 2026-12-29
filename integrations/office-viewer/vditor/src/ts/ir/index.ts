@@ -1,4 +1,4 @@
-import { cloneWikilinkCopyContents } from "../util/wikilinkCopy";
+import { buildRichCopyHtml, cloneFormattedCopyContents, hasCopyBlockElements } from "../util/wikilinkCopy";
 import { bindWikilinkBoundary } from "../util/wikilinkBoundary";
 import { Constants } from "../constants";
 import { isCtrl, isFirefox } from "../util/compatibility";
@@ -118,11 +118,16 @@ class IR {
         event.preventDefault();
 
         const tempElement = document.createElement("div");
-        tempElement.appendChild(cloneWikilinkCopyContents(range, vditor.ir.element));
+        tempElement.appendChild(cloneFormattedCopyContents(range, vditor.ir.element, "ir"));
         sanitizeCodeBlocksInCopyFragment(tempElement, vditor.ir.element, range);
 
-        event.clipboardData.setData("text/plain", vditor.lute.VditorIRDOM2Md(tempElement.innerHTML).trim());
-        event.clipboardData.setData("text/html", "");
+        const markdown = vditor.lute.VditorIRDOM2Md(tempElement.innerHTML).trim();
+        const richHtml = buildRichCopyHtml(
+            vditor.lute.VditorIRDOM2HTML(tempElement.innerHTML),
+            hasCopyBlockElements(tempElement),
+        );
+        event.clipboardData.setData("text/plain", markdown);
+        event.clipboardData.setData("text/html", richHtml);
     }
 
     private bindEvent(vditor: IVditor) {

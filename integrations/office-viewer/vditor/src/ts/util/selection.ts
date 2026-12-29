@@ -784,9 +784,15 @@ export const insertHTML = (html: string, vditor: IVditor) => {
     // 使用 lute 方法会添加 p 元素，只有一个 p 元素的时候进行删除
     const tempElement = document.createElement("div");
     tempElement.innerHTML = html;
+    const isBlankTextNode = (node: ChildNode | null) =>
+        !node || (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim());
     const tempBlockElement = tempElement.querySelectorAll("p");
-    if (tempBlockElement.length === 1 && !tempBlockElement[0].previousSibling && !tempBlockElement[0].nextSibling &&
-        vditor[vditor.currentMode].element.children.length > 0 && tempElement.firstElementChild.tagName === "P") {
+    if (tempBlockElement.length === 1 &&
+        !tempBlockElement[0].previousElementSibling &&
+        !tempBlockElement[0].nextElementSibling &&
+        Array.from(tempElement.childNodes).every((child) => child === tempBlockElement[0] || isBlankTextNode(child)) &&
+        vditor[vditor.currentMode].element.children.length > 0 &&
+        tempElement.firstElementChild?.tagName === "P") {
         html = tempBlockElement[0].innerHTML.trim();
     }
 

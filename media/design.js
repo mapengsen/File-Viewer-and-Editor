@@ -185,6 +185,7 @@ function initializeCanvas() {
     page.addEventListener('compositionend', schedule);
     page.addEventListener('selectionchange', () => rememberSelection());
     page.addEventListener('copy', copyStyledText);
+    page.addEventListener('cut', cutStyledText);
     page.addEventListener('paste', pasteStyledText);
     page.addEventListener('pointerdown', dismissColorPicker);
     page.addEventListener('click', followDocumentLink);
@@ -301,6 +302,34 @@ function copyStyledText(event) {
   event.clipboardData.setData('text/plain', selection.toString());
   event.clipboardData.setData('text/html', html);
   event.preventDefault();
+}
+
+function cutStyledText(event) {
+  if (!readBody || conflict || !canEditCanvas() || !event.clipboardData || event.target.closest?.('input, textarea, select')) return;
+  const selection = page.getSelection();
+  if (!selection.rangeCount || selection.isCollapsed) return;
+  const range = selection.getRangeAt(0);
+  const startNode = range.startContainer;
+  const startElement = startNode.nodeType === Node.ELEMENT_NODE ? startNode : startNode.parentElement;
+  if (!startElement?.isContentEditable || !page.body.contains(startNode)) return;
+  if (startElement.closest(codeBlockSelector)) {
+    event.clipboardData.setData('text/plain', selection.toString());
+    event.preventDefault();
+    if (page.execCommand('delete', false)) {
+      rememberSelection();
+      schedule();
+    }
+    return;
+  }
+  const html = styledClipboardSelection(page, range, resources.originalValue);
+  if (!html) return;
+  event.clipboardData.setData('text/plain', selection.toString());
+  event.clipboardData.setData('text/html', html);
+  event.preventDefault();
+  if (page.execCommand('delete', false)) {
+    rememberSelection();
+    schedule();
+  }
 }
 
 function pasteStyledText(event) {

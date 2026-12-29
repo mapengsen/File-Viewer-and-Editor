@@ -193,7 +193,7 @@ function getDataRowIndex(dataProxy, ri) {
 
 // src: cellRange
 // dst: cellRange
-function canPaste(src, dst, error = () => {}) {
+function canPaste(src, dst, error = () => {}, allowWithinSrc = false) {
   const { merges } = this;
   const cellRange = dst.clone();
   const [srn, scn] = src.size();
@@ -204,7 +204,8 @@ function canPaste(src, dst, error = () => {}) {
   if (scn > dcn) {
     cellRange.eci = dst.sci + scn - 1;
   }
-  if (merges.intersects(cellRange)) {
+  const intersecting = merges.filterIntersects(cellRange);
+  if (intersecting._.some(it => !allowWithinSrc || !it.within(src))) {
     error(t('error.pasteForMergedCell'));
     return false;
   }
@@ -231,10 +232,24 @@ function copyPaste(srcCellRange, dstCellRange, what, autofill = false) {
 function cutPaste(srcCellRange, dstCellRange) {
   const mapRow = (ri) => getDataRowIndex(this, ri);
   const { clipboard, rows, merges } = this;
+  const dsr = dstCellRange.sri - srcCellRange.sri;
+  const dsc = dstCellRange.sci - srcCellRange.sci;
+  const targetRange = new CellRange(
+    dstCellRange.sri,
+    dstCellRange.sci,
+    dstCellRange.sri + (srcCellRange.eri - srcCellRange.sri),
+    dstCellRange.sci + (srcCellRange.eci - srcCellRange.sci),
+  );
+  const movedMerges = [];
+  merges.forEach((it) => {
+    if (it.within(srcCellRange)) {
+      movedMerges.push(new CellRange(it.sri + dsr, it.sci + dsc, it.eri + dsr, it.eci + dsc));
+    }
+  });
+  merges.deleteWithin(srcCellRange);
+  merges.deleteWithin(targetRange);
   rows.cutPaste(srcCellRange, dstCellRange, mapRow);
-  merges.move(srcCellRange,
-    dstCellRange.sri - srcCellRange.sri,
-    dstCellRange.sci - srcCellRange.sci);
+  movedMerges.forEach((it) => merges.add(it));
   clipboard.clear();
 }
 
@@ -692,7 +707,7 @@ export default class DataProxy {
     // console.log('sIndexes:', sIndexes);
     const { clipboard, selector } = this;
     if (clipboard.isClear()) return false;
-    if (!canPaste.call(this, clipboard.range, selector.range, error)) return false;
+    if (!canPaste.call(this, clipboard.range, selector.range, error, clipboard.isCut())) return false;
 
     this.changeData(() => {
       if (clipboard.isCopy()) {
@@ -702,6 +717,102 @@ export default class DataProxy {
       }
       this.revalidateAll();
     });
+    return true;
+  }
+
+  pasteFromSheet(srcData, srcRange, mode = 'copy', what = 'all', error = () => {}) {
+    if (!srcData || !srcRange) return false;
+    const { selector, rows, merges } = this;
+    const dstRange = selector.range;
+    if (!canPaste.call(this, srcRange, dstRange, error)) return false;
+
+    const srcMapRow = (ri) => getDataRowIndex(srcData, ri);
+    const dstMapRow = (ri) => getDataRowIndex(this, ri);
+    const {
+      sri, sci, eri, eci,
+    } = srcRange;
+    const [rn, cn] = srcRange.size();
+    const effectiveWhat = mode === 'cut' ? 'all' : what;
+    const snapshot = [];
+    for (let i = sri; i <= eri; i += 1) {
+      const srcRi = srcMapRow(i);
+      const row = srcData.rows._[srcRi];
+      if (row && row.cells) {
+        for (let j = sci; j <= eci; j += 1) {
+          if (row.cells[j]) {
+            const cloned = helper.cloneDeep(row.cells[j]);
+            let clonedStyle;
+            if (cloned.style !== undefined && srcData.styles[cloned.style]) {
+              clonedStyle = helper.cloneDeep(srcData.styles[cloned.style]);
+            }
+            snapshot.push({
+              dr: i - sri,
+              dc: j - sci,
+              cell: cloned,
+              styleObj: clonedStyle,
+            });
+          }
+        }
+      }
+    }
+    const srcMerges = [];
+    srcData.merges.forEach((it) => {
+      if (it.within(srcRange)) {
+        srcMerges.push({
+          dr: it.sri - sri,
+          dc: it.sci - sci,
+          er: it.eri - sri,
+          ec: it.eci - sci,
+        });
+      }
+    });
+
+    const targetRange = new CellRange(
+      dstRange.sri,
+      dstRange.sci,
+      dstRange.sri + Math.max(rn, dstRange.eri - dstRange.sri + 1) - 1,
+      dstRange.sci + Math.max(cn, dstRange.eci - dstRange.sci + 1) - 1,
+    );
+    const tileEndRow = mode === 'cut' ? dstRange.sri : dstRange.eri;
+    const tileEndCol = mode === 'cut' ? dstRange.sci : dstRange.eci;
+
+    this.changeData(() => {
+      if (effectiveWhat === 'all' || effectiveWhat === 'format') {
+        const clearRange = mode === 'cut'
+          ? new CellRange(dstRange.sri, dstRange.sci, dstRange.sri + rn - 1, dstRange.sci + cn - 1)
+          : targetRange;
+        rows.deleteCells(clearRange, effectiveWhat, dstMapRow);
+        merges.deleteWithin(clearRange);
+      }
+      for (let ii = dstRange.sri; ii <= tileEndRow; ii += rn) {
+        for (let jj = dstRange.sci; jj <= tileEndCol; jj += cn) {
+          snapshot.forEach(({ dr, dc, cell, styleObj }) => {
+            const nextCell = helper.cloneDeep(cell);
+            if (styleObj !== undefined) {
+              nextCell.style = this.addStyle(helper.cloneDeep(styleObj));
+            } else {
+              delete nextCell.style;
+            }
+            rows.setCell(dstMapRow(ii + dr), jj + dc, nextCell, effectiveWhat);
+          });
+          if (effectiveWhat === 'all' || effectiveWhat === 'format') {
+            srcMerges.forEach((m) => {
+              merges.add(new CellRange(ii + m.dr, jj + m.dc, ii + m.er, jj + m.ec));
+            });
+          }
+        }
+      }
+      this.revalidateAll();
+    });
+
+    if (mode === 'cut') {
+      srcData.changeData(() => {
+        srcData.rows.deleteCells(srcRange, 'all', srcMapRow);
+        srcData.merges.deleteWithin(srcRange);
+        srcData.revalidateAll();
+      });
+      srcData.clearClipboard();
+    }
     return true;
   }
 

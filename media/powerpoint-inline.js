@@ -92,10 +92,153 @@ function createInlineEditor(canvas, actions) {
     actions.select(host, selection?.keys || []);
   }
 
-  function replace(range, raw) {
+  const characterStyleProps = ['font', 'family', 'bold', 'italic', 'underline', 'strike', 'baseline', 'color', 'highlight'];
+
+  function normalizeHexColor(value, ignoreWhite = false) {
+    if (!value) return undefined;
+    const text = String(value).trim().toLowerCase();
+    if (!text || text === 'transparent' || text === 'inherit' || text === 'initial' || text === 'unset' || text === 'currentcolor') return undefined;
+    if (/^#[\da-f]{6}$/i.test(text)) {
+      return ignoreWhite && text === '#ffffff' ? undefined : text;
+    }
+    if (/^#[\da-f]{3}$/i.test(text)) {
+      const hex = '#' + text[1] + text[1] + text[2] + text[2] + text[3] + text[3];
+      return ignoreWhite && hex === '#ffffff' ? undefined : hex;
+    }
+    const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*([\d.]+))?\s*\)$/i.exec(text);
+    if (rgb) {
+      if (rgb[4] !== undefined && Number(rgb[4]) === 0) return undefined;
+      const hex = '#' + [rgb[1], rgb[2], rgb[3]]
+        .map(part => Math.max(0, Math.min(255, Number(part))).toString(16).padStart(2, '0'))
+        .join('');
+      return ignoreWhite && hex === '#ffffff' ? undefined : hex;
+    }
+    return undefined;
+  }
+
+  function pickCharacterStyle(style) {
+    if (!style || typeof style !== 'object') return undefined;
+    const picked = {};
+    for (const prop of characterStyleProps) {
+      if (style[prop] !== undefined) picked[prop] = style[prop];
+    }
+    return Object.keys(picked).length ? picked : undefined;
+  }
+
+  function styleToInlineCss(style) {
+    if (!style) return '';
+    const parts = [];
+    if (style.family) parts.push('font-family:' + style.family);
+    if (style.font) parts.push('font-size:' + style.font + 'pt');
+    if (style.bold) parts.push('font-weight:700');
+    if (style.italic) parts.push('font-style:italic');
+    const dec = [style.underline && 'underline', style.strike && 'line-through'].filter(Boolean).join(' ');
+    if (dec) parts.push('text-decoration-line:' + dec);
+    if (style.baseline === 'super' || style.baseline === 'sub') parts.push('vertical-align:' + style.baseline);
+    if (style.color) parts.push('color:' + style.color);
+    if (style.highlight) parts.push('background-color:' + style.highlight);
+    return parts.join(';');
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function buildClipboardPayload(range) {
+    if (!range || !range.keys.length) return undefined;
+    const { host, start, end } = range;
+    const elements = spans(host);
+    const slices = [];
+    let prevParagraph = null;
+    for (const key of range.keys) {
+      const full = actions.value(key);
+      const from = key === start.key ? start.offset : 0;
+      const to = key === end.key ? end.offset : full.length;
+      const piece = full.slice(from, to);
+      const span = elements.find(item => item.dataset.textKey === key);
+      const paragraph = span?.closest('.paragraph') || null;
+      const lineBreak = prevParagraph && paragraph && prevParagraph !== paragraph;
+      if (paragraph) prevParagraph = paragraph;
+      const style = pickCharacterStyle(actions.style?.(key));
+      slices.push({ text: piece, style, lineBreak });
+    }
+    const plain = slices.map(item => (item.lineBreak ? '\n' : '') + item.text).join('');
+    if (!plain) return undefined;
+    const primaryStyle = (slices.find(item => item.text.trim() && item.style) || slices.find(item => item.style))?.style;
+    const htmlBody = slices.map(item => {
+      const prefix = item.lineBreak ? '<br>' : '';
+      const body = escapeHtml(item.text).replace(/\n/g, '<br>');
+      const css = styleToInlineCss(item.style);
+      return prefix + (css ? '<span style="' + escapeHtml(css) + '">' + body + '</span>' : body);
+    }).join('');
+    const styleAttr = primaryStyle ? ' data-pptx-style="' + escapeHtml(JSON.stringify(primaryStyle)) + '"' : '';
+    const html = '<div data-vscode-file-editor-copy=""' + styleAttr + '>' + htmlBody + '</div>';
+    return { text: plain, html };
+  }
+
+  function parsePastedStyle(html) {
+    if (!html || !html.trim()) return undefined;
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const pptxNode = template.content.querySelector('[data-pptx-style]');
+    if (pptxNode) {
+      try {
+        return pickCharacterStyle(JSON.parse(pptxNode.getAttribute('data-pptx-style')));
+      } catch {
+        // Fall through to generic CSS extraction.
+      }
+    }
+    const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+    let textNode;
+    while (walker.nextNode()) {
+      if (walker.currentNode.data.trim()) {
+        textNode = walker.currentNode;
+        break;
+      }
+    }
+    if (!textNode) return undefined;
+    const extracted = {};
+    for (let el = textNode.parentElement; el; el = el.parentElement) {
+      if (el.hasAttribute('data-vscode-file-editor-copy')) continue;
+      if (!extracted.color) {
+        const c = normalizeHexColor(el.style?.color) || (el.tagName === 'FONT' && normalizeHexColor(el.getAttribute('color')));
+        if (c) extracted.color = c;
+      }
+      if (!extracted.highlight) {
+        const bg = normalizeHexColor(el.style?.backgroundColor, true);
+        if (bg) extracted.highlight = bg;
+      }
+      if (extracted.bold === undefined) {
+        if (el.tagName === 'STRONG' || el.tagName === 'B' || el.style?.fontWeight === 'bold' || Number(el.style?.fontWeight) >= 600) {
+          extracted.bold = true;
+        }
+      }
+      if (extracted.italic === undefined) {
+        if (el.tagName === 'EM' || el.tagName === 'I' || el.style?.fontStyle === 'italic') {
+          extracted.italic = true;
+        }
+      }
+      const dec = (el.style?.textDecorationLine || el.style?.textDecoration || '').toLowerCase();
+      if (extracted.underline === undefined && (el.tagName === 'U' || dec.includes('underline'))) {
+        extracted.underline = true;
+      }
+      if (extracted.strike === undefined && (el.tagName === 'S' || el.tagName === 'DEL' || el.tagName === 'STRIKE' || dec.includes('line-through'))) {
+        extracted.strike = true;
+      }
+    }
+    return Object.keys(extracted).length ? extracted : undefined;
+  }
+
+  function replace(range, raw, pastedStyle) {
     if (!range || !range.keys.length) return false;
     const { host, start, end } = range;
     const text = raw.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\ud800-\udfff\ufffe\uffff]/gu, '');
+    const startValue = actions.value(start.key);
+    const replacesEntireTarget = start.offset === 0 && (start.key !== end.key || end.offset === startValue.length);
     const edits = range.keys.map(key => {
       const value = actions.value(key);
       if (key === start.key) {
@@ -111,7 +254,19 @@ function createInlineEditor(canvas, actions) {
       actions.repaint(host, range);
       return false;
     }
-    actions.edit(host, edits, next);
+    let styles;
+    if (pastedStyle && text) {
+      const filtered = {};
+      for (const prop of characterStyleProps) {
+        const value = pastedStyle[prop];
+        if (value === undefined) continue;
+        if (!replacesEntireTarget && typeof value === 'boolean' && !value) continue;
+        if (!replacesEntireTarget && prop === 'baseline' && value === 'normal') continue;
+        filtered[prop] = value;
+      }
+      if (Object.keys(filtered).length) styles = [{ key: start.key, style: filtered }];
+    }
+    actions.edit(host, edits, next, styles);
     notify(host);
     return true;
   }
@@ -175,12 +330,30 @@ function createInlineEditor(canvas, actions) {
     else actions.repaint(host, remembered);
   });
 
+  function handleCopyOrCut(event, isCut) {
+    const host = hostOf(event.target);
+    if (!host || !event.clipboardData) return;
+    const range = live(host);
+    if (!range || (range.start.key === range.end.key && range.start.offset === range.end.offset)) return;
+    const payload = buildClipboardPayload(range);
+    if (!payload) return;
+    event.clipboardData.setData('text/plain', payload.text);
+    event.clipboardData.setData('text/html', payload.html);
+    event.preventDefault();
+    if (isCut) replace(range, '');
+  }
+
+  canvas.addEventListener('copy', event => handleCopyOrCut(event, false));
+  canvas.addEventListener('cut', event => handleCopyOrCut(event, true));
+
   canvas.addEventListener('paste', event => {
     const host = hostOf(event.target);
     if (!host || !event.clipboardData) return;
     event.preventDefault();
     const text = event.clipboardData.getData('text/plain');
-    if (text) replace(live(host), text);
+    if (!text) return;
+    const style = parsePastedStyle(event.clipboardData.getData('text/html'));
+    replace(live(host), text, style);
   });
   canvas.addEventListener('drop', event => {
     if (hostOf(event.target)) event.preventDefault();

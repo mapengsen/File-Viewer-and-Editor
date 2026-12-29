@@ -152,6 +152,119 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
     return template.innerHTML;
 }
 
+function normalizeRgbColor(value: string): string {
+    const trimmed = value.trim().toLowerCase();
+    const match = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/.exec(trimmed);
+    if (!match) return trimmed;
+    const hex = [match[1], match[2], match[3]]
+        .map(part => Math.max(0, Math.min(255, Number(part))).toString(16).padStart(2, "0"))
+        .join("");
+    return "#" + hex;
+}
+
+function isIgnoredPasteColor(property: ColorProperty, value: string): boolean {
+    if (!value || value === "transparent" || value === "inherit" || value === "initial" || value === "unset" || value === "currentcolor") {
+        return true;
+    }
+    if (/^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/i.test(value)) {
+        return true;
+    }
+    if (property === "background-color") {
+        const normalized = normalizeRgbColor(value);
+        return normalized === "#ffffff" || normalized === "#fff" || normalized === "white";
+    }
+    return false;
+}
+
+function htmlColorsFor(node: Node, root: HTMLElement): Colors {
+    const colors: Colors = {};
+    for (let parent = node.nodeType === Node.ELEMENT_NODE ? node as HTMLElement : node.parentElement;
+        parent && parent !== root;
+        parent = parent.parentElement) {
+        if (parent.hasAttribute("data-vscode-file-editor-copy")) continue;
+        const explicitAttr = parent.getAttribute(colorAttribute);
+        if (explicitAttr) {
+            const own = parseColorStyle(explicitAttr);
+            if (own) {
+                for (const property of ["color", "background-color"] as const) {
+                    if (own[property]) colors[property] ??= own[property];
+                }
+            }
+        }
+        const styleColor = parent.style?.color;
+        if (!colors.color && styleColor && !isIgnoredPasteColor("color", styleColor)) {
+            const normalized = normalizeRgbColor(styleColor);
+            if (isSupportedColor("color", normalized)) colors.color = normalized;
+        }
+        if (!colors.color && parent.tagName === "FONT") {
+            const fontColor = parent.getAttribute("color");
+            if (fontColor && !isIgnoredPasteColor("color", fontColor)) {
+                const normalized = normalizeRgbColor(fontColor);
+                if (isSupportedColor("color", normalized)) colors.color = normalized;
+            }
+        }
+        const styleBg = parent.style?.backgroundColor;
+        if (!colors["background-color"] && styleBg && !isIgnoredPasteColor("background-color", styleBg)) {
+            const normalized = normalizeRgbColor(styleBg);
+            if (isSupportedColor("background-color", normalized)) colors["background-color"] = normalized;
+        }
+    }
+    return colors;
+}
+
+export function withHtmlColorTokens(rawHtml: string, convert: (tokenizedHtml: string) => string): string {
+    if (!rawHtml.trim()) return convert(rawHtml);
+    const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+    if (!doc.body) return convert(rawHtml);
+    let prefix: string;
+    do { prefix = "VditorInlineColorToken" + (++serial) + "N"; } while (rawHtml.includes(prefix));
+    const tokens = new Map<string, { source: string; style: string; text: string }>();
+    const protect = (source: string, style: string, text: string) => {
+        const token = prefix + tokens.size + "End";
+        tokens.set(token, {source, style, text});
+        return token;
+    };
+    for (const node of textNodes(doc.body)) {
+        if (!node.data.trim() || node.parentElement?.closest(literalContext + ", script, style")) continue;
+        const style = styleText(htmlColorsFor(node, doc.body));
+        if (style) {
+            const plain = node.data.replace(/\u200b/g, "");
+            node.data = protect(colorMarkdown(style, plain), style, plain);
+        }
+    }
+    const result = convert(doc.body.innerHTML);
+    if (!tokens.size) return result;
+    const pattern = new RegExp(prefix + "\\d+End", "g");
+    const sourceFor = (token: string) => tokens.get(token)?.source ?? token;
+    const template = editorTemplate(result);
+    for (const node of textNodes(template.content)) {
+        if (!node.data.includes(prefix)) continue;
+        if (node.parentElement?.closest(literalContext)) {
+            node.data = node.data.replace(pattern, sourceFor);
+            continue;
+        }
+        const fragment = document.createDocumentFragment();
+        let end = 0;
+        for (const match of node.data.matchAll(pattern)) {
+            const token = tokens.get(match[0]);
+            if (!token) continue;
+            fragment.append(node.data.slice(end, match.index));
+            const span = colorElement(token.style);
+            span.textContent = token.text;
+            fragment.append(span);
+            end = match.index + match[0].length;
+        }
+        fragment.append(node.data.slice(end));
+        node.replaceWith(fragment);
+    }
+    for (const element of template.content.querySelectorAll("*")) {
+        for (const attr of element.attributes) {
+            if (attr.value.includes(prefix)) attr.value = attr.value.replace(pattern, sourceFor);
+        }
+    }
+    return template.innerHTML;
+}
+
 export function bindInlineColorRendering(lute: Lute) {
     const wrap = (method: keyof Lute, input: "markdown" | "editor", output: "markdown" | "editor" | "html") => {
         const original = (lute[method] as (value: string) => string).bind(lute);

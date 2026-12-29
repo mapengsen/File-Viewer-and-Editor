@@ -94,7 +94,8 @@ const inline = createInlineEditor(preview, {
     selectObject(undefined);
   },
   value: key => modelFields.get(key)?.part.value || '',
-  edit: (_host, edits, caret) => editFields(edits, caret),
+  style: key => modelFields.get(key)?.part.style,
+  edit: (_host, edits, caret, styles) => editFields(edits, caret, styles),
   repaint: (host, caret) => repaint(Number(host.dataset.inlineEditor), caret),
   mark: toggleMark,
   history: type => vscode.postMessage({ type }),
@@ -671,13 +672,21 @@ function repaint(id, caret, focus = false) {
   if (caret && item.contains(caret.host)) inline.restore(caret, focus);
 }
 
-function editFields(edits, caret) {
+function editFields(edits, caret, styles) {
   const changed = setValues(edits);
+  const stylePayload = Array.isArray(styles) ? styles : [];
+  for (const entry of stylePayload) {
+    const field = modelFields.get(entry?.key);
+    if (!field || !entry?.style || typeof entry.style !== 'object') continue;
+    field.part.style = { ...field.part.style, ...entry.style };
+    changed.add(field.id);
+  }
   if (caret && !changed.size) repaint(Number(caret.host.dataset.inlineEditor), caret);
   for (const id of changed) repaint(id, caret);
+  if (stylePayload.length) refreshToolbar();
   refreshSlidePreview();
   status('');
-  if (changed.size) vscode.postMessage({ type: 'edit', edits });
+  if (changed.size || stylePayload.length) vscode.postMessage({ type: 'edit', edits, styles: stylePayload });
 }
 
 function setValues(edits) {

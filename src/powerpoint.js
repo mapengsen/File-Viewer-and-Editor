@@ -109,7 +109,7 @@ class PowerPointProvider {
           view.slide = message.index;
           this.sendSlide(document, view);
         } else if (message.type === 'edit') {
-          this.edit(document, view, message.edits);
+          this.edit(document, view, message.edits, message.styles);
         } else if (message.type === 'format') {
           this.format(document, view, message);
         } else if (message.type === 'insert') {
@@ -219,7 +219,7 @@ class PowerPointProvider {
     });
   }
 
-  edit(document, view, edits) {
+  edit(document, view, edits, styles) {
     const deck = document.presentation;
     const index = view.slide;
     const changes = deck.textChanges(index, edits);
@@ -227,15 +227,33 @@ class PowerPointProvider {
       this.sendSlide(document, view);
       throw new Error('This text field contains unsupported characters or is too long.');
     }
-    if (!changes.length) return;
+    const allowedPasteStyles = new Set(['font', 'family', 'bold', 'italic', 'underline', 'strike', 'baseline', 'color', 'highlight']);
+    const styleChanges = [];
+    if (Array.isArray(styles)) {
+      for (const entry of styles) {
+        if (!entry || typeof entry.key !== 'string' || !entry.style || typeof entry.style !== 'object') continue;
+        for (const [property, value] of Object.entries(entry.style)) {
+          if (!allowedPasteStyles.has(property)) continue;
+          styleChanges.push(...deck.format(index, [entry.key], property, value));
+        }
+      }
+    }
+    if (!changes.length && !styleChanges.length) return;
     for (const { key, value } of changes) deck.set(key, value);
+    if (styleChanges.length) {
+      deck.applyStyles(styleChanges, false);
+      void view.panel.webview.postMessage({ type: 'styles', fields: deck.styleUpdates(styleChanges) });
+    }
     const apply = undo => {
       const values = changes.map(({ key, value, previous }) => ({ key, value: undo ? previous : value }));
       for (const { key, value } of values) deck.set(key, value);
+      if (styleChanges.length) deck.applyStyles(styleChanges, undo);
       const current = this.views.get(document);
       if (!current) return;
-      if (current.slide === index) void current.panel.webview.postMessage({ type: 'values', values });
-      else if (current.thumbnails.has(index)) this.sendThumbnail(document, current, index);
+      if (current.slide === index) {
+        if (values.length) void current.panel.webview.postMessage({ type: 'values', values });
+        if (styleChanges.length) void current.panel.webview.postMessage({ type: 'styles', fields: deck.styleUpdates(styleChanges) });
+      } else if (current.thumbnails.has(index)) this.sendThumbnail(document, current, index);
     };
     this.recordEdit({
       document, label: 'Edit PowerPoint text',

@@ -23,6 +23,10 @@ export const routePasteClipboard = (
         return { textHTML: "", textPlain };
     }
 
+    if (textHTML.includes("data-vditor-copy")) {
+        return { textHTML: "", textPlain };
+    }
+
     if (inlineHTMLTagInPlain.test(textPlain) || isMarkdownLikePlain(textPlain)) {
         return { textHTML: "", textPlain };
     }
