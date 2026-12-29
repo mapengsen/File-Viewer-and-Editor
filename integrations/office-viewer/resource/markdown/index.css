@@ -339,8 +339,8 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
 
 /* Markdown line numbers gutter */
 #vditor[data-line-numbers="true"] .vditor-reset {
-    /* Keep the mark dot and the insert handle outside the number column. */
-    padding-left: calc(var(--line-number-width, 21px) + 52px);
+    /* Number column includes the first gap, then dot, gap, insert button and text inset. */
+    padding-left: calc(var(--line-number-width, 21px) + 12px + 3px + 20px + 8px);
 }
 
 .vditor-line-numbers {
@@ -363,7 +363,7 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
     box-sizing: border-box;
     inset-inline: 0;
     padding-inline: 3px;
-    text-align: left;
+    text-align: right;
     line-height: 1;
     white-space: nowrap;
     transform: translateY(-50%);

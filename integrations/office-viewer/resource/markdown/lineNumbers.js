@@ -395,9 +395,9 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
         }
 
         // Count the whole document so scrolling never changes the text width.
-        const digits = Math.max(2, String(nextLineNumber - 1).length);
+        const digits = String(nextLineNumber - 1).length;
         layer.style.width = `calc(${digits}ch + 6px)`;
-        const width = layer.offsetWidth + 'px';
+        const width = layer.getBoundingClientRect().width + 'px';
         if (vditorRoot.style.getPropertyValue('--line-number-width') !== width) {
             vditorRoot.style.setProperty('--line-number-width', width);
             refresh();

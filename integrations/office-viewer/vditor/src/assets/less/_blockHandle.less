@@ -21,7 +21,7 @@
     padding: 0;
     border: none;
     border-radius: var(--vditor-popover-radius, 6px);
-    background: color-mix(in srgb, var(--toolbar-icon-color) 4%, transparent);
+    background: color-mix(in srgb, var(--toolbar-icon-color, currentColor) 4%, transparent);
     color: var(--toolbar-icon-color);
     cursor: pointer;
     touch-action: none;
@@ -30,12 +30,12 @@
       color 0.18s var(--vditor-popover-ease, ease-in-out);
 
     &:hover {
-      background: color-mix(in srgb, var(--toolbar-icon-color) 10%, transparent);
+      background: color-mix(in srgb, var(--toolbar-icon-color, currentColor) 10%, transparent);
       color: var(--toolbar-icon-hover-color);
     }
 
     &:active {
-      background: color-mix(in srgb, var(--toolbar-icon-color) 14%, transparent);
+      background: color-mix(in srgb, var(--toolbar-icon-color, currentColor) 14%, transparent);
     }
   }
 

@@ -14,10 +14,12 @@ const browserPath = [
   '/usr/bin/google-chrome', '/usr/bin/chromium',
 ].find(path => path && existsSync(path));
 
-test('Markdown find lets users scroll and select text after a code block match', {
+const browserOptions = {
   skip: !browserPath && 'Set PUPPETEER_EXECUTABLE_PATH to run the webview test',
   timeout: 30000,
-}, async t => {
+};
+
+async function openMarkdown(t, content) {
   const puppeteer = createRequire(join(office, 'package.json'))('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: browserPath, headless: true });
   t.after(() => browser.close());
@@ -27,9 +29,9 @@ test('Markdown find lets users scroll and select text after a code block match',
   const base = join(office, 'resource/markdown');
   const rootPath = pathToFileURL(base).href;
   const payload = {
-    rootPath, workspaceBaseUrl: rootPath + '/', documentCacheId: 'find-scroll-test',
+    rootPath, workspaceBaseUrl: rootPath + '/', documentCacheId: 'markdown-webview-test',
     config: { language: 'en', editMode: 'wysiwyg', editorTheme: 'Auto' },
-    content: ['~~~js', 'let needle = 1;', '~~~', '', 'Selectable paragraph.\n\n'.repeat(90), 'needle'].join('\n'),
+    content,
   };
   const html = readFileSync(join(base, 'index.html'), 'utf8')
     .replaceAll('{{vditorLang}}', 'en_US').replace('{{baseUrl}}', rootPath)
@@ -43,6 +45,12 @@ test('Markdown find lets users scroll and select text after a code block match',
     return request.url().startsWith('file:') ? request.continue() : request.abort();
   });
   await page.goto(rootPath + '/index.html');
+  return page;
+}
+
+test('Markdown find lets users scroll and select text after a code block match', browserOptions, async t => {
+  const content = ['~~~js', 'let needle = 1;', '~~~', '', 'Selectable paragraph.\n\n'.repeat(90), 'needle'];
+  const page = await openMarkdown(t, content.join('\n'));
   const body = '.vditor-wysiwyg .vditor-reset';
   await page.waitForSelector(body + ' .cm-content', { visible: true });
   await page.focus(body);
@@ -84,4 +92,38 @@ test('Markdown find lets users scroll and select text after a code block match',
   await page.waitForFunction(selector => document.querySelector(selector).scrollTop > 1000, {}, body);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.vditor-find-bar', { hidden: true });
+});
+
+test('Markdown numbers, mark dots and insert buttons have equal compact gaps', browserOptions, async t => {
+  const content = Array.from({ length: 120 }, (_, i) => 'Paragraph ' + (i + 1)).join('\n\n');
+  const page = await openMarkdown(t, content);
+  const paragraph = '.vditor-wysiwyg .vditor-reset > p';
+  await page.waitForSelector(paragraph, { visible: true });
+  await page.evaluate(() => document.fonts.ready);
+  for (const number of [5, 12, 120]) {
+    const { x, y } = await page.$$eval(paragraph, (rows, index) => {
+      const row = rows[index];
+      row.scrollIntoView({ block: 'center' });
+      const rect = row.getBoundingClientRect();
+      return { x: rect.left + 30, y: rect.top + rect.height / 2 };
+    }, number - 1);
+    await page.mouse.click(x, y);
+    await page.keyboard.press('F9');
+    await page.mouse.move(x + 4, y);
+    const dot = '.markdown-line-mark__gutter-dot';
+    await page.waitForSelector(dot, { visible: true });
+    await page.waitForSelector('.vditor-block-handle--visible button', { visible: true });
+    const gaps = await page.$eval(dot, (mark, number) => {
+      const line = Array.from(document.querySelectorAll('.vditor-line-numbers__item'))
+        .find(item => item.textContent === String(number));
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const button = document.querySelector('.vditor-block-handle--visible button');
+      const rect = mark.getBoundingClientRect();
+      return [rect.left - range.getBoundingClientRect().right, button.getBoundingClientRect().left - rect.right];
+    }, number);
+    assert.ok(gaps.every(gap => Math.abs(gap - 3) < 0.25), 'Line ' + number + ' gaps ' + gaps);
+    await page.click(dot);
+    await page.waitForSelector(dot, { hidden: true });
+  }
 });

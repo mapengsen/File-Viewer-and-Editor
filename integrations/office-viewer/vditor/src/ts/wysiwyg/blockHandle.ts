@@ -15,6 +15,8 @@ const GHOST_CLASS = "vditor-block-handle__ghost";
 const TARGET_CLASS = "vditor-block-handle-target";
 const HANDLE_GAP = 4;
 const HANDLE_SIZE = 20;
+const INSERT_OFFSET = HANDLE_SIZE + 8;
+const MARK_GAP = 3;
 const DRAG_THRESHOLD = 5;
 /** 向上拖拽时，插入线提前触发的像素容差 */
 const DROP_LINE_HIT_OFFSET = 14;
@@ -435,7 +437,13 @@ const setBlockHandleTarget = (state: IBlockHandleState, block: HTMLElement | nul
 };
 
 const getInsertButtonLeft = (state: IBlockHandleState, block: HTMLElement) => {
-    const left = block.getBoundingClientRect().left - (block.tagName === "LI" ? 40 : 28);
+    const editor = state.editorElement;
+    // Align with the number column even on indented list items and quotes.
+    if (editor.closest('[data-line-numbers="true"]')) {
+        const inset = parseFloat(getComputedStyle(editor).paddingLeft);
+        return editor.getBoundingClientRect().left + editor.clientLeft + inset - INSERT_OFFSET;
+    }
+    const left = block.getBoundingClientRect().left - (block.tagName === "LI" ? 40 : INSERT_OFFSET);
     return block.tagName === "TABLE" ? Math.max(left, state.wrapper.getBoundingClientRect().left + HANDLE_GAP) : left;
 };
 
@@ -443,7 +451,7 @@ export const getLineMarkRight = (vditor: IVditor, element: HTMLElement) => {
     const state = getBlockHandleState(vditor);
     if (!state) return undefined;
     const block = element.closest("table") || getDraggableBlock(element, state.editorElement);
-    return getInsertButtonLeft(state, block || element) - 6;
+    return getInsertButtonLeft(state, block || element) - MARK_GAP;
 };
 
 const positionHandle = (state: IBlockHandleState, block: HTMLElement) => {
@@ -874,6 +882,8 @@ export const initBlockHandle = (vditor: IVditor, wrapper: HTMLElement, editorEle
     wrapper.addEventListener("mouseleave", onMouseLeave);
     editorElement.addEventListener("keydown", onKeyDown, { capture: true });
     editorElement.addEventListener("scroll", onScroll);
+    const resize = new ResizeObserver(onScroll);
+    resize.observe(editorElement);
     window.addEventListener("scroll", onScroll, { passive: true });
 
     state.unbind = () => {
@@ -886,6 +896,7 @@ export const initBlockHandle = (vditor: IVditor, wrapper: HTMLElement, editorEle
         wrapper.removeEventListener("mouseleave", onMouseLeave);
         editorElement.removeEventListener("keydown", onKeyDown, { capture: true });
         editorElement.removeEventListener("scroll", onScroll);
+        resize.disconnect();
         window.removeEventListener("scroll", onScroll);
         root.remove();
         dropLine.remove();
