@@ -3,7 +3,11 @@ import * as adapterRender from "./ts/markdown/adapterRender";
 import { codeRender } from "./ts/markdown/codeRender";
 import { codeMirrorPreviewRender } from "./ts/codeBlock/codeMirrorPreviewRender";
 import { setCodeMirrorCdn } from "./ts/codeBlock/cmRuntimeBridge";
-import { deactivateCodeMirrorsInScope, renderCodeBlocks } from "./ts/codeBlock/codeMirrorManager";
+import {
+    deactivateCodeMirrorsInScope,
+    getCodeBlockLineLayout,
+    renderCodeBlocks,
+} from "./ts/codeBlock/codeMirrorManager";
 import { mathRender } from "./ts/markdown/mathRender";
 import { mermaidRender } from "./ts/markdown/mermaidRender";
 import { outlineRender } from "./ts/markdown/outlineRender";
@@ -359,6 +363,10 @@ class Vditor {
 
     public getLineMarkRight(element: HTMLElement) {
         return getLineMarkRight(this.vditor, element);
+    }
+
+    public getCodeBlockLineLayout(blockElement: HTMLElement, viewportTop: number, viewportBottom: number) {
+        return getCodeBlockLineLayout(blockElement, viewportTop, viewportBottom);
     }
 
     /** 删除选中内容 */

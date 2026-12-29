@@ -2,6 +2,7 @@ import { getToolbar, bindShortcut, createContextMenu, } from "./util.js";
 import { observeMarkdownImages, createMarkdownValueReader, restoreWorkspaceBaseUrls } from "./imagePath.js";
 import { mapVscodeLanguageToVditorLang } from "./lang.js";
 import { bindColorControls, createColorControls } from "./colorPalette.js";
+import { bindMarkdownLineNumbers, createLineNumbersToolbarItem } from "./lineNumbers.js";
 import { bindLinkErrors } from "./linkError.js";
 import { bindLineMarks } from "../line-marks.mjs";
 import { matchesShortcut } from "../shortcuts.mjs";
@@ -19,6 +20,8 @@ const openMarkdown = async (md) => {
     document.body.classList.add('is-web')
   }
   let editor;
+  let lineNumbersController;
+  const showLineNumbersDefault = config.showLineNumbers !== false;
   const getMarkdownValue = createMarkdownValueReader(() => editor, workspaceBaseUrl);
   editor = new Vditor('vditor', {
     value: content,
@@ -39,7 +42,10 @@ const openMarkdown = async (md) => {
     mermaidTheme,
     lang: mapVscodeLanguageToVditorLang(language),
     tab: '\t',
-    toolbar: getToolbar(createColorControls(() => editor, language)),
+    toolbar: getToolbar({
+      ...createColorControls(() => editor, language),
+      lineNumbers: createLineNumbersToolbarItem(() => lineNumbersController, language),
+    }),
     onAboutOpen: () => handler.emit('openAbout'),
 
     onLinkClick(payload, event) {
@@ -116,6 +122,12 @@ const openMarkdown = async (md) => {
       document.getElementById('fve-first-frame')?.remove();
       bindLinkErrors(handler, editor);
       bindColorControls(editor);
+      lineNumbersController = bindMarkdownLineNumbers({
+        editor,
+        initialEnabled: showLineNumbersDefault,
+        language,
+        onToggle: (enabled) => handler.emit('showLineNumbers', enabled),
+      });
       const view = editor.vditor;
       bindLineMarks({
         activeRoot: () => view[view.currentMode]?.element,
@@ -171,6 +183,9 @@ const openMarkdown = async (md) => {
         }
         if (update.editMode !== undefined) {
           editor.switchEditMode(update.editMode);
+        }
+        if (update.showLineNumbers !== undefined) {
+          lineNumbersController?.setEnabled(update.showLineNumbers !== false);
         }
       });
       handler.on("update", content => {

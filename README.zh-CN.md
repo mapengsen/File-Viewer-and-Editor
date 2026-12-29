@@ -37,7 +37,7 @@
 
 图片打开时默认隐藏右侧详情和图片阴影。点击 **显示详情** 时才会解析图片尺寸、颜色和 EXIF 信息。单击图片或缩略图即可复制图片的完整文件路径，并聚焦到图片；放大后可按住图片上下左右拖动查看各个区域。左下角的工具栏可以缩放图片、显示详情、复制完整路径和切换图片阴影。
 
-Markdown 支持源码和可视化模式、目录、表格、公式和图表，以及导出 HTML、DOCX 和 PDF。Markdown 导出 PDF 使用工作区主机上的 Chromium，可通过 `fileEditor.chromiumPath` 指定。
+Markdown 支持源码和可视化模式、左侧行号（默认显示，可通过顶部工具栏按钮或 `fileEditor.showLineNumbers` 切换显示/隐藏）、目录、表格、公式和图表，以及导出 HTML、DOCX 和 PDF。Markdown 导出 PDF 使用工作区主机上的 Chromium，可通过 `fileEditor.chromiumPath` 指定。
 
 将鼠标移到 Markdown 表格上，点击左侧的 **+**，即可在整张表格下方插入空白段落，光标会自动移过去。
 

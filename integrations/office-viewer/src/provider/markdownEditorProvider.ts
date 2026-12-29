@@ -36,6 +36,7 @@ export interface MarkdownEditorProviderOptions {
 const MARKDOWN_SYNC_CONFIG_KEYS = [
     'preventMacOptionKey',
     'editMode',
+    'showLineNumbers',
     'editorTheme',
     'codeMirrorTheme',
     'mermaidTheme',
@@ -302,6 +303,10 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             if (mode === "wysiwyg" || mode === "ir") {
                 Global.updateConfig("editMode", mode);
             }
+        }).on("showLineNumbers", (show: boolean) => {
+            if (typeof show === "boolean") {
+                Global.updateConfig("showLineNumbers", show);
+            }
         }).on("img", async (payload) => {
             const imgData: string = typeof payload === 'string' ? payload : payload.data;
             const ext: string = typeof payload === 'string' ? 'png' : (payload.ext || 'png');
@@ -380,6 +385,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const markdownConfiguration = vscode.workspace.getConfiguration("markdown");
         return {
             editMode: configuration.get<string>("editMode", "wysiwyg"),
+            showLineNumbers: configuration.get<boolean>("showLineNumbers", true),
             editorTheme: configuration.get<string>("editorTheme", "Auto"),
             codeMirrorTheme: configuration.get<string>("codeMirrorTheme", "Auto"),
             mermaidTheme: configuration.get<string>("mermaidTheme", "Auto"),

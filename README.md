@@ -37,7 +37,7 @@ Right-click a file in Explorer and select **Open With…** to choose an editor. 
 
 Images open with the details sidebar and image shadow hidden. Click the image or its thumbnail to copy the full file path and focus the preview. Drag the image to pan when zoomed in. The zoom level and scroll position stay the same on click. Use the toolbar in the bottom-left corner to zoom, show details, copy the full path, or toggle the image shadow.
 
-The Markdown editor offers source and visual modes, an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
+The Markdown editor offers source and visual modes, line numbers (shown by default and toggleable from the top toolbar or `fileEditor.showLineNumbers`), an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 
 Hover over a Markdown table and click **+** on its left to add a blank paragraph below the table and move the cursor there.
 

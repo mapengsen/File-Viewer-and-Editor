@@ -4,7 +4,7 @@ import { matchesShortcut } from "../shortcuts.mjs";
 
 const isMac = navigator.userAgent.includes('Mac OS');
 
-export function getToolbar({ colors, editingMode }) {
+export function getToolbar({ colors, editingMode, lineNumbers }) {
     return [
         'outline',
         "headings",
@@ -26,6 +26,7 @@ export function getToolbar({ colors, editingMode }) {
         "undo",
         "redo",
         editingMode,
+        ...(lineNumbers ? [lineNumbers] : []),
         "settings"
     ]
 }

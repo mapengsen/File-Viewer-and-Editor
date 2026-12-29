@@ -2171,6 +2171,90 @@ export const flushCodeMirrorToSyncCode = (vditor: IVditor) => {
     }
 };
 
+export interface CodeBlockVisibleLine {
+    offset: number;
+    top: number;
+    height: number;
+    active: boolean;
+}
+
+export interface CodeBlockLineLayout {
+    totalLines: number;
+    visibleLines: CodeBlockVisibleLine[];
+}
+
+export const getCodeBlockLineLayout = (
+    blockElement: HTMLElement,
+    viewportTop: number,
+    viewportBottom: number,
+): CodeBlockLineLayout | null => {
+    if (isSpecialPreviewBlock(blockElement)) {
+        return null;
+    }
+    const binding = bindings.get(blockElement);
+    if (binding) {
+        const { view } = binding;
+        const totalLines = view.state.doc.lines;
+        const blockRect = blockElement.getBoundingClientRect();
+        if (blockRect.bottom < viewportTop - 40 || blockRect.top > viewportBottom + 40) {
+            return { totalLines, visibleLines: [] };
+        }
+        const scrollerRect = view.scrollDOM.getBoundingClientRect();
+        const contentTop = view.contentDOM.getBoundingClientRect().top;
+        const defaultHeight = view.defaultLineHeight || 20;
+        const activeLineNo = view.hasFocus
+            ? view.state.doc.lineAt(view.state.selection.main.head).number
+            : -1;
+        const visibleLines: CodeBlockVisibleLine[] = [];
+        for (const lineBlock of view.viewportLineBlocks) {
+            const lineObj = view.state.doc.lineAt(lineBlock.from);
+            const top = contentTop + lineBlock.top;
+            const height = Math.min(defaultHeight, lineBlock.height || defaultHeight);
+            const center = top + height / 2;
+            if (center < scrollerRect.top - 2 || center > scrollerRect.bottom + 2) {
+                continue;
+            }
+            if (top + height < viewportTop - 40 || top > viewportBottom + 40) {
+                continue;
+            }
+            visibleLines.push({
+                offset: lineObj.number - 1,
+                top,
+                height,
+                active: lineObj.number === activeLineNo,
+            });
+        }
+        return { totalLines, visibleLines };
+    }
+
+    const parts = getBlockParts(blockElement);
+    if (!parts) {
+        return null;
+    }
+    const normalized = (parts.code.textContent || "").trimEnd();
+    const totalLines = normalized ? normalized.split("\n").length : 1;
+    const preRect = parts.editPre.getBoundingClientRect();
+    if (preRect.bottom < viewportTop - 40 || preRect.top > viewportBottom + 40) {
+        return { totalLines, visibleLines: [] };
+    }
+    const lineHeight = parseFloat(getComputedStyle(parts.code).lineHeight) || 20;
+    const codeRect = parts.code.getBoundingClientRect();
+    const visibleLines: CodeBlockVisibleLine[] = [];
+    for (let i = 0; i < totalLines; i++) {
+        const top = codeRect.top + i * lineHeight;
+        if (top + lineHeight < viewportTop - 40 || top > viewportBottom + 40) {
+            continue;
+        }
+        visibleLines.push({
+            offset: i,
+            top,
+            height: lineHeight,
+            active: false,
+        });
+    }
+    return { totalLines, visibleLines };
+};
+
 /** 导出 Markdown 前同步 CM 状态；Lute 直接识别 CM DOM，无需再篡改 DOM */
 export const buildEditorHtmlForMarkdown = (vditor: IVditor) => {
     flushCodeMirrorToSyncCode(vditor);
