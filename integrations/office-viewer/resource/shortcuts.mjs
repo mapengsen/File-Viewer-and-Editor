@@ -36,10 +36,24 @@ function matchesKey(event, binding) {
   return value === key || physicalKey === key;
 }
 
+function shortcutBindings(action, fallback) {
+  const value = hasShortcutOverride(action) ? overrides[action] : fallback;
+  return Array.isArray(value) ? value : [value];
+}
+
+export function shortcutLabel(action, fallback = '') {
+  const labels = { mod: mac ? 'Cmd' : 'Ctrl', ctrl: 'Ctrl', cmd: 'Cmd', alt: 'Alt', shift: 'Shift' };
+  return shortcutBindings(action, fallback)
+    .filter(binding => typeof binding === 'string' && binding.trim())
+    .map(binding => binding.toLowerCase().split('+').map(part => {
+      const key = aliases[part.trim()] || part.trim();
+      return labels[key] || key.toUpperCase();
+    }).join('+')).join(' / ');
+}
+
 export function matchesShortcut(event, action, fallback = '') {
   if (event.isComposing || event.getModifierState?.('AltGraph')) return false;
-  const bindings = hasShortcutOverride(action) ? overrides[action] : fallback;
-  return (Array.isArray(bindings) ? bindings : [bindings]).some(binding => matchesKey(event, binding));
+  return shortcutBindings(action, fallback).some(binding => matchesKey(event, binding));
 }
 
 export function headingLevelForShortcut(event, modifier = 'ctrl+alt') {

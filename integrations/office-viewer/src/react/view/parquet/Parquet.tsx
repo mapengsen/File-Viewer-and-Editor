@@ -1,3 +1,4 @@
+import { LineMarkButton } from '../../util/LineMarkButton';
 import { notificationsEnabled } from '../../util/vscode';
 import { MoonOutlined, SunOutlined } from '@ant-design/icons';
 import { App, Input, type InputRef, Table } from 'antd';
@@ -9,7 +10,7 @@ import { handler, matchesShortcut, vscodeApi } from '../../util/vscode.ts';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent.ts';
 import { bindFileFind } from '../../../../../../media/file-find.mjs';
 import '../../../../../../media/file-find.css';
-import { isLineMarkShortcut } from '../../../../resource/line-marks.mjs';
+import { isLineMarkShortcut, onLineMarkRequest } from '../../../../resource/line-mark-button.mjs';
 import { getConfigs } from '../../util/vscodeConfig';
 import { loadRowMarks, saveRowMarks, toggleRowMarks } from '../../util/gridLineMarks';
 import {
@@ -102,8 +103,7 @@ function ParquetViewer() {
     const editInputRef = useRef<InputRef | null>(null);
 
     useEffect(() => {
-        const capture = (event: KeyboardEvent) => {
-            if (!isLineMarkShortcut(event) || event.repeat || (event.target as Element).closest?.('input, textarea')) return;
+        const toggleSelection = (event?: KeyboardEvent) => {
             const wrap = tableWrap.current;
             if (!wrap) return;
             const selection = document.getSelection();
@@ -112,18 +112,26 @@ function ParquetViewer() {
             const last = rowOf(selection?.focusNode ?? null);
             const rows = !selection?.isCollapsed && first && last && wrap.contains(first) && wrap.contains(last)
                 ? [Number(first.dataset.markRow), Number(last.dataset.markRow)]
-                : wrap.contains(document.activeElement) && rowSelection?.every(row => Math.floor(row / PAGE_SIZE) === page) ? rowSelection : undefined;
+                : (!event || wrap.contains(document.activeElement)) && rowSelection?.every(row => Math.floor(row / PAGE_SIZE) === page) ? rowSelection : undefined;
             if (!rows) return;
-            event.preventDefault();
-            event.stopPropagation();
+            event?.preventDefault();
+            event?.stopPropagation();
             setRowMarks(current => {
                 const marks = toggleRowMarks(current, rows[0], rows[1]);
                 saveRowMarks(rowMarksKey, marks);
                 return marks;
             });
         };
+        const capture = (event: KeyboardEvent) => {
+            if (!isLineMarkShortcut(event) || event.repeat || (event.target as Element).closest?.('input, textarea')) return;
+            toggleSelection(event);
+        };
+        const unsubscribe = onLineMarkRequest(() => toggleSelection());
         document.addEventListener('keydown', capture, true);
-        return () => document.removeEventListener('keydown', capture, true);
+        return () => {
+            document.removeEventListener('keydown', capture, true);
+            unsubscribe();
+        };
     }, [rowSelection, page, rowMarksKey]);
 
     const totalPages = useMemo(() => {
@@ -439,6 +447,7 @@ function ParquetViewer() {
                         <>
                             <div className="parquet-viewer__toolbar">
                                 <div className="parquet-viewer__toolbar-left">
+                                    <LineMarkButton />
                                     {dirty && <span className="parquet-viewer__dirty-dot" title={$t('parquet.unsaved')} />}
                                     <button
                                         type="button"

@@ -1693,11 +1693,8 @@ export const restoreCodeMirrorFocus = (
     preserveEditorScroll(vditor, apply);
 };
 
-export const focusCodeMirror = (
-    blockElement: HTMLElement,
-    collapseToStart = true,
-    vditor?: IVditor,
-) => {
+// Find can mount a lazy code block without moving the caret or taking focus.
+export const ensureCodeMirrorView = (blockElement: HTMLElement, vditor?: IVditor) => {
     if (!blockElement) {
         return;
     }
@@ -1707,22 +1704,30 @@ export const focusCodeMirror = (
         }
         mountCodeMirror(blockElement, vditor, true);
     }
-    const binding = bindings.get(blockElement);
-    if (!binding) {
+    return bindings.get(blockElement)?.view;
+};
+
+export const focusCodeMirror = (
+    blockElement: HTMLElement,
+    collapseToStart = true,
+    vditor?: IVditor,
+) => {
+    const view = ensureCodeMirrorView(blockElement, vditor);
+    if (!view) {
         return;
     }
-    const hadFocus = binding.view.hasFocus;
+    const hadFocus = view.hasFocus;
     const applyFocus = () => {
-        focusCmViewWithoutScroll(binding.view);
+        focusCmViewWithoutScroll(view);
         if (!hadFocus) {
             if (collapseToStart) {
-                binding.view.dispatch({
+                view.dispatch({
                     selection: { anchor: 0, head: 0 },
                     scrollIntoView: false,
                 });
             } else {
-                const length = binding.view.state.doc.length;
-                binding.view.dispatch({
+                const length = view.state.doc.length;
+                view.dispatch({
                     selection: { anchor: length, head: length },
                     scrollIntoView: false,
                 });

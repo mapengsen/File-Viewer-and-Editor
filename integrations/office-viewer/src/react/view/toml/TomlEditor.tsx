@@ -1,3 +1,4 @@
+import { LineMarkButton } from '../../util/LineMarkButton';
 import { defaultKeymap, history, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, StreamLanguage } from '@codemirror/language';
 import { toml } from '@codemirror/legacy-modes/mode/toml';
@@ -181,6 +182,7 @@ export default function TomlEditor() {
 
     return <div className="toml-editor">
         <div className="toml-toolbar" role="toolbar" aria-label={chinese ? 'TOML 工具' : 'TOML tools'}>
+            <LineMarkButton disabled={!ready} />
             <button type="button" disabled={!ready || conflict} onClick={() => actions.current('format')}>{chinese ? '格式化文档' : 'Format Document'}</button>
             <button type="button" disabled={!ready || conflict} onClick={() => actions.current('save')}>{chinese ? '保存' : 'Save'}</button>
         </div>

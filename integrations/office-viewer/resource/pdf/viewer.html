@@ -41,7 +41,7 @@ See https://github.com/adobe-type-tools/cmap-resources
   <script type="module" src="../line-marks.mjs"></script>
 </head>
 
-<body tabindex="1" data-line-marks-file="{{lineMarksFile}}" data-line-marks-root="#viewer" data-line-marks-viewport="#viewerContainer">
+<body tabindex="1" data-line-marks-language="{{lineMarksLanguage}}" data-line-marks-file="{{lineMarksFile}}" data-line-marks-root="#viewer" data-line-marks-viewport="#viewerContainer">
   <div id="outerContainer">
 
     <div id="sidebarContainer">
@@ -226,6 +226,7 @@ See https://github.com/adobe-type-tools/cmap-resources
               <button id="viewFind" class="toolbarButton" title="Find in Document" tabindex="12" data-l10n-id="findbar">
                 <span data-l10n-id="findbar_label">Find</span>
               </button>
+              <button type="button" class="toolbarButton" tabindex="12" data-line-mark-button></button>
               <div class="splitToolbarButton hiddenSmallView">
                 <button class="toolbarButton pageUp" title="Previous Page" id="previous" tabindex="13"
                   data-l10n-id="previous">

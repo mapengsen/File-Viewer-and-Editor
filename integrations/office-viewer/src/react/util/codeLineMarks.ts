@@ -1,6 +1,6 @@
 import { RangeSet, StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, GutterMarker, gutter } from '@codemirror/view';
-import { matchesShortcut } from '../../../resource/shortcuts.mjs';
+import { Decoration, EditorView, GutterMarker, gutter, ViewPlugin } from '@codemirror/view';
+import { isLineMarkShortcut, onLineMarkRequest } from '../../../resource/line-mark-button.mjs';
 import { getConfigs } from './vscodeConfig';
 
 export function codeLineMarks() {
@@ -45,6 +45,17 @@ export function codeLineMarks() {
             return button;
         }
     }
+    function toggleSelection(view: EditorView) {
+        const positions = new Set<number>();
+        const { doc, selection } = view.state;
+        for (const range of selection.ranges) {
+            const start = doc.lineAt(range.from).number;
+            const end = doc.lineAt(range.empty ? range.to : range.to - 1).number;
+            for (let number = start; number <= end; number++) positions.add(doc.line(number).from);
+        }
+        view.dispatch({ effects: toggle.of([...positions]) });
+    }
+
     const dot = new Dot();
     return [marks, gutter({
         class: 'file-code-line-gutter',
@@ -62,20 +73,14 @@ export function codeLineMarks() {
                 return true;
             },
         },
-    }), EditorView.domEventHandlers({
+    }), ViewPlugin.define(view => ({
+        destroy: onLineMarkRequest(() => toggleSelection(view)),
+    })), EditorView.domEventHandlers({
         keydown(event, view) {
-            if (!matchesShortcut(event, 'markLine', 'f9')) return false;
+            if (!isLineMarkShortcut(event)) return false;
             event.preventDefault();
             event.stopPropagation();
-            if (event.repeat) return true;
-            const positions = new Set<number>();
-            const { doc, selection } = view.state;
-            for (const range of selection.ranges) {
-                const start = doc.lineAt(range.from).number;
-                const end = doc.lineAt(range.empty ? range.to : range.to - 1).number;
-                for (let number = start; number <= end; number++) positions.add(doc.line(number).from);
-            }
-            view.dispatch({ effects: toggle.of([...positions]) });
+            if (!event.repeat) toggleSelection(view);
             return true;
         },
     }), EditorView.updateListener.of(update => {

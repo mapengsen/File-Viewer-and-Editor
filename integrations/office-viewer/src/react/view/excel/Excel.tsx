@@ -1,3 +1,5 @@
+import { setupLineMarkButton } from '../../../../resource/line-mark-button.mjs';
+import { getConfigs } from '../../util/vscodeConfig';
 import { notificationsEnabled } from '../../util/vscode';
 import { MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { App, Button, Modal, Radio, Spin } from "antd";
@@ -338,6 +340,7 @@ function ExcelViewer() {
                 mode: fileReadOnly ? 'read' : 'edit',
                 showToolbar: true,
                 extendToolbar: {
+                    left: [{ el: setupLineMarkButton(document.createElement('button'), getConfigs()?.language) }],
                     right: [
                         {
                             tip: `${t('viewer.autoFitColumns')} (${navigator.platform.includes('Mac') ? 'Cmd+Alt+0' : 'Ctrl+Alt+0'})`,

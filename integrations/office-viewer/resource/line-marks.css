@@ -44,6 +44,46 @@
   outline-offset: 2px;
 }
 
+button[data-line-mark-button] > svg {
+  display: block;
+  margin: auto;
+  pointer-events: none;
+}
+
+button.file-line-mark-tool, button.xhtml-line-mark, .x-spreadsheet button[data-line-mark-button] {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.x-spreadsheet button[data-line-mark-button] { width: 18px; height: 18px; }
+.word-viewer button.dark-mode-toggle.word-line-mark { right: 56px; }
+#toolbarViewerLeft button[data-line-mark-button]::before { display: none; }
+button.xhtml-line-mark {
+  position: fixed;
+  z-index: 4;
+  top: 6px;
+  right: 18px;
+  background: var(--vscode-editor-background, white);
+  box-shadow: 0 0 0 1px var(--vscode-panel-border, #bbb);
+}
+
+button.file-line-mark-tool:hover, button.xhtml-line-mark:hover {
+  background: var(--vscode-toolbar-hoverBackground, #8882);
+}
+
+button[data-line-mark-button]:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #007acc);
+}
+
 @media print {
-  .markdown-line-marks { display: none; }
+  .markdown-line-marks, button[data-line-mark-button] { display: none !important; }
 }

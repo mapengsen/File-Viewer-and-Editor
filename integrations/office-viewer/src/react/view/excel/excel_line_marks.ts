@@ -1,4 +1,4 @@
-import { isLineMarkShortcut } from '../../../../resource/line-marks.mjs';
+import { isLineMarkShortcut, onLineMarkRequest } from '../../../../resource/line-mark-button.mjs';
 import { getConfigs } from '../../util/vscodeConfig';
 import { loadRowMarks, saveRowMarks, toggleRowMarks } from '../../util/gridLineMarks';
 
@@ -58,21 +58,28 @@ export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cac
 
     sheet.table.onRender = paint;
     document.addEventListener('pointerdown', event => {
+        if ((event.target as Element).closest?.('[data-line-mark-button]')) return;
         if (!layer.contains(event.target as Node)) focused = sheet.el.el.contains(event.target);
     }, { capture: true, signal: events.signal });
+    function toggleSelection() {
+        const { sri, eri } = sheet.data.selector.range;
+        if (sri < 0 || eri < 0) return false;
+        load();
+        marks = toggleRowMarks(marks, sri, eri);
+        saveRowMarks(key, marks);
+        paint();
+        return true;
+    }
+    onLineMarkRequest(toggleSelection, events.signal);
     document.addEventListener('keydown', event => {
         if (!isLineMarkShortcut(event) || event.repeat) return;
         const target = event.target as Element;
         const selectionInput = target === sheet.selector.br.hideInput?.el;
         if (!selectionInput && (!focused || target.closest?.('input, textarea, [contenteditable=true]'))) return;
-        const { sri, eri } = sheet.data.selector.range;
-        if (sri < 0 || eri < 0) return;
-        load();
-        marks = toggleRowMarks(marks, sri, eri);
-        saveRowMarks(key, marks);
-        event.preventDefault();
-        event.stopPropagation();
-        paint();
+        if (toggleSelection()) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
     }, { capture: true, signal: events.signal });
     paint();
     return () => {

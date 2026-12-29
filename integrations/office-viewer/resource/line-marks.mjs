@@ -1,4 +1,4 @@
-import { matchesShortcut } from './shortcuts.mjs';
+import { isLineMarkShortcut, onLineMarkRequest, setupLineMarkButton } from './line-mark-button.mjs';
 
 const blocks = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, th, td, dt, dd, pre, div[data-block], .layout-paragraph, .textLayer, .paragraph';
 const ignored = 'script, style, .vditor-ir__marker, .vditor-ir__marker--pre, .vditor-copy, .cm-gutters, .paragraph-marker';
@@ -140,10 +140,6 @@ function selectedRows(layout, selection, probe) {
   return rows.filter((row, index) => !index || !sameRow(row.rect, rows[index - 1].rect));
 }
 
-export function isLineMarkShortcut(event) {
-  return matchesShortcut(event, 'markLine', 'f9');
-}
-
 export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, viewport, dotRight, accepts = () => true }) {
   const source = frame?.contentDocument || document;
   const getKey = () => (typeof cacheId === 'function' ? cacheId() : cacheId) + '-line-marks';
@@ -260,10 +256,10 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
   }
 
   source.addEventListener('pointerdown', event => {
+    if (event.target.closest?.('[data-line-mark-button]')) return;
     lastPoint = activeRoot()?.contains(event.target) ? [event.clientX, event.clientY] : undefined;
   }, options);
-  source.addEventListener('keydown', event => {
-    if (!isLineMarkShortcut(event) || event.repeat || event.target.closest?.('input, textarea, button, select')) return;
+  function toggleSelection() {
     const selection = source.getSelection();
     const active = activeRoot();
     if (!active) return;
@@ -275,8 +271,6 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
       if (caret && active.contains(caret.startContainer)) rows = selectedRows(layout, caret, range);
     }
     if (!rows.length) return;
-    event.preventDefault();
-    event.stopPropagation();
     const existing = resolveMarks(layout, marks, range);
     const hits = rows.map(row => existing.filter(saved => sameRow(saved.rect, row.rect)).map(saved => saved.mark));
     if (hits.every(list => list.length)) {
@@ -287,6 +281,20 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
     }
     storeMarks();
     refresh();
+    return true;
+  }
+
+  onLineMarkRequest(() => {
+    // EPUB can have multiple chapters mounted at the same time.
+    if (frame && document.activeElement !== frame && !source.hasFocus()) return;
+    toggleSelection();
+  }, listeners.signal);
+  source.addEventListener('keydown', event => {
+    if (!isLineMarkShortcut(event) || event.repeat || event.target.closest?.('input, textarea, button, select')) return;
+    if (toggleSelection()) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   }, options);
 
   const resize = new ResizeObserver(refresh);
@@ -316,6 +324,8 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
 }
 
 if (document.body?.dataset.lineMarksFile) {
+  const button = document.querySelector('[data-line-mark-button]');
+  if (button) setupLineMarkButton(button, document.body.dataset.lineMarksLanguage);
   const rootSelector = document.body.dataset.lineMarksRoot;
   if (rootSelector) {
     const root = document.querySelector(rootSelector);

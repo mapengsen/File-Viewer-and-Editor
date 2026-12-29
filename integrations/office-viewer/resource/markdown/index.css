@@ -339,11 +339,8 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
 
 /* Markdown line numbers gutter */
 #vditor[data-line-numbers="true"] .vditor-reset {
-    padding-left: 92px;
-}
-
-#vditor[data-line-numbers="true"][data-page-width-mode="fixed"] .vditor-reset {
-    padding-left: 88px;
+    /* Keep the mark dot and the insert handle outside the number column. */
+    padding-left: calc(var(--line-number-width, 21px) + 52px);
 }
 
 .vditor-line-numbers {
@@ -364,8 +361,9 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
 .vditor-line-numbers__item {
     position: absolute;
     box-sizing: border-box;
-    padding-right: 2px;
-    text-align: right;
+    inset-inline: 0;
+    padding-inline: 3px;
+    text-align: left;
     line-height: 1;
     white-space: nowrap;
     transform: translateY(-50%);

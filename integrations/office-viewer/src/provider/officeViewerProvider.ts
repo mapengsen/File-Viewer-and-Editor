@@ -118,7 +118,8 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 			prepareInlinePayload(),
 		]);
 		const rendered = html.replace('{{baseUrl}}', this.getBaseUrl(webview, 'pdf'))
-			.replace('{{lineMarksFile}}', () => escapeAttribute(uri.toString()));
+			.replace('{{lineMarksFile}}', () => escapeAttribute(uri.toString()))
+			.replace('{{lineMarksLanguage}}', () => escapeAttribute(vscode.env.language));
 		webview.html = withFirstFrame(initialPayload !== undefined
 			? rendered.replace('{{initialOpenPayload}}', () => escapeJsonForScript(JSON.stringify(initialPayload)))
 			: rendered, frame);
@@ -142,6 +143,7 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				<link rel="stylesheet" href="${asset('line-marks.css')}">
 				<style>html,body{margin:0;width:100%;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style></head>
 				<body data-refresh="${manual ? Date.now() : 0}" data-line-marks-file="${escapeAttribute(uri.toString())}" data-line-marks-language="${escapeAttribute(vscode.env.language)}">
+				<button type="button" data-line-mark-button class="xhtml-line-mark"></button>
 				<iframe id="preview-document" title="XHTML preview" sandbox="allow-same-origin" srcdoc="${escapeAttribute(source)}"></iframe>
 				<script type="module" src="${asset('line-marks.mjs')}"></script></body></html>`, first);
 		};

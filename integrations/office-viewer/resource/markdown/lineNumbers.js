@@ -227,17 +227,8 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
         const viewportTop = rootRect.top + activeRoot.clientTop;
         const viewportBottom = viewportTop + activeRoot.clientHeight;
         const rootLeft = rootRect.left + activeRoot.clientLeft;
-        const paddingLeft = parseFloat(getComputedStyle(activeRoot).paddingLeft) || 60;
-        const contentLeft = rootLeft + paddingLeft;
-
-        // Place right edge of line numbers at contentLeft - 52px so they stay strictly left of F9 yellow dots and '+' handle
-        const gutterWidth = 40;
-        const gutterRightInRoot = Math.max(gutterWidth + 2, paddingLeft - 52);
-        const gutterLeftInRoot = Math.max(2, gutterRightInRoot - gutterWidth);
-
         layer.style.left = `${rootLeft}px`;
         layer.style.top = `${viewportTop}px`;
-        layer.style.width = `${Math.max(gutterRightInRoot + 2, 44)}px`;
         layer.style.height = `${activeRoot.clientHeight}px`;
 
         const activeSel = resolveActiveSelectionInfo(activeRoot);
@@ -403,6 +394,14 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
             pushVisibleLine(1, viewportTop + 18, lineHeight, document.activeElement === activeRoot);
         }
 
+        // Count the whole document so scrolling never changes the text width.
+        const digits = Math.max(2, String(nextLineNumber - 1).length);
+        layer.style.width = `calc(${digits}ch + 6px)`;
+        const width = layer.offsetWidth + 'px';
+        if (vditorRoot.style.getPropertyValue('--line-number-width') !== width) {
+            vditorRoot.style.setProperty('--line-number-width', width);
+            refresh();
+        }
         const fragment = document.createDocumentFragment();
         for (const entry of visibleEntries) {
             const item = document.createElement('span');
@@ -411,8 +410,6 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
                 : 'vditor-line-numbers__item';
             item.textContent = String(entry.number);
             item.style.top = `${Math.round(entry.centerY * 10) / 10}px`;
-            item.style.left = `${gutterLeftInRoot}px`;
-            item.style.width = `${gutterRightInRoot - gutterLeftInRoot}px`;
             fragment.append(item);
         }
         layer.replaceChildren(fragment);

@@ -19,7 +19,7 @@ test('Markdown line numbers setting defaults to true and is wired into toolbar, 
   assert.match(providerSrc, /\.on\("showLineNumbers"/);
 
   const utilSrc = readFileSync(join(officeDir, 'resource/markdown/util.js'), 'utf8');
-  assert.match(utilSrc, /export function getToolbar\(\{\s*colors,\s*editingMode,\s*lineNumbers\s*\}\)/);
+  assert.match(utilSrc, /export function getToolbar\(\{\s*colors,\s*editingMode,\s*lineMark,\s*lineNumbers\s*\}\)/);
 
   const indexJs = readFileSync(join(officeDir, 'resource/markdown/index.js'), 'utf8');
   assert.match(indexJs, /config\.showLineNumbers !== false/);
@@ -29,6 +29,11 @@ test('Markdown line numbers setting defaults to true and is wired into toolbar, 
   const css = readFileSync(join(officeDir, 'resource/markdown/index.css'), 'utf8');
   assert.match(css, /#vditor\[data-line-numbers="true"\]\s+\.vditor-reset/);
   assert.match(css, /\.vditor-line-numbers__item--active/);
+
+  assert.match(css, /padding-inline: 3px/);
+  assert.match(css, /var\(--line-number-width/);
+  const numbers = readFileSync(join(officeDir, 'resource/markdown/lineNumbers.js'), 'utf8');
+  assert.match(numbers, /setProperty\('--line-number-width'/);
 
   const bootstrap = readFileSync(join(officeDir, 'resource/markdown/dist/bootstrap.min.js'), 'utf8');
   assert.match(bootstrap, /line-numbers/);

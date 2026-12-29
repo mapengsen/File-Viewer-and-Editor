@@ -1,3 +1,4 @@
+import { LineMarkButton } from '../../util/LineMarkButton';
 import { MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { Alert, Spin } from "antd";
 import { DocxEditor, type DocxEditorRef } from "@eigenpal/docx-editor-react";
@@ -175,6 +176,7 @@ export default function Word() {
 
     return (
         <div className={`word-viewer${adaptiveColorMode ? " word-viewer--vscode-theme" : ""}`}>
+            {documentBuffer && !loading && !error && <LineMarkButton className="dark-mode-toggle word-line-mark" />}
             <button
                 type="button"
                 className="dark-mode-toggle"

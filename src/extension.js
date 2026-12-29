@@ -296,7 +296,7 @@ function shell(webview, media, markdown, outlineDepth, lineMarks, documentKey, i
     '<select id="outline-depth" aria-label="Highest heading level shown in the outline" aria-controls="outline">',
     ...outlineDepths.map((level, index) => '<option value="' + level + '"' + (level === outlineDepth ? ' selected' : '') + '>' +
       (index === 0 ? 'All headings' : 'H' + level) + '</option>'),
-    '</select></label></div></nav>',
+    '</select></label><button type="button" data-line-mark-button></button></div></nav>',
     '<aside id="conflict" hidden><span>The HTML source changed while you were editing. Copy your draft before reloading if you want to keep it.</span>',
     '<button id="copy" type="button">Copy draft</button><button id="reload" type="button">Reload source</button></aside>',
     '<div class="design-workspace">',

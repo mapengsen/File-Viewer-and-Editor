@@ -1,3 +1,4 @@
+import { LineMarkButton } from '../../util/LineMarkButton';
 import { notificationsEnabled } from '../../util/vscode';
 import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -341,6 +342,7 @@ function SvgViewerInner() {
                                     </span>
                                     Open
                                 </button>
+                                <LineMarkButton className="svg-viewer__btn svg-viewer__btn--icon-only" />
                                 <button type="button" className="svg-viewer__btn" onClick={onFormat}>
                                     <FormatIcon />
                                     Format

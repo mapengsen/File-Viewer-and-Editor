@@ -41,7 +41,7 @@ The Markdown editor offers source and visual modes, line numbers (shown by defau
 
 Hover over a Markdown table and click **+** on its left to add a blank paragraph below the table and move the cursor there.
 
-Press **F9** to mark the current line, selected text lines, or selected spreadsheet rows in yellow. Press **F9** again or click a yellow dot to clear a mark. The viewer stores marks separately from the file. This works in Markdown, HTML, XHTML, TOML, SVG source, Word, editable PowerPoint (`.pptx`), selectable PDF and EPUB text, and spreadsheet and Parquet grids.
+Click the yellow bookmark in the toolbar or press **F9** to highlight the current line, selected lines or selected table rows. Hover over the bookmark to see your configured shortcut. Click it again, repeat the shortcut or click the yellow dot to remove the mark. The viewer stores marks separately from the file. This works in Markdown, HTML, XHTML, TOML, SVG source, Word, editable PowerPoint (`.pptx`), selectable PDF and EPUB text, and spreadsheet and Parquet grids.
 
 Drag to select text in the Markdown editor, including text that already has a color. The **A** and **◆** toolbar buttons show the selection's font and background colors. Pick a swatch or enter a six-digit hex value to recolor the selection, or click **Clear** to remove its inline formatting. Colors are saved with the Markdown file.
 
@@ -49,7 +49,7 @@ To apply the color shown under **A**, select text, open the font-color palette, 
 
 Click the red **Editing mode** pencil beside Settings in the Markdown toolbar to color new, pasted, and replacement text red. Click it again to resume regular typing. Open Markdown editors also refresh local images when the underlying file is changed or replaced in place.
 
-Press **Ctrl+F** on Windows or Linux or **Cmd+F** on macOS to open search in supported editors and viewers. PowerPoint can navigate to a matching slide, and Parquet can jump to a matching row across pages.
+Press **Ctrl+F** on Windows or Linux or **Cmd+F** on macOS to open search in supported editors and viewers. In Markdown you can scroll and select text with search open. Press **Ctrl+F** or **Cmd+F** again to return to the search field. PowerPoint can navigate to a matching slide, and Parquet can jump to a matching row across pages.
 
 To make the extension your default for a supported file type, right-click a file in Explorer and choose **Open With… → Configure Default Editor…**, then select the corresponding editor. For `.toml`, select **File Viewer and Editor (TOML)**. Both the extension’s TOML editor and the VS Code text editor provide Taplo formatting and show syntax errors and duplicate keys. Formatting and validation run locally in the extension host.
 

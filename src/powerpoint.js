@@ -344,6 +344,7 @@ function webviewHtml(webview, media, lineMarks, documentKey, initialRender) {
     '<link rel="stylesheet" href="' + asset('file-find.css') + '"><link rel="stylesheet" href="' + lineAsset('line-marks.css') + '"><title>PowerPoint Editor</title></head>',
     '<body data-line-marks-file="' + escapeAttribute(documentKey) + '" data-line-marks-language="' + escapeAttribute(vscode.env.language) + '" data-line-marks-root="#slide" data-line-marks-viewport="#stage"><header><div class="tool-group"><button id="undo" title="Undo" aria-label="Undo" type="button">↶</button>',
     '<button id="redo" title="Redo" aria-label="Redo" type="button">↷</button>',
+    '<button type="button" data-line-mark-button></button>',
     '<select id="insert" aria-label="Insert shape or text box" disabled><option value="">Insert</option>',
     '<option value="text">Text box</option><option value="rect">Rectangle</option><option value="roundRect">Rounded rectangle</option>',
     '<option value="circle">Circle</option><option value="ellipse">Oval</option><option value="triangle">Triangle</option>',

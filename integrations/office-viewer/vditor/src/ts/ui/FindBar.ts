@@ -2,7 +2,7 @@ import { EditorSelection, RangeSetBuilder, StateEffect, StateField } from "@code
 import { Decoration, DecorationSet, EditorView } from "@codemirror/view";
 
 import { getMarkdown } from "../markdown/getMarkdown";
-import { focusCodeMirror, getCodeMirrorView } from "../codeBlock/codeMirrorManager";
+import { ensureCodeMirrorView, getCodeMirrorView } from "../codeBlock/codeMirrorManager";
 import { recordHistoryChange } from "../util/instantHistory";
 import { fireContentInput } from "../util/saveToolbarState";
 import { getNodeByPath, getNodePath } from "../util/selection";
@@ -126,8 +126,6 @@ export class FindBar {
     private replaceExpanded = false;
     private editorObserver: MutationObserver | null = null;
     private refreshScheduled = false;
-    private focusRestoreTimer = 0;
-    private activeFindField: HTMLInputElement | null = null;
     private findComposing = false;
 
     constructor(vditor: IVditor) {
@@ -169,13 +167,6 @@ export class FindBar {
         this.replaceRow = this.element.querySelector(".vditor-find-bar__row--replace") as HTMLElement;
         this.replaceToggleBtn = this.element.querySelector("[data-action='toggle-replace']") as HTMLButtonElement;
         this.countEl = this.element.querySelector(".vditor-find-bar__count") as HTMLElement;
-
-        this.input.addEventListener("focus", () => {
-            this.activeFindField = this.input;
-        });
-        this.replaceInput.addEventListener("focus", () => {
-            this.activeFindField = this.replaceInput;
-        });
 
         this.input.addEventListener("compositionstart", () => {
             this.findComposing = true;
@@ -289,7 +280,15 @@ export class FindBar {
         if (!editor) {
             return;
         }
-        this.editorObserver = new MutationObserver(() => this.scheduleRefresh());
+        this.editorObserver = new MutationObserver((records) => {
+            // CodeMirror mirrors edits to the underlying <code>. Its own DOM also
+            // changes when scrolling or painting matches, which must not restart find.
+            const contentChanged = records.some(({ target }) => {
+                const element = target instanceof Element ? target : target.parentElement;
+                return !element?.closest(".cm-editor, .vditor-cm-chrome");
+            });
+            if (contentChanged) this.scheduleRefresh();
+        });
         this.editorObserver.observe(editor, {
             subtree: true,
             childList: true,
@@ -303,32 +302,6 @@ export class FindBar {
         this.refreshScheduled = false;
     }
 
-    private cancelRestoreFindFocus() {
-        if (this.focusRestoreTimer) {
-            window.clearTimeout(this.focusRestoreTimer);
-            this.focusRestoreTimer = 0;
-        }
-    }
-
-    /** CM 懒加载/滚动会抢焦点，延迟把焦点还给查找框 */
-    private scheduleRestoreFindFocus() {
-        if (!this.isVisible()) {
-            return;
-        }
-        this.cancelRestoreFindFocus();
-        const target = this.activeFindField ?? this.input;
-        const selectionStart = target.selectionStart ?? target.value.length;
-        const selectionEnd = target.selectionEnd ?? selectionStart;
-        this.focusRestoreTimer = window.setTimeout(() => {
-            this.focusRestoreTimer = 0;
-            if (!this.isVisible() || document.activeElement === target) {
-                return;
-            }
-            target.focus({ preventScroll: true });
-            target.setSelectionRange(selectionStart, selectionEnd);
-        }, 0);
-    }
-
     private scheduleRefresh() {
         if (this.refreshScheduled || !this.isVisible()) {
             return;
@@ -340,7 +313,8 @@ export class FindBar {
                 return;
             }
             const preferredIndex = this.currentIndex >= 0 ? this.currentIndex : 0;
-            this.search(preferredIndex);
+            // Keep highlights current without undoing a manual scroll or selection.
+            this.search(preferredIndex, false);
         });
     }
 
@@ -391,29 +365,19 @@ export class FindBar {
     }
 
     private scrollCodeMirrorMatchIntoView(match: FindCodeMirrorMatch) {
-        const view = this.ensureCodeMirrorMatchView(match);
+        const view = match.view;
         if (!view) {
             match.block.scrollIntoView({ block: "nearest", inline: "nearest" });
             return;
         }
         view.dispatch({
             effects: EditorView.scrollIntoView(match.from, { y: "center" }),
-            selection: EditorSelection.cursor(match.from),
         });
     }
 
     private ensureCodeMirrorMatchView(match: FindCodeMirrorMatch) {
-        const currentView = getCodeMirrorView(match.block);
-        if (currentView) {
-            match.view = currentView;
-            return currentView;
-        }
-        focusCodeMirror(match.block, true, this.vditor);
-        const mountedView = getCodeMirrorView(match.block);
-        if (mountedView) {
-            match.view = mountedView;
-        }
-        return mountedView;
+        match.view = ensureCodeMirrorView(match.block, this.vditor);
+        return match.view;
     }
 
     private setReplaceExpanded(expanded: boolean) {
@@ -433,10 +397,10 @@ export class FindBar {
         }
     }
 
-    private search(preferredIndex = 0) {
-        this.clearHighlights();
+    private search(preferredIndex = 0, reveal = true) {
         const compiled = this.buildPattern();
         if (!compiled) {
+            this.clearHighlights();
             this.updateCount();
             return;
         }
@@ -444,13 +408,14 @@ export class FindBar {
         const contentEl = this.getContentEl();
         if (!contentEl) return;
 
+        this.matches = [];
         this.collectDomMatches(contentEl, compiled);
-        this.applyCodeMirrorHighlights(contentEl, compiled);
+        this.collectCodeMirrorMatches(contentEl, compiled);
         this.sortMatchesInDocumentOrder();
         this.currentIndex = this.matches.length > 0
             ? Math.min(Math.max(preferredIndex, 0), this.matches.length - 1)
             : -1;
-        this.updateCurrent();
+        this.updateCurrent(reveal);
         this.updateCount();
     }
 
@@ -537,13 +502,10 @@ export class FindBar {
         CSS.highlights.delete(CSS_FIND_CURRENT);
     }
 
-    private applyCodeMirrorHighlights(root: HTMLElement, compiled: CompiledPattern) {
+    private collectCodeMirrorMatches(root: HTMLElement, compiled: CompiledPattern) {
         const blockElements = root.querySelectorAll<HTMLElement>("[data-type='code-block'], [data-type='math-block']");
         for (const blockElement of blockElements) {
             const view = getCodeMirrorView(blockElement);
-            if (view) {
-                ensureFindDecorationsField(view);
-            }
             const text = view?.state.doc.toString()
                 ?? blockElement.querySelector("pre code, code")?.textContent
                 ?? "";
@@ -564,7 +526,6 @@ export class FindBar {
                 });
             }
         }
-        this.updateCodeMirrorDecorations();
     }
 
     private sortMatchesInDocumentOrder() {
@@ -661,8 +622,8 @@ export class FindBar {
         this.updateCount();
     }
 
-    private updateCurrent() {
-        const currentMatch = this.currentIndex >= 0 ? this.matches[this.currentIndex] : undefined;
+    private updateCurrent(reveal = true) {
+        const currentMatch = reveal ? this.matches[this.currentIndex] : undefined;
         if (currentMatch?.kind === "cm") {
             this.ensureCodeMirrorMatchView(currentMatch);
         }
@@ -673,7 +634,6 @@ export class FindBar {
                 this.scrollDomMatchIntoView(currentMatch);
             } else {
                 this.scrollCodeMirrorMatchIntoView(currentMatch);
-                this.scheduleRestoreFindFocus();
             }
         }
     }
@@ -715,7 +675,6 @@ export class FindBar {
         view.dispatch({
             changes: { from: match.from, to: match.to, insert: replacement },
             selection: EditorSelection.cursor(match.from + replacement.length),
-            effects: EditorView.scrollIntoView(match.from + replacement.length, { y: "center" }),
         });
         return true;
     }
@@ -788,13 +747,11 @@ export class FindBar {
     }
 
     public focusInput() {
-        this.activeFindField = this.input;
         this.input.focus();
         this.input.select();
     }
 
     public focusReplaceInput() {
-        this.activeFindField = this.replaceInput;
         this.setReplaceExpanded(true);
         this.replaceInput.focus();
         this.replaceInput.select();
@@ -803,7 +760,6 @@ export class FindBar {
     public show(shouldFocusInput = false) {
         this.element.style.display = "flex";
         this.setReplaceExpanded(false);
-        this.activeFindField = this.input;
         this.bindEditorRefresh();
         if (this.input.value.trim()) {
             this.search();
@@ -831,7 +787,6 @@ export class FindBar {
         this.element.style.display = "none";
         this.setReplaceExpanded(false);
         this.findComposing = false;
-        this.cancelRestoreFindFocus();
         this.unbindEditorRefresh();
         this.clearHighlights();
     }

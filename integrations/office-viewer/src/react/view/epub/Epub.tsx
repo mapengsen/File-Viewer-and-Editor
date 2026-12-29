@@ -1,3 +1,4 @@
+import { LineMarkButton } from '../../util/LineMarkButton';
 import {
     InfoCircleOutlined,
     MenuOutlined,
@@ -751,7 +752,7 @@ export default function Epub() {
                         </>
                     ) : null}
                 </div>
-                <div className="right" />
+                <div className="right">{bookReady && <LineMarkButton />}</div>
             </div>
 
             <div className="epub-reader">

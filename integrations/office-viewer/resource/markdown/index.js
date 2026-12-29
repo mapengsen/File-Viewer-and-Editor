@@ -5,6 +5,7 @@ import { bindColorControls, createColorControls } from "./colorPalette.js";
 import { bindMarkdownLineNumbers, createLineNumbersToolbarItem } from "./lineNumbers.js";
 import { bindLinkErrors } from "./linkError.js";
 import { bindLineMarks } from "../line-marks.mjs";
+import { bindLineMarkTooltip, lineMarkIcon, lineMarkLabel, requestMark } from "../line-mark-button.mjs";
 import { matchesShortcut } from "../shortcuts.mjs";
 
 window.fileEditorMatchesShortcut = matchesShortcut;
@@ -44,6 +45,7 @@ const openMarkdown = async (md) => {
     tab: '\t',
     toolbar: getToolbar({
       ...createColorControls(() => editor, language),
+      lineMark: { name: 'line-mark', tip: lineMarkLabel(language), icon: lineMarkIcon, click: requestMark },
       lineNumbers: createLineNumbersToolbarItem(() => lineNumbersController, language),
     }),
     onAboutOpen: () => handler.emit('openAbout'),
@@ -129,6 +131,7 @@ const openMarkdown = async (md) => {
         onToggle: (enabled) => handler.emit('showLineNumbers', enabled),
       });
       const view = editor.vditor;
+      bindLineMarkTooltip(view.toolbar.element.querySelector('[data-type="line-mark"]'), language);
       bindLineMarks({
         activeRoot: () => view[view.currentMode]?.element,
         observe: [view.wysiwyg.element, view.ir.element],
