@@ -136,8 +136,7 @@ const openMarkdown = async (md) => {
         activeRoot: () => view[view.currentMode]?.element,
         observe: [view.wysiwyg.element, view.ir.element],
         cacheId: documentCacheId,
-        language,
-        dotRight: element => editor.getLineMarkRight(element),
+        onMarkedRows: lineNumbersController.setMarkedRows,
       });
       document.addEventListener('keydown', event => {
         const replace = matchesShortcut(event, 'replace', 'mod+r');

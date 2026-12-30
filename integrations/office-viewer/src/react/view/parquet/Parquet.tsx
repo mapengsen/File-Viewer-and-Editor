@@ -295,18 +295,9 @@ function ParquetViewer() {
                 fixed: 'left',
                 render: (_value, _row, index) => {
                     const row = page * PAGE_SIZE + index;
-                    const marked = rowMarks.has(row);
-                    const zh = config?.language?.startsWith('zh');
-                    const label = marked ? (zh ? '取消行标记' : 'Remove row mark') : (zh ? '标记此行' : 'Mark this row');
-                    return <span className="parquet-row-index">
-                        <button type="button" title={label} aria-label={label} tabIndex={marked ? 0 : -1}
-                            className={marked ? 'file-line-mark-dot' : 'file-line-mark-dot file-line-mark-preview'}
-                            onMouseDown={event => event.preventDefault()}
-                            onClick={event => {
-                                event.stopPropagation();
-                                toggleMarks(row);
-                            }} />{row + 1}
-                    </span>;
+                    return rowMarks.has(row)
+                        ? <span className="file-marked-number">{row + 1}<span className="file-line-mark-dot" aria-hidden="true" /></span>
+                        : row + 1;
                 },
             },
         ];
@@ -349,7 +340,7 @@ function ParquetViewer() {
             });
         }
         return cols;
-    }, [cancelEdit, commitEdit, config, editValue, editingColumn, editingRow, fileInfo, page, readOnly, rowMarks, toggleMarks, startEdit]);
+    }, [cancelEdit, commitEdit, editValue, editingColumn, editingRow, fileInfo, page, readOnly, rowMarks, startEdit]);
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {

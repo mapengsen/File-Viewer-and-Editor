@@ -37,7 +37,6 @@ import { setEditorTheme as applyEditorTheme } from "./ts/ui/setEditorTheme";
 import { applyMermaidTheme } from "./ts/ui/setMermaidTheme";
 import { setEditMode } from "./ts/toolbar/EditMode";
 import { openFind } from "./ts/toolbar/Find";
-import { getLineMarkRight } from "./ts/wysiwyg/blockHandle";
 import { setTheme } from "./ts/ui/setTheme";
 import { Undo } from "./ts/undo/index";
 import { Upload } from "./ts/upload/index";
@@ -359,10 +358,6 @@ class Vditor {
 
     public setRedEditing(enabled: boolean) {
         setRedEditing(this.vditor, enabled);
-    }
-
-    public getLineMarkRight(element: HTMLElement) {
-        return getLineMarkRight(this.vditor, element);
     }
 
     public getCodeBlockLineLayout(blockElement: HTMLElement, viewportTop: number, viewportBottom: number) {

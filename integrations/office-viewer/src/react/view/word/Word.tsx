@@ -96,7 +96,6 @@ export default function Word() {
         if (view && config?.documentCacheId) return bindLineMarks({
             activeRoot: () => view,
             cacheId: config.documentCacheId,
-            language: config.language,
             accepts: element => !!element.closest('.layout-page'),
         });
     }, [documentBuffer, documentKey]);

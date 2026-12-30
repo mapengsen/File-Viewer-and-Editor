@@ -156,6 +156,28 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
     const probeRange = document.createRange();
     const listeners = new AbortController();
 
+    let markedRows = [];
+    let visibleNumbers = [];
+    const syncDots = () => {
+        for (const { y, dot, strip } of markedRows) {
+            if (!enabled) {
+                dot.style.top = '';
+                strip.append(dot);
+                continue;
+            }
+            // A wrapped line may have no number of its own. Keep its dot in
+            // the same gutter without marking the next numbered paragraph.
+            const line = visibleNumbers.find(entry => Math.abs(entry.centerY - y) < entry.height * 0.45);
+            if (line) {
+                dot.style.top = '';
+                line.item.append(dot);
+            } else {
+                dot.style.top = y + 'px';
+                layer.append(dot);
+            }
+        }
+    };
+
     const syncButtonAndRoot = () => {
         vditorRoot.dataset.lineNumbers = enabled ? 'true' : 'false';
         layer.hidden = !enabled;
@@ -217,6 +239,10 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
         }
 
         syncThemeVariables();
+        const listItem = activeRoot.querySelector('ol > li:not(.vditor-task)');
+        const marker = listItem ? getComputedStyle(listItem, '::marker') : getComputedStyle(activeRoot);
+        layer.style.fontSize = marker.fontSize;
+        layer.style.fontFamily = marker.fontFamily;
 
         const rootRect = activeRoot.getBoundingClientRect();
         if (rootRect.width <= 0 || rootRect.height <= 0) {
@@ -241,7 +267,7 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
             if (centerY < -24 || centerY > activeRoot.clientHeight + 24) {
                 return;
             }
-            visibleEntries.push({ number, centerY, isActive });
+            visibleEntries.push({ number, centerY, height, isActive });
         };
 
         const processLeafBlock = (el, stopAtNestedBlocks = false) => {
@@ -410,9 +436,12 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
                 : 'vditor-line-numbers__item';
             item.textContent = String(entry.number);
             item.style.top = `${Math.round(entry.centerY * 10) / 10}px`;
+            entry.item = item;
             fragment.append(item);
         }
         layer.replaceChildren(fragment);
+        visibleNumbers = visibleEntries;
+        syncDots();
     };
 
     const refresh = () => {
@@ -436,6 +465,8 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
             refresh();
         } else {
             layer.replaceChildren();
+            visibleNumbers = [];
+            syncDots();
         }
         if (notify) {
             onToggle?.(enabled);
@@ -483,6 +514,11 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
 
     return {
         isEnabled: () => enabled,
+        setMarkedRows(rows) {
+            for (const { dot } of markedRows) dot.remove();
+            markedRows = rows;
+            syncDots();
+        },
         setEnabled,
         toggle,
         refresh,

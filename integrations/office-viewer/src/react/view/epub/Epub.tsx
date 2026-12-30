@@ -216,7 +216,6 @@ export default function Epub() {
                     activeRoot: () => doc.body,
                     frame,
                     cacheId: config.documentCacheId + ':' + contents.sectionIndex,
-                    language: config.language,
                 }));
                 bindReaderMetaKeyRelay(doc);
                 doc.addEventListener('keydown', event => {

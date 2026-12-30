@@ -16,7 +16,6 @@ const TARGET_CLASS = "vditor-block-handle-target";
 const HANDLE_GAP = 4;
 const HANDLE_SIZE = 20;
 const INSERT_OFFSET = HANDLE_SIZE + 8;
-const MARK_GAP = 3;
 const DRAG_THRESHOLD = 5;
 /** 向上拖拽时，插入线提前触发的像素容差 */
 const DROP_LINE_HIT_OFFSET = 14;
@@ -445,13 +444,6 @@ const getInsertButtonLeft = (state: IBlockHandleState, block: HTMLElement) => {
     }
     const left = block.getBoundingClientRect().left - (block.tagName === "LI" ? 40 : INSERT_OFFSET);
     return block.tagName === "TABLE" ? Math.max(left, state.wrapper.getBoundingClientRect().left + HANDLE_GAP) : left;
-};
-
-export const getLineMarkRight = (vditor: IVditor, element: HTMLElement) => {
-    const state = getBlockHandleState(vditor);
-    if (!state) return undefined;
-    const block = element.closest("table") || getDraggableBlock(element, state.editorElement);
-    return getInsertButtonLeft(state, block || element) - MARK_GAP;
 };
 
 const positionHandle = (state: IBlockHandleState, block: HTMLElement) => {

@@ -1,10 +1,10 @@
 import { isLineMarkShortcut, onLineMarkRequest } from '../../../../resource/line-mark-button.mjs';
-import { getConfigs } from '../../util/vscodeConfig';
 import { loadRowMarks, saveRowMarks, toggleRowMarks } from '../../util/gridLineMarks';
 
 export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cacheId: string) {
     const layer = document.createElement('div');
     layer.className = 'markdown-line-marks spreadsheet-row-marks';
+    layer.setAttribute('aria-hidden', 'true');
     document.body.append(layer);
     const events = new AbortController();
     let key = '';
@@ -19,30 +19,9 @@ export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cac
         marks = new Set(loadRowMarks(key));
     }
 
-    function toggleMarks(start: number, end = start) {
-        load();
-        marks = toggleRowMarks(marks, start, end);
-        saveRowMarks(key, marks);
-        paint();
-    }
-
-    const preview = document.createElement('button');
-    preview.type = 'button';
-    preview.tabIndex = -1;
-    preview.className = 'file-line-mark-dot file-line-mark-preview';
-    preview.title = getConfigs()?.language?.startsWith('zh') ? '标记此行' : 'Mark this row';
-    preview.setAttribute('aria-label', preview.title);
-    preview.style.left = '8px';
-    let hovered = -1;
-    preview.addEventListener('mousedown', event => event.preventDefault());
-    preview.addEventListener('click', () => {
-        if (hovered >= 0) toggleMarks(hovered);
-    });
-
     function paint() {
         load();
         layer.replaceChildren();
-        hovered = -1;
         const data = sheet.data;
         const box = canvas.getBoundingClientRect();
         const scale = box.height / data.viewHeight();
@@ -62,40 +41,19 @@ export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cac
             strip.className = 'markdown-line-mark';
             strip.style.top = `${(top + bottom) * scale / 2}px`;
             strip.style.height = `${(bottom - top) * scale}px`;
-            const dot = document.createElement('button');
-            dot.type = 'button';
-            dot.title = getConfigs()?.language?.startsWith('zh') ? '取消行标记' : 'Remove row mark';
-            dot.setAttribute('aria-label', dot.title);
-            dot.addEventListener('mousedown', event => event.preventDefault());
-            dot.addEventListener('click', () => toggleMarks(row));
+            // Align with the canvas row header, including when zoomed or frozen.
+            const dot = document.createElement('span');
+            dot.className = 'file-line-mark-dot';
+            const zoom = data.getZoomScale();
+            const size = Math.min(5 * zoom, (bottom - top) / 4);
+            dot.style.width = dot.style.height = size * scale + 'px';
+            dot.style.left = (data.cols.indexWidth / 2) * scale + 'px';
+            dot.style.bottom = Math.max(0, (bottom - top) / 2 - 6 * zoom - size) * scale + 'px';
             strip.append(dot);
             layer.append(strip);
         }
     }
 
-    function hidePreview() {
-        hovered = -1;
-        preview.remove();
-    }
-
-    // The sheet is canvas-backed. Use its row hit testing for frozen, hidden
-    // and resized rows rather than assuming a fixed row height.
-    document.addEventListener('pointermove', event => {
-        if (event.target === preview) return;
-        const data = sheet.data;
-        const box = canvas.getBoundingClientRect();
-        const scale = box.height / data.viewHeight();
-        const x = (event.clientX - box.left) / scale;
-        const y = (event.clientY - box.top) / scale;
-        if (event.buttons || !(scale > 0) || x < 0 || x > data.cols.indexWidth ||
-            y < data.rows.height || event.clientY > box.bottom) return hidePreview();
-        const { ri, top, height } = data.getCellRectByXY(0, y);
-        if (ri < 0 || ri >= data.rows.len || marks.has(ri) || y >= top + height) return hidePreview();
-        hovered = ri;
-        preview.style.top = ((top + height / 2) * scale) + 'px';
-        if (!preview.isConnected) layer.append(preview);
-    }, { capture: true, signal: events.signal });
-    document.documentElement.addEventListener('pointerleave', hidePreview, { signal: events.signal });
     sheet.table.onRender = paint;
     document.addEventListener('pointerdown', event => {
         if ((event.target as Element).closest?.('[data-line-mark-button]')) return;
@@ -104,7 +62,10 @@ export function bindSpreadsheetLineMarks(sheet, getSheetIndex: () => number, cac
     function toggleSelection() {
         const { sri, eri } = sheet.data.selector.range;
         if (sri < 0 || eri < 0) return false;
-        toggleMarks(sri, eri);
+        load();
+        marks = toggleRowMarks(marks, sri, eri);
+        saveRowMarks(key, marks);
+        paint();
         return true;
     }
     onLineMarkRequest(toggleSelection, events.signal);

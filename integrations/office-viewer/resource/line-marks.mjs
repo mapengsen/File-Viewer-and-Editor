@@ -140,14 +140,13 @@ function selectedRows(layout, selection, probe) {
   return rows.filter((row, index) => !index || !sameRow(row.rect, rows[index - 1].rect));
 }
 
-export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, viewport, dotRight, accepts = () => true }) {
+export function bindLineMarks({ activeRoot, cacheId, frame, observe, viewport, onMarkedRows, accepts = () => true }) {
   const source = frame?.contentDocument || document;
   const getKey = () => (typeof cacheId === 'function' ? cacheId() : cacheId) + '-line-marks';
   let key;
-  const chinese = language?.startsWith('zh');
   const layer = document.createElement('div');
   layer.className = 'markdown-line-marks';
-  if (dotRight) layer.classList.add('markdown-line-marks--gutter');
+  layer.setAttribute('aria-hidden', 'true');
   document.body.append(layer);
   let marks = [];
   function readMarks() {
@@ -204,8 +203,15 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
     } catch { }
   }
 
-  function positionLayer() {
-    const target = viewport?.() || frame || activeRoot();
+  function paint() {
+    scheduled = undefined;
+    layer.replaceChildren();
+    readMarks();
+    if (!marks.length || !getLayout()) {
+      onMarkedRows?.([]);
+      return;
+    }
+    const target = viewport?.() || frame || root;
     const box = target.getBoundingClientRect();
     const scale = frame ? Number(source.defaultView.getComputedStyle(source.documentElement).zoom) || 1 : 1;
     const scrollTop = frame ? 0 : box.top + target.clientTop;
@@ -214,142 +220,34 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
     layer.style.top = `${box.top + target.clientTop}px`;
     layer.style.width = `${target.clientWidth}px`;
     layer.style.height = `${target.clientHeight}px`;
-    return { left, scale, scrollTop, height: target.clientHeight };
-  }
-
-  const painted = [];
-  function paint() {
-    scheduled = undefined;
-    layer.replaceChildren();
-    painted.length = 0;
-    hoverRow = undefined;
-    readMarks();
-    if (marks.length && getLayout()) paintMarks();
-    if (pointer) updatePreview();
-  }
-
-  function paintMarks() {
-    const { left, scale, scrollTop, height } = positionLayer();
     const rows = resolveMarks(layout, marks, range);
+    const painted = [];
+    const indicators = [];
     for (const row of rows) {
       const y = center(row.rect) * scale - scrollTop;
-      if (y < 0 || y >= height || painted.some(rect => sameRow(rect, row.rect))) continue;
+      if (y < 0 || y >= target.clientHeight || painted.some(rect => sameRow(rect, row.rect))) continue;
       painted.push(row.rect);
       const strip = document.createElement('div');
       strip.className = 'markdown-line-mark';
       const lineHeight = Number.parseFloat(source.defaultView.getComputedStyle(row.record.element).lineHeight) || row.rect.height;
       strip.style.top = `${y}px`;
       strip.style.height = `${Math.max(row.rect.height, Math.min(lineHeight, row.rect.height * 1.5)) * scale}px`;
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      const right = dotRight?.(row.record.element);
-      if (right !== undefined) {
-        dot.classList.add('markdown-line-mark__gutter-dot');
-        dot.style.left = `${right - left}px`;
-      }
-      dot.title = chinese ? '取消行标记' : 'Remove line mark';
-      dot.setAttribute('aria-label', dot.title);
-      dot.addEventListener('mousedown', event => event.preventDefault());
-      dot.addEventListener('click', () => {
-        const markedRow = rows.filter(other => sameRow(row.rect, other.rect)).map(other => other.mark);
-        marks = marks.filter(mark => !markedRow.includes(mark));
-        storeMarks();
-        refresh();
-      });
-      strip.append(dot);
+      const dot = document.createElement('span');
+      dot.className = 'file-line-mark-dot';
+      if (onMarkedRows) indicators.push({ y, dot, strip });
+      else strip.append(dot);
       layer.append(strip);
     }
+    onMarkedRows?.(indicators);
   }
-
-  // Keep a single transient button outside the editable content. Hit testing
-  // uses a detached range, never the document selection or the saved caret.
-  const preview = document.createElement('button');
-  preview.type = 'button';
-  preview.tabIndex = -1;
-  preview.className = 'file-line-mark-dot file-line-mark-preview';
-  preview.title = chinese ? '标记此行' : 'Mark this line';
-  preview.setAttribute('aria-label', preview.title);
-  let hoverRow;
-  let pointer;
-  let hoverFrame;
-  function hidePreview() {
-    cancelAnimationFrame(hoverFrame);
-    hoverFrame = undefined;
-    pointer = undefined;
-    hoverRow = undefined;
-    preview.remove();
-  }
-
-  function rowAtPoint(x, y) {
-    // Only build the full mark index on click, not when hovering an unmarked file.
-    const active = activeRoot();
-    if (!active) return;
-    // In page margins (especially PDF and slides) the nearest caret can be
-    // outside the text. Probe inside the same visual line as a fallback.
-    const box = active.getBoundingClientRect();
-    for (const px of [x, box.left + box.width / 2, box.left + box.width / 4, box.right - box.width / 4]) {
-      const caret = source.caretRangeFromPoint?.(px, y);
-      if (!caret || !active.contains(caret.startContainer)) continue;
-      const node = caret.startContainer;
-      const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-      if (!accepts(element) || element.closest(ignored)) continue;
-      const rect = caret.getClientRects()[0] || element.getClientRects()[0];
-      if (rect?.height && Math.abs(center(rect) - y) <= Math.max(7, rect.height * .7)) {
-        return { active, caret, element, rect };
-      }
-    }
-  }
-
-  function onPointerMove(event) {
-    if (event.buttons || event.pointerType === 'touch') return hidePreview();
-    if (event.target === preview) return;
-    const target = viewport?.() || activeRoot();
-    if (!frame && !target?.contains(event.target) && !event.target.closest?.('.vditor-block-handle')) {
-      hidePreview();
-      return;
-    }
-    pointer = { x: event.clientX, y: event.clientY };
-    if (!scheduled && !hoverFrame) hoverFrame = requestAnimationFrame(updatePreview);
-  }
-
-  function updatePreview() {
-    hoverFrame = undefined;
-    if (!pointer) return;
-    if (hoverRow && hoverRow.active === activeRoot() && Math.abs(center(hoverRow.rect) - pointer.y) <= 6) return;
-    const row = rowAtPoint(pointer.x, pointer.y);
-    if (!row || painted.some(rect => sameRow(rect, row.rect))) return hidePreview();
-    const { left, scale, scrollTop } = positionLayer();
-    const right = dotRight?.(row.element);
-    preview.style.left = right === undefined ? '8px' : (right - left - 12) + 'px';
-    preview.style.top = (center(row.rect) * scale - scrollTop) + 'px';
-    hoverRow = row;
-    if (!preview.isConnected) layer.append(preview);
-  }
-
-  preview.addEventListener('mousedown', event => event.preventDefault());
-  preview.addEventListener('click', () => {
-    if (!hoverRow || hoverRow.active !== activeRoot()) return;
-    const rows = selectedRows(getLayout(), hoverRow.caret, range);
-    if (rows.length && sameRow(rows[0].rect, hoverRow.rect)) toggleRows(rows);
-  });
-  source.addEventListener('pointermove', onPointerMove, options);
-  if (frame) {
-    document.addEventListener('pointermove', event => {
-      if (event.target !== preview && event.target !== frame) hidePreview();
-    }, options);
-  }
-  document.documentElement.addEventListener('pointerleave', hidePreview, { signal: listeners.signal });
-  window.addEventListener('blur', hidePreview, options);
 
   function refresh() {
     if (scheduled) return;
-    cancelAnimationFrame(hoverFrame);
-    hoverFrame = undefined;
     scheduled = requestAnimationFrame(paint);
   }
 
   source.addEventListener('pointerdown', event => {
-    if (layer.contains(event.target) || event.target.closest?.('[data-line-mark-button]')) return;
+    if (event.target.closest?.('[data-line-mark-button]')) return;
     lastPoint = activeRoot()?.contains(event.target) ? [event.clientX, event.clientY] : undefined;
   }, options);
   function toggleSelection() {
@@ -363,10 +261,7 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
       const caret = source.caretRangeFromPoint?.(...lastPoint);
       if (caret && active.contains(caret.startContainer)) rows = selectedRows(layout, caret, range);
     }
-    if (rows.length) return toggleRows(rows);
-  }
-
-  function toggleRows(rows) {
+    if (!rows.length) return;
     const existing = resolveMarks(layout, marks, range);
     const hits = rows.map(row => existing.filter(saved => sameRow(saved.rect, row.rect)).map(saved => saved.mark));
     if (hits.every(list => list.length)) {
@@ -415,7 +310,6 @@ export function bindLineMarks({ activeRoot, cacheId, language, frame, observe, v
     resize.disconnect();
     mutation.disconnect();
     cancelAnimationFrame(scheduled);
-    hidePreview();
     layer.remove();
   };
 }
@@ -430,14 +324,12 @@ if (document.body?.dataset.lineMarksFile) {
       activeRoot: () => root,
       cacheId: () => document.body.dataset.lineMarksFile + (root.dataset.lineMarksSection || ''),
       viewport: () => document.querySelector(document.body.dataset.lineMarksViewport || rootSelector),
-      language: document.body.dataset.lineMarksLanguage,
       accepts: element => !root.matches('#viewer') || !!element.closest('.textLayer'),
     });
   }
   const attach = frame => bindLineMarks({
     activeRoot: () => frame.contentDocument?.body,
     cacheId: document.body.dataset.lineMarksFile,
-    language: document.body.dataset.lineMarksLanguage,
     frame,
   });
   const frame = document.querySelector('#canvas iframe, #preview-document');

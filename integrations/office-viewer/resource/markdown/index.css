@@ -339,8 +339,8 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
 
 /* Markdown line numbers gutter */
 #vditor[data-line-numbers="true"] .vditor-reset {
-    /* Number column includes the first gap, then dot, gap, insert button and text inset. */
-    padding-left: calc(var(--line-number-width, 21px) + 12px + 3px + 20px + 8px);
+    /* The mark sits below the number. Reserve only the insert button and text inset. */
+    padding-left: calc(var(--line-number-width, 21px) + 20px + 8px);
 }
 
 .vditor-line-numbers {
@@ -349,8 +349,6 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
     overflow: hidden;
     pointer-events: none;
     user-select: none;
-    font-family: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-    font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -361,13 +359,30 @@ body.is-web .vditor-context-menu__item--desktop-only:focus-visible {
 .vditor-line-numbers__item {
     position: absolute;
     box-sizing: border-box;
-    inset-inline: 0;
+    inset-inline-end: 0;
     padding-inline: 3px;
     text-align: right;
     line-height: 1;
     white-space: nowrap;
     transform: translateY(-50%);
     color: color-mix(in srgb, var(--vditor-ln-color, var(--vscode-editorLineNumber-foreground, #8b949e)) 82%, transparent);
+}
+
+.vditor-line-numbers .file-line-mark-dot {
+    position: absolute;
+    width: 0.42em;
+    height: 0.42em;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.vditor-line-numbers__item:has(.file-line-mark-dot) {
+    transform: translateY(-68%);
+}
+
+.vditor-line-numbers__item .file-line-mark-dot {
+    top: 100%;
+    transform: translateX(-50%);
 }
 
 .vditor-line-numbers__item--active {

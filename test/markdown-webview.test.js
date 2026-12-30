@@ -94,14 +94,21 @@ test('Markdown find lets users scroll and select text after a code block match',
   await page.waitForSelector('.vditor-find-bar', { hidden: true });
 });
 
-test('Markdown numbers, mark dots and insert buttons have equal compact gaps', browserOptions, async t => {
-  const content = Array.from({ length: 120 }, (_, i) => 'Paragraph ' + (i + 1)).join('\n\n');
+test('Markdown line numbers match list markers and keep the insert button close', browserOptions, async t => {
+  const content = Array.from({ length: 130 }, (_, i) => (i + 1) + '. List item ' + (i + 1)).join('\n');
   const page = await openMarkdown(t, content);
-  const paragraph = '.vditor-wysiwyg .vditor-reset > p';
-  await page.waitForSelector(paragraph, { visible: true });
+  const listItem = '.vditor-wysiwyg .vditor-reset ol > li';
+  const mark = '.vditor-line-numbers__item > .file-line-mark-dot';
+  await page.waitForSelector(listItem, { visible: true });
   await page.evaluate(() => document.fonts.ready);
-  for (const number of [5, 12, 120]) {
-    const { x, y } = await page.$$eval(paragraph, (rows, index) => {
+  for (const [number, size] of [[5, 14], [12, 18], [128, 22]]) {
+    await page.$eval('#vditor', (root, px) => root.style.setProperty('--editor-font-size', px + 'px'), size);
+    await page.waitForFunction((selector, px) => {
+      const label = document.querySelector('.vditor-line-numbers__item');
+      const marker = getComputedStyle(document.querySelector(selector), '::marker');
+      return label && marker.fontSize === px + 'px' && getComputedStyle(label).fontSize === marker.fontSize;
+    }, {}, listItem, size);
+    const { x, y } = await page.$$eval(listItem, (rows, index) => {
       const row = rows[index];
       row.scrollIntoView({ block: 'center' });
       const rect = row.getBoundingClientRect();
@@ -110,56 +117,57 @@ test('Markdown numbers, mark dots and insert buttons have equal compact gaps', b
     await page.mouse.click(x, y);
     await page.keyboard.press('F9');
     await page.mouse.move(x + 4, y);
-    const dot = '.markdown-line-mark__gutter-dot';
-    await page.waitForSelector(dot, { visible: true });
+    await page.waitForSelector(mark, { visible: true });
     await page.waitForSelector('.vditor-block-handle--visible button', { visible: true });
-    const gaps = await page.$eval(dot, (mark, number) => {
-      const line = Array.from(document.querySelectorAll('.vditor-line-numbers__item'))
-        .find(item => item.textContent === String(number));
-      const range = document.createRange();
-      range.selectNodeContents(line);
-      const button = document.querySelector('.vditor-block-handle--visible button');
-      const rect = mark.getBoundingClientRect();
-      return [rect.left - range.getBoundingClientRect().right, button.getBoundingClientRect().left - rect.right];
-    }, number);
-    assert.ok(gaps.every(gap => Math.abs(gap - 3) < 0.25), 'Line ' + number + ' gaps ' + gaps);
-    await page.click(dot);
-    await page.waitForSelector(dot, { hidden: true });
+    const metrics = await page.$eval(mark, dot => {
+      const label = dot.parentElement;
+      const text = document.createRange();
+      text.selectNodeContents(label.firstChild);
+      const digits = text.getBoundingClientRect();
+      const button = document.querySelector('.vditor-block-handle--visible button').getBoundingClientRect();
+      const rect = dot.getBoundingClientRect();
+      const next = label.nextElementSibling?.getBoundingClientRect();
+      return {
+        number: label.textContent, gap: button.left - digits.right, pointer: getComputedStyle(dot).pointerEvents,
+        x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, center: digits.x + digits.width / 2,
+        below: rect.top >= label.getBoundingClientRect().bottom - 0.1,
+        clear: !next || rect.bottom < next.top,
+      };
+    });
+    assert.equal(metrics.number, String(number));
+    assert.ok(Math.abs(metrics.gap - 3) < 0.3, 'Unexpected insert gap ' + metrics.gap);
+    assert.equal(metrics.pointer, 'none');
+    assert.ok(Math.abs(metrics.x - metrics.center) < 0.3 && metrics.below && metrics.clear);
+    await page.mouse.click(metrics.x, metrics.y);
+    assert.ok(await page.$(mark));
+    await page.mouse.click(x, y);
+    await page.click('[data-line-mark-button]');
+    await page.waitForSelector(mark, { hidden: true });
   }
 });
 
-test('Markdown gutter marks the pointed line without changing a different selection', browserOptions, async t => {
-  const page = await openMarkdown(t, 'Keep this selection.\n\nOther text.\n\nMark this line.');
+test('Markdown dots only indicate marks toggled by the bookmark or shortcut', browserOptions, async t => {
+  const page = await openMarkdown(t, 'First line.\nSecond line.\nThird line.\n\nFourth line.');
   const root = '.vditor-wysiwyg .vditor-reset';
-  const preview = '.markdown-line-marks > .file-line-mark-preview';
-  const marked = '.markdown-line-mark__gutter-dot';
+  const dots = '.vditor-line-numbers__item > .file-line-mark-dot';
   await page.waitForSelector(root + ' p', { visible: true });
-  await page.waitForFunction(() => document.querySelectorAll('.vditor-line-numbers__item').length >= 3);
-  const point = await page.evaluate(selector => {
-    const editor = document.querySelector(selector);
-    const rows = editor.querySelectorAll('p');
+  await page.waitForFunction(() => document.querySelectorAll('.vditor-line-numbers__item').length >= 4);
+  await page.hover('.vditor-wysiwyg .vditor-reset p');
+  assert.equal(await page.$('.file-line-mark-preview, .file-line-mark-dot'), null);
+  await page.$eval(root, editor => {
     editor.focus();
-    getSelection().selectAllChildren(rows[0]);
-    const numbers = document.querySelector('.vditor-line-numbers');
-    const rect = rows[2].getBoundingClientRect();
-    return { x: numbers.getBoundingClientRect().right + 6, y: rect.top + rect.height / 2 };
-  }, root);
-  await page.mouse.move(point.x, point.y);
-  await page.waitForSelector(preview, { visible: true });
-  assert.equal(await page.$(marked), null);
-  await page.mouse.click(point.x, point.y);
-  await page.waitForSelector(marked, { visible: true });
-  assert.equal(await page.evaluate(() => getSelection().toString()), 'Keep this selection.');
-  const pos = await page.$eval(marked, dot => {
-    const rect = dot.getBoundingClientRect();
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    getSelection().selectAllChildren(editor.querySelector('p'));
   });
-  assert.ok(Math.abs(pos.x - point.x) < 1 && Math.abs(pos.y - point.y) < 2);
-  await page.mouse.click(point.x, point.y);
-  await page.waitForSelector(marked, { hidden: true });
   await page.click('[data-line-mark-button]');
-  await page.waitForSelector(marked, { visible: true });
-  assert.ok(await page.$eval(marked, dot => dot.getBoundingClientRect().top) < point.y - 25);
+  await page.waitForFunction(selector => document.querySelectorAll(selector).length === 3, {}, dots);
+  const lines = await page.$$eval(dots, marks => marks.map(dot => ({
+    number: dot.parentElement.textContent,
+    bottom: dot.getBoundingClientRect().bottom,
+    top: dot.parentElement.getBoundingClientRect().top,
+  })));
+  assert.deepEqual(lines.map(line => line.number), ['1', '2', '3']);
+  assert.ok(lines[0].bottom < lines[1].top && lines[1].bottom < lines[2].top);
+  assert.equal(await page.$('.markdown-line-mark button'), null);
   await page.keyboard.press('F9');
-  await page.waitForSelector(marked, { hidden: true });
+  await page.waitForSelector('.markdown-line-mark, .file-line-mark-dot', { hidden: true });
 });

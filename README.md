@@ -41,7 +41,7 @@ The Markdown editor offers source and visual modes, line numbers (shown by defau
 
 Hover over a Markdown table and click **+** on its left to add a blank paragraph below the table and move the cursor there.
 
-Move the pointer to the left of a line or row and click the pale yellow dot to highlight it. Click the solid dot to clear it. You can also click the yellow bookmark in the toolbar or press **F9** to highlight the current line, selected lines or selected table rows. Hover over the bookmark to see your configured shortcut. Click the bookmark again or repeat the shortcut to remove the marks. The viewer stores marks separately from the file. This works in Markdown, HTML, XHTML, TOML, SVG source, Word, editable PowerPoint (`.pptx`), selectable PDF and EPUB text, and spreadsheet and Parquet grids.
+Press **F9** or click the yellow bookmark in the toolbar to highlight the current line, selected lines or selected table rows. Repeat either action to clear the marks. Hover over the bookmark to see your configured shortcut. The yellow dot is a status indicator only. In Markdown it sits below the line number, which matches the size of ordered list numbers. The viewer stores marks separately from the file. This works in Markdown, HTML, XHTML, TOML, SVG source, Word, editable PowerPoint (`.pptx`), selectable PDF and EPUB text, and spreadsheet and Parquet grids.
 
 Drag to select text in the Markdown editor, including text that already has a color. The **A** and **◆** toolbar buttons show the selection's font and background colors. Pick a swatch or enter a six-digit hex value to recolor the selection, or click **Clear** to remove its inline formatting. Colors are saved with the Markdown file.
 
