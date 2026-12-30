@@ -4,7 +4,7 @@ import { expandMarkerWithMathSync } from "../ir/expandMarkerSync";
 import { hasClosestByClassName } from "./hasClosest";
 import { recordHistoryChange, recordHistoryPosition } from "./instantHistory";
 import { getEditorRange, setRangeByWbr, setSelectionFocus } from "./selection";
-import { buildRichCopyHtml } from "./wikilinkCopy";
+import { buildRichCopyHtml, recordClipboardAction } from "./wikilinkCopy";
 
 const SKIP_CUT_DATA_TYPES = new Set([
     "code-block",
@@ -156,8 +156,9 @@ export const copyTextCutBlock = (event: ClipboardEvent, vditor: IVditor, blockEl
     const renderedHtml = vditor.currentMode === "ir" ?
         vditor.lute.VditorIRDOM2HTML(html) :
         vditor.lute.VditorDOM2HTML(html);
+    recordClipboardAction(true, text);
     event.clipboardData.setData("text/plain", text);
-    event.clipboardData.setData("text/html", buildRichCopyHtml(renderedHtml, true));
+    event.clipboardData.setData("text/html", buildRichCopyHtml(renderedHtml, true, true));
     return true;
 };
 

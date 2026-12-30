@@ -1,4 +1,4 @@
-import { buildRichCopyHtml, cloneFormattedCopyContents, hasCopyBlockElements } from "../util/wikilinkCopy";
+import { buildRichCopyHtml, cloneFormattedCopyContents, hasCopyBlockElements, recordClipboardAction } from "../util/wikilinkCopy";
 import { bindWikilinkBoundary } from "../util/wikilinkBoundary";
 import { Constants } from "../constants";
 import { hidePanel } from "../toolbar/setToolbar";
@@ -119,7 +119,7 @@ class WYSIWYG {
             || this.popover.classList.contains("vditor-panel--front-matter");
     }
 
-    private copy(event: ClipboardEvent, vditor: IVditor) {
+    private copy(event: ClipboardEvent, vditor: IVditor, isCut = false) {
         const cmSelectionText = getCodeMirrorSelectionTextForCopy(vditor);
 
         if (isInsideCodeMirror(event.target)) {
@@ -178,7 +178,9 @@ class WYSIWYG {
         const richHtml = buildRichCopyHtml(
             vditor.lute.VditorDOM2HTML(tempElement.innerHTML),
             hasCopyBlockElements(tempElement),
+            isCut,
         );
+        recordClipboardAction(isCut, markdown);
         event.clipboardData.setData("text/plain", markdown);
         event.clipboardData.setData("text/html", richHtml);
     }

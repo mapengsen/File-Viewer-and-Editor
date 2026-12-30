@@ -22,6 +22,9 @@ import { clearPendingHistoryTimeout, recordHistoryChange, recordHistoryPosition 
 import { matchHotKey } from "./hotKey";
 import { isPasteableUrl, linkifyPastePlainText } from "./linkifyPaste";
 import { routePasteClipboard } from "./pasteRouting";
+import { getPasteFormatSetting } from "./globalLocalStorageSettings";
+import { extractPlainTextForPaste, insertPlainText, resolveEffectivePasteFormat } from "./pasteFormat";
+import { isRecentCutPlainText } from "./wikilinkCopy";
 import { processCodeRender, processPasteCode } from "./processCode";
 import {
     getEditorRange,
@@ -1814,6 +1817,26 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
     }
 
     const isVditorCopy = rawTextHTML.includes("data-vditor-copy");
+    const isFromCut = rawTextHTML.includes("data-file-editor-cut") || isRecentCutPlainText(textPlain);
+    const effectivePasteMode = resolveEffectivePasteFormat(
+        rawTextHTML,
+        textPlain,
+        isFromCut,
+        getPasteFormatSetting(),
+    );
+
+    const codeElement = hasClosestByMatchTag(event.target, "CODE");
+    if (!codeElement && effectivePasteMode === "plainText" && (textPlain.trim() !== "" || rawTextHTML.trim() !== "")) {
+        const plainToInsert = extractPlainTextForPaste(rawTextHTML, textPlain, isVditorCopy);
+        if (plainToInsert) {
+            insertPlainText(vditor, plainToInsert);
+            markOutlineEditing(vditor);
+            vditor.outline.render(vditor);
+            recordHistoryChange(vditor);
+            return;
+        }
+    }
+
     // process word
     const doc = new DOMParser().parseFromString(textHTML, "text/html");
     if (doc.body) {
@@ -1834,7 +1857,6 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
 
     // process code
     const code = processPasteCode(textHTML, textPlain, vditor.currentMode, vscodeEditorData);
-    const codeElement = hasClosestByMatchTag(event.target, "CODE");
     if (codeElement) {
         // 粘贴在代码位置
         const position = getSelectPosition(event.target, vditor[vditor.currentMode].element);

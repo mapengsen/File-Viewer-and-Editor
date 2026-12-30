@@ -158,7 +158,17 @@ export const cloneFormattedCopyContents = (
     return current;
 };
 
-export const buildRichCopyHtml = (renderedHtml: string, hasBlockElements: boolean): string => {
+let lastCutPlainText: string | null = null;
+
+export const recordClipboardAction = (isCut: boolean, plainText: string) => {
+    lastCutPlainText = isCut && plainText ? plainText : null;
+};
+
+export const isRecentCutPlainText = (plainText: string): boolean => {
+    return lastCutPlainText !== null && plainText === lastCutPlainText;
+};
+
+export const buildRichCopyHtml = (renderedHtml: string, hasBlockElements: boolean, isCut = false): string => {
     const trimmed = renderedHtml.trim();
     if (!trimmed) {
         return '';
@@ -175,7 +185,8 @@ export const buildRichCopyHtml = (renderedHtml: string, hasBlockElements: boolea
             inner = onlyP.innerHTML;
         }
     }
-    return `<div data-vscode-file-editor-copy="" data-vditor-copy="1">${inner}</div>`;
+    const cutAttr = isCut ? ' data-file-editor-cut="1"' : '';
+    return `<div data-vscode-file-editor-copy="" data-vditor-copy="1"${cutAttr}>${inner}</div>`;
 };
 
 export const hasCopyBlockElements = (container: HTMLElement): boolean => {

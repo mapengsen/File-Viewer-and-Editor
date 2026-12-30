@@ -188,7 +188,7 @@ function formatCellHtml(text, style, defaultStyle, extraAttrs = '') {
 /**
  * Serialize a selected range to HTML table for system clipboard (Excel / WPS).
  */
-export function formatHtmlClipboard(data, range) {
+export function formatHtmlClipboard(data, range, isCut = false) {
   const {
     sri, eri, sci, eci,
   } = range;
@@ -219,7 +219,8 @@ export function formatHtmlClipboard(data, range) {
     rows.push(rowHtml);
   }
 
-  const table = `<table>${rows.join('')}</table>`;
+  const cutAttr = isCut ? ' data-file-editor-cut="1"' : '';
+  const table = `<table${cutAttr}>${rows.join('')}</table>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${table}</body></html>`;
 }
 

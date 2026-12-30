@@ -68,6 +68,9 @@ import {
     exportViewerSettings,
     getGlobalLocalStorageSetting,
     importViewerSettings,
+    normalizePasteFormatValue,
+    PASTE_FORMAT_KEY,
+    setGlobalLocalStorageSetting,
     setOnViewerSettingsChange,
     ViewerSettingsExport,
 } from "./ts/util/globalLocalStorageSettings";
@@ -468,6 +471,12 @@ class Vditor {
     /** 设置可用的 VS Code 语言模型列表 */
     public setVSCodeModels(models: Array<{ id: string; name: string; family: string; vendor: string }>) {
         this.aiDialog?.setVSCodeModels(models);
+    }
+
+    /** 设置粘贴格式模式（withFormat | plainText | moderate） */
+    public setPasteFormat(mode: string) {
+        setGlobalLocalStorageSetting(PASTE_FORMAT_KEY, normalizePasteFormatValue(mode));
+        refreshSettingsToolbarPanel(this.vditor);
     }
 
     /** 启用或禁用配置文件同步 */

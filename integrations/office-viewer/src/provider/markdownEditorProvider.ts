@@ -37,6 +37,7 @@ const MARKDOWN_SYNC_CONFIG_KEYS = [
     'preventMacOptionKey',
     'editMode',
     'showLineNumbers',
+    'pasteFormat',
     'editorTheme',
     'codeMirrorTheme',
     'mermaidTheme',
@@ -322,6 +323,10 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             if (typeof show === "boolean") {
                 Global.updateConfig("showLineNumbers", show);
             }
+        }).on("pasteFormat", (mode: string) => {
+            if (mode === "withFormat" || mode === "plainText" || mode === "moderate") {
+                Global.updateConfig("pasteFormat", mode);
+            }
         }).on("img", async (payload) => {
             const imgData: string = typeof payload === 'string' ? payload : payload.data;
             const ext: string = typeof payload === 'string' ? 'png' : (payload.ext || 'png');
@@ -400,6 +405,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         return {
             editMode: configuration.get<string>("editMode", "wysiwyg"),
             showLineNumbers: configuration.get<boolean>("showLineNumbers", true),
+            pasteFormat: configuration.get<string>("pasteFormat", "moderate"),
             editorTheme: configuration.get<string>("editorTheme", "Auto"),
             codeMirrorTheme: configuration.get<string>("codeMirrorTheme", "Auto"),
             mermaidTheme: configuration.get<string>("mermaidTheme", "Auto"),

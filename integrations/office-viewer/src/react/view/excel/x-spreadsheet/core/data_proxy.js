@@ -667,7 +667,7 @@ export default class DataProxy {
 
     // Adding \n and why not adding \r\n is to support online office and client MS office and WPS
     copyText = formatTsvRows(copyText);
-    const copyHtml = formatHtmlClipboard(this, this.selector.range);
+    const copyHtml = formatHtmlClipboard(this, this.selector.range, this.clipboard.isCut());
 
     // why used this
     // cuz http protocol will be blocked request clipboard by browser

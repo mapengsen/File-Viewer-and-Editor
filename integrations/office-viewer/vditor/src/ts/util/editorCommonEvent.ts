@@ -205,19 +205,19 @@ export const dropEvent = (vditor: IVditor, editorElement: HTMLElement) => {
 };
 
 export const copyEvent =
-    (vditor: IVditor, editorElement: HTMLElement, copy: (event: ClipboardEvent, vditor: IVditor) => void) => {
-        editorElement.addEventListener("copy", (event: ClipboardEvent) => copy(event, vditor));
+    (vditor: IVditor, editorElement: HTMLElement, copy: (event: ClipboardEvent, vditor: IVditor, isCut?: boolean) => void) => {
+        editorElement.addEventListener("copy", (event: ClipboardEvent) => copy(event, vditor, false));
     };
 
 export const cutEvent =
-    (vditor: IVditor, editorElement: HTMLElement, copy: (event: ClipboardEvent, vditor: IVditor) => void) => {
+    (vditor: IVditor, editorElement: HTMLElement, copy: (event: ClipboardEvent, vditor: IVditor, isCut?: boolean) => void) => {
         editorElement.addEventListener("cut", (event: ClipboardEvent) => {
             const cutBlock = resolveTextCutBlock(event);
             if (cutBlock && copyTextCutBlock(event, vditor, cutBlock)) {
                 removeTextCutBlock(vditor, cutBlock);
                 return;
             }
-            copy(event, vditor);
+            copy(event, vditor, true);
             document.execCommand("delete");
         });
     };

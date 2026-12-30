@@ -45,6 +45,10 @@ import {
     applyEditorSettings,
     applyTypewriterModeClass,
     TYPEWRITER_MODE_KEY,
+    PASTE_FORMAT_KEY,
+    PASTE_FORMAT_DEFAULT,
+    getPasteFormatOptions,
+    normalizePasteFormatValue,
 } from "../util/globalLocalStorageSettings";
 import {getCodeFontFamilyOptions} from "../util/fontFamilyOptions";
 
@@ -54,6 +58,7 @@ const DROPDOWN_OPTIONS_MAP: Record<string, readonly { label: string; value: stri
     [BOLD_COLOR_KEY]: getBoldColorOptions,
     [PAGE_WIDTH_KEY]: PAGE_WIDTH_OPTIONS,
     [CODE_BLOCK_MAX_HEIGHT_KEY]: CODE_BLOCK_MAX_HEIGHT_OPTIONS,
+    [PASTE_FORMAT_KEY]: getPasteFormatOptions,
 };
 
 const resolveDropdownOptions = (key: string) => {
@@ -64,6 +69,9 @@ const resolveDropdownOptions = (key: string) => {
 const getDropdownCurrentValue = (key: string, fallbackValue: string) => {
     if (key === BOLD_COLOR_KEY) {
         return normalizeBoldColorValue(getGlobalLocalStorageSetting<string>(key));
+    }
+    if (key === PASTE_FORMAT_KEY) {
+        return normalizePasteFormatValue(getGlobalLocalStorageSetting<string>(key));
     }
     if (key === CODE_BLOCK_MAX_HEIGHT_KEY) {
         return getGlobalLocalStorageSetting<string>(key, CODE_BLOCK_MAX_HEIGHT_DEFAULT) ?? CODE_BLOCK_MAX_HEIGHT_DEFAULT;
@@ -180,6 +188,9 @@ export class Settings extends MenuItem {
             else if (key === CODE_BLOCK_MAX_HEIGHT_KEY) {
                 if (value === CODE_BLOCK_MAX_HEIGHT_DEFAULT) vditor.element.style.removeProperty("--cm-block-max-height");
                 else vditor.element.style.setProperty("--cm-block-max-height", value);
+            }
+            else if (key === PASTE_FORMAT_KEY) {
+                vditor.options.changePasteFormat?.(normalizePasteFormatValue(value));
             }
             // update trigger label
             const trigger = panelElement.querySelector(`[data-dropdown-key="${key}"]`) as HTMLElement | null;
@@ -312,6 +323,7 @@ export class Settings extends MenuItem {
             // Reset settings
             if (event.target.closest("[data-reset-settings]")) {
                 resetGlobalSettings();
+                vditor.options.changePasteFormat?.(PASTE_FORMAT_DEFAULT);
                 for (const prop of ["--ui-font-size", "--editor-font-size", "--editor-line-height", "--editor-font-family", "--code-font-family", "--bold-color", "--vditor-page-width", "--vditor-image-max-width", "--vditor-image-max-height"]) {
                     vditor.element.style.removeProperty(prop);
                 }

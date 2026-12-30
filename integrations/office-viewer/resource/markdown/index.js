@@ -90,6 +90,9 @@ const openMarkdown = async (md) => {
     changeEditMode(mode) {
       handler.emit('editMode', mode)
     },
+    changePasteFormat(mode) {
+      handler.emit('pasteFormat', mode)
+    },
     onSettingsChange(settings) {
       handler.emit('syncViewerSettings', settings)
     },
@@ -163,6 +166,9 @@ const openMarkdown = async (md) => {
         }
         refreshImages();
       });
+      if (config.pasteFormat) {
+        editor.setPasteFormat(config.pasteFormat);
+      }
       if (viewerSettings?.enabled) {
         editor.setViewerSettingsSyncEnabled(true);
         if (viewerSettings.settings) {
@@ -193,6 +199,9 @@ const openMarkdown = async (md) => {
         }
         if (update.showLineNumbers !== undefined) {
           lineNumbersController?.setEnabled(update.showLineNumbers !== false);
+        }
+        if (update.pasteFormat !== undefined) {
+          editor.setPasteFormat(update.pasteFormat);
         }
       });
       handler.on("update", content => {

@@ -24,6 +24,9 @@ import {
     CODE_BLOCK_MAX_HEIGHT_DEFAULT,
     CODE_BLOCK_MAX_HEIGHT_OPTIONS,
     TYPEWRITER_MODE_KEY,
+    PASTE_FORMAT_KEY,
+    getPasteFormatSetting,
+    getPasteFormatOptions,
     getAIPrompts,
     setAIPrompts,
     AIPrompt,
@@ -297,6 +300,7 @@ export const buildSettingsPanelHTML = (vditor: IVditor) => {
     const imgMaxHeight = getGlobalLocalStorageSetting<number>(IMAGE_MAX_HEIGHT_KEY, IMAGE_MAX_HEIGHT_DEFAULT);
     const codeBlockMaxHeight = getGlobalLocalStorageSetting<string>(CODE_BLOCK_MAX_HEIGHT_KEY, CODE_BLOCK_MAX_HEIGHT_DEFAULT) ?? CODE_BLOCK_MAX_HEIGHT_DEFAULT;
     const typewriterMode = getGlobalLocalStorageSetting<boolean>(TYPEWRITER_MODE_KEY, false) === true;
+    const pasteFormat = getPasteFormatSetting();
     return `<div class="${SETTINGS_PANEL_CLASS}">
         <div class="${SETTINGS_PANEL_CLASS}__section">
             <div class="${SETTINGS_PANEL_CLASS}__title">Edit Mode</div>
@@ -317,6 +321,7 @@ export const buildSettingsPanelHTML = (vditor: IVditor) => {
                 ${buildDropdownHTML(PAGE_WIDTH_KEY, i18n.pageWidth, PAGE_WIDTH_OPTIONS, pageWidth)}
                 ${buildLineHeightStepperHTML(lineHeight)}
                 ${buildToggleHTML(TYPEWRITER_MODE_KEY, i18n.typewriterMode ?? "Typewriter Mode", typewriterMode)}
+                ${buildDropdownHTML(PASTE_FORMAT_KEY, i18n.pasteFormat ?? "Paste Format", getPasteFormatOptions(), pasteFormat)}
             </div>
         </div>
         <div class="${SETTINGS_PANEL_CLASS}__section">
@@ -343,6 +348,12 @@ export const refreshSettingsPanel = (panelElement: HTMLElement, vditor: IVditor)
         const isCurrent = mode === vditor.currentMode;
         button.classList.toggle(`${SETTINGS_PANEL_CLASS}__segment--current`, isCurrent);
         button.setAttribute("aria-pressed", String(isCurrent));
+    }
+    const pasteTrigger = panelElement.querySelector(`[data-dropdown-key="${PASTE_FORMAT_KEY}"] .${SETTINGS_PANEL_CLASS}__dropdown-value`);
+    if (pasteTrigger) {
+        const current = getPasteFormatSetting();
+        const option = getPasteFormatOptions().find(o => o.value === current);
+        if (option) pasteTrigger.textContent = option.label;
     }
 };
 

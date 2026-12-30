@@ -5,6 +5,7 @@ const colorAttribute = "data-file-editor-color";
 const colorSelector = "[" + colorAttribute + "]";
 const colorSpan = /<span\s+style\s*=\s*(["'])([^"'<>]*)\1\s*>([^<>]*)<\/span\s*>/gi;
 const colorValue = /^(?:#[0-9a-f]{3,8}|[a-z]+|(?:rgb|rgba|hsl|hsla)\([\d.%+\-/ ,]+\))$/i;
+const blockLiteralContext = "pre:not(.vditor-reset), [data-type='code-block'], [data-type='html-block'], .vditor-code-block--cm";
 const literalContext = "pre, code, [data-type='code-block'], [data-type='html-block']";
 const red = "#ff0000";
 const redEditing = new WeakMap<IVditor, "on" | "release">();
@@ -283,6 +284,13 @@ const inlineFormat = [
     ".vditor-ir__node[data-type='s']", ".vditor-ir__node[data-type='strike']",
     ".vditor-ir__node[data-type='mark']",
 ].join(", ");
+const clearableInlineFormat = [
+    inlineFormat,
+    "code",
+    "span[data-type='code']",
+    "span[style]",
+    ".vditor-ir__node[data-type='code']",
+].join(", ");
 const editorMarkers = ".vditor-ir__marker, .vditor-ir__preview";
 const properties = ["color", "background-color"] as const;
 const uncoloredInput = literalContext + ", [contenteditable='false'], [data-type='math-inline'], " + editorMarkers;
@@ -343,11 +351,12 @@ export function paintTypedText(vditor: IVditor, value: string, inputType = "inse
     document.getSelection()?.setPosition(inserted, inserted.length);
 }
 
-function selectedRegions(editor: HTMLElement, range: Range): Region[] {
+function selectedRegions(editor: HTMLElement, range: Range, includeInlineCode = false): Region[] {
     const root = range.commonAncestorContainer;
     const regions: Region[] = [];
+    const blockedSelector = (includeInlineCode ? blockLiteralContext : literalContext) + ", [contenteditable='false'], " + editorMarkers;
     for (const text of textNodes(root.nodeType === Node.TEXT_NODE ? root.parentNode ?? editor : root)) {
-        const blocked = text.parentElement?.closest(literalContext + ", [contenteditable='false'], " + editorMarkers);
+        const blocked = text.parentElement?.closest(blockedSelector);
         if (!range.intersectsNode(text) || (blocked && blocked !== editor && editor.contains(blocked))) continue;
         const start = text === range.startContainer ? range.startOffset : 0;
         const end = text === range.endContainer ? range.endOffset : text.length;
@@ -370,11 +379,17 @@ export function getInlineColors(vditor: IVditor, range?: Range) {
     ]));
 }
 
-function editSelection(vditor: IVditor, range: Range, transform: (text: Text) => void, trim = false): boolean {
+function editSelection(
+    vditor: IVditor,
+    range: Range,
+    transform: (text: Text) => void,
+    trim = false,
+    includeInlineCode = false,
+): boolean {
     const editor = vditor[vditor.currentMode].element;
     if (range.collapsed || !editor.contains(range.commonAncestorContainer)) return false;
     recordHistoryPosition(vditor);
-    const regions = selectedRegions(editor, range);
+    const regions = selectedRegions(editor, range, includeInlineCode);
     const selection = document.createRange();
     let first: Text | undefined;
     let last: Text | undefined;
@@ -500,23 +515,31 @@ export function toggleHeadingBold(vditor: IVditor, range: Range): boolean {
 }
 
 export function clearInlineFormatting(vditor: IVditor, range: Range): boolean {
-    return removeInlineFormats(vditor, range, inlineFormat);
+    return removeInlineFormats(vditor, range, clearableInlineFormat, true);
 }
 
-function removeInlineFormats(vditor: IVditor, range: Range, selector: string): boolean {
+function removeInlineFormats(vditor: IVditor, range: Range, selector: string, includeInlineCode = false): boolean {
     const editor = vditor[vditor.currentMode].element;
+    const matchesClearable = (element: HTMLElement) => {
+        if (!element.matches(selector)) return false;
+        if (element.tagName === "CODE") {
+            const blockParent = element.closest(blockLiteralContext);
+            if (blockParent && blockParent !== editor && editor.contains(blockParent)) return false;
+        }
+        return true;
+    };
     return editSelection(vditor, range, text => {
         let outer: HTMLElement | undefined;
         for (let element = text.parentElement; element && element !== editor; element = element.parentElement) {
-            if (element.matches(selector)) outer = element;
+            if (matchesClearable(element)) outer = element;
         }
         if (!outer) return;
         // Split only the inline ancestors of this text slice so the surrounding formatting survives.
         let center: Node = text;
         while (center.parentElement) {
             const parent = center.parentElement;
-            center = splitInlineElement(parent, center, !parent.matches(selector));
+            center = splitInlineElement(parent, center, !matchesClearable(parent));
             if (parent === outer) break;
         }
-    });
+    }, false, includeInlineCode);
 }

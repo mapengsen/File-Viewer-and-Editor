@@ -601,10 +601,16 @@ function cut(evt) {
 function paste(what, evt) {
   const { data } = this;
   if (data.settings.mode === 'read') return;
+  const wb = this.workbookClipboard;
+  const isInternalCut = data.clipboard.isCut()
+    || (data.clipboard.isClear() && wb && wb.data && wb.data !== data && !wb.data.clipboard.isClear() && wb.mode === 'cut');
+  const htmlClip = evt ? evt.clipboardData.getData('text/html') : '';
+  const isFromCut = isInternalCut || htmlClip.includes('data-file-editor-cut');
+  const pasteMode = window.fileEditorGetPasteFormat?.() || 'moderate';
+  const effectiveWhat = (!isFromCut && what === 'all' && pasteMode === 'plainText') ? 'text' : what;
   if (data.clipboard.isClear()) {
-    const wb = this.workbookClipboard;
     if (wb && wb.data && wb.data !== data && !wb.data.clipboard.isClear()) {
-      if (data.pasteFromSheet(wb.data, wb.range, wb.mode, what, msg => xtoast('Tip', msg))) {
+      if (data.pasteFromSheet(wb.data, wb.range, wb.mode, effectiveWhat, msg => xtoast('Tip', msg))) {
         if (wb.mode === 'cut') {
           this.workbookClipboard = null;
         }
@@ -613,7 +619,7 @@ function paste(what, evt) {
       }
     }
     if (evt) {
-      const html = what === 'all' ? evt.clipboardData.getData('text/html') : '';
+      const html = effectiveWhat === 'all' ? htmlClip : '';
       if (html && this.data.pasteFromHtml(html)) {
         sheetReset.call(this);
         return;
@@ -628,13 +634,13 @@ function paste(what, evt) {
       this.trigger('pasted-clipboard', rows);
     };
     data.pasteFromSystemClipboard(resetSheet, eventTrigger);
-  } else if (data.paste(what, msg => xtoast('Tip', msg))) {
+  } else if (data.paste(effectiveWhat, msg => xtoast('Tip', msg))) {
     if (data.clipboard.isClear() && this.workbookClipboard && this.workbookClipboard.data === data) {
       this.workbookClipboard = null;
     }
     sheetReset.call(this);
   } else if (evt) {
-    const html = what === 'all' ? evt.clipboardData.getData('text/html') : '';
+    const html = effectiveWhat === 'all' ? htmlClip : '';
     if (html && this.data.pasteFromHtml(html)) {
       sheetReset.call(this);
       return;

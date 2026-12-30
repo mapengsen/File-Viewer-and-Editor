@@ -237,4 +237,34 @@ test('PowerPoint paste applies character styles alongside text edits and seriali
   assert.match(inlineSrc, /canvas\.addEventListener\('cut'/);
   assert.match(inlineSrc, /data-pptx-style/);
   assert.match(inlineSrc, /parsePastedStyle/);
+  assert.match(inlineSrc, /data-file-editor-cut/);
+  assert.match(inlineSrc, /fileEditorGetPasteFormat/);
+});
+
+test('Paste format setting defaults to moderate with 3 options and is wired across settings UI and editors', () => {
+  const pkg = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf8'));
+  const markdownProps = pkg.contributes.configuration.find(section => section.title === 'Markdown')?.properties;
+  const setting = markdownProps?.['fileEditor.pasteFormat'];
+  assert.ok(setting, 'Missing fileEditor.pasteFormat configuration');
+  assert.deepEqual(setting.enum, ['withFormat', 'plainText', 'moderate']);
+  assert.equal(setting.default, 'moderate');
+
+  const panelSrc = readFileSync(join(officeDir, 'vditor/src/ts/ui/settingsPanel.ts'), 'utf8');
+  assert.match(panelSrc, /PASTE_FORMAT_KEY/);
+  assert.match(panelSrc, /getPasteFormatOptions\(\)/);
+
+  const zhI18n = readFileSync(join(officeDir, 'vditor/src/js/i18n/zh_CN.js'), 'utf8');
+  assert.match(zhI18n, /'pasteFormat':\s*'粘贴格式'/);
+  assert.match(zhI18n, /'pasteFormatWithFormat':\s*'带有原格式'/);
+  assert.match(zhI18n, /'pasteFormatPlainText':\s*'不带原格式'/);
+  assert.match(zhI18n, /'pasteFormatModerate':\s*'适中'/);
+
+  const inlineColorsSrc = readFileSync(join(officeDir, 'vditor/src/ts/markdown/inlineColors.ts'), 'utf8');
+  assert.match(inlineColorsSrc, /clearableInlineFormat/);
+  assert.match(inlineColorsSrc, /span\[data-type='code'\]/);
+  assert.match(inlineColorsSrc, /\.vditor-ir__node\[data-type='code'\]/);
+
+  const builtVditor = readFileSync(join(officeDir, 'vditor/dist/index.min.js'), 'utf8');
+  assert.match(builtVditor, /pasteFormat/);
+  assert.match(builtVditor, /data-file-editor-cut/);
 });

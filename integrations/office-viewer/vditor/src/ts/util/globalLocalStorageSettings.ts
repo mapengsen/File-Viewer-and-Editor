@@ -57,6 +57,9 @@ export const CODE_FONT_FAMILY_KEY = "codeFontFamily";
 export const BOLD_COLOR_KEY = "boldColor";
 export const HTML_EDITOR_LINE_WRAP_KEY = "htmlEditorLineWrap";
 export const TYPEWRITER_MODE_KEY = "typewriterMode";
+export const PASTE_FORMAT_KEY = "pasteFormat";
+export type PasteFormatMode = "withFormat" | "plainText" | "moderate";
+export const PASTE_FORMAT_DEFAULT: PasteFormatMode = "moderate";
 export const LAST_NON_AUTO_EDITOR_THEME_KEY = "lastNonAutoEditorTheme";
 export const LAST_LIGHT_EDITOR_THEME_KEY = "lastLightEditorTheme";
 export const LAST_DARK_EDITOR_THEME_KEY = "lastDarkEditorTheme";
@@ -121,6 +124,26 @@ export const applyBoldColorSetting = (vditorElement: HTMLElement, value: string 
         return;
     }
     vditorElement.style.setProperty("--bold-color", normalized);
+};
+
+export const normalizePasteFormatValue = (value: string | undefined): PasteFormatMode => {
+    if (value === "withFormat" || value === "plainText" || value === "moderate") {
+        return value;
+    }
+    return PASTE_FORMAT_DEFAULT;
+};
+
+export const getPasteFormatSetting = (): PasteFormatMode => {
+    return normalizePasteFormatValue(getGlobalLocalStorageSetting<string>(PASTE_FORMAT_KEY, PASTE_FORMAT_DEFAULT));
+};
+
+export const getPasteFormatOptions = (): { label: string; value: PasteFormatMode }[] => {
+    const i18n = window.VditorI18n;
+    return [
+        { label: i18n.pasteFormatWithFormat ?? "Keep Formatting", value: "withFormat" },
+        { label: i18n.pasteFormatPlainText ?? "Plain Text", value: "plainText" },
+        { label: i18n.pasteFormatModerate ?? "Moderate", value: "moderate" },
+    ];
 };
 
 export const PAGE_WIDTH_KEY = "pageWidth";

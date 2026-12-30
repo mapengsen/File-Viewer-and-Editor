@@ -7,13 +7,21 @@ const punctuation = {
 };
 const aliases = { control: 'ctrl', option: 'alt', meta: 'cmd', command: 'cmd', esc: 'escape', spacebar: 'space', plus: '+' };
 let overrides = {};
+let pasteFormatMode = 'moderate';
 
 if (typeof window !== 'undefined') {
   window.addEventListener('message', ({ data }) => {
     if (data?.type !== messageType) return;
     if (data.content && typeof data.content === 'object') overrides = data.content;
+    if (data.pasteFormat === 'withFormat' || data.pasteFormat === 'plainText' || data.pasteFormat === 'moderate') {
+      pasteFormatMode = data.pasteFormat;
+    }
     document.documentElement.toggleAttribute('data-file-editor-notifications', data.notifications === true);
   });
+}
+
+export function getPasteFormat() {
+  return pasteFormatMode;
 }
 
 export function hasShortcutOverride(action) {
@@ -63,4 +71,7 @@ export function headingLevelForShortcut(event, modifier = 'ctrl+alt') {
   return 0;
 }
 
-if (typeof window !== 'undefined') window.fileEditorMatchesShortcut = matchesShortcut;
+if (typeof window !== 'undefined') {
+  window.fileEditorMatchesShortcut = matchesShortcut;
+  window.fileEditorGetPasteFormat = getPasteFormat;
+}

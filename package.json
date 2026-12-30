@@ -2,7 +2,7 @@
   "name": "vscode-visual-html-designer",
   "displayName": "File Viewer and Editor",
   "description": "Free visual file editor for HTML, PowerPoint, Markdown, Word, spreadsheets, images, and other file formats.",
-  "version": "0.3.42",
+  "version": "0.3.43",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
@@ -206,6 +206,21 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "Show source line numbers in the Markdown editor."
+          },
+          "fileEditor.pasteFormat": {
+            "type": "string",
+            "enum": [
+              "withFormat",
+              "plainText",
+              "moderate"
+            ],
+            "enumDescriptions": [
+              "Keep original formatting when pasting copied content.",
+              "Paste copied content as plain text without formatting.",
+              "Keep structural formatting such as tables while pasting copied text as plain text. (Default)"
+            ],
+            "default": "moderate",
+            "markdownDescription": "Formatting behavior when pasting copied content. Cut content always preserves its original formatting."
           },
           "fileEditor.restoreViewState": {
             "type": "boolean",

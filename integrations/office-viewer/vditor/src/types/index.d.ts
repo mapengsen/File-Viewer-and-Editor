@@ -606,6 +606,9 @@ interface IOptions {
     /** 编辑模式修改后触发 */
     changeEditMode?(value: string): void;
 
+    /** 粘贴格式修改后触发 */
+    changePasteFormat?(value: string): void;
+
     /** 聚焦后触发  */
     focus?(value: string): void;
 

@@ -148,7 +148,9 @@ function createInlineEditor(canvas, actions) {
       .replace(/"/g, '&quot;');
   }
 
-  function buildClipboardPayload(range) {
+  let lastCutPlainText = null;
+
+  function buildClipboardPayload(range, isCut = false) {
     if (!range || !range.keys.length) return undefined;
     const { host, start, end } = range;
     const elements = spans(host);
@@ -176,7 +178,8 @@ function createInlineEditor(canvas, actions) {
       return prefix + (css ? '<span style="' + escapeHtml(css) + '">' + body + '</span>' : body);
     }).join('');
     const styleAttr = primaryStyle ? ' data-pptx-style="' + escapeHtml(JSON.stringify(primaryStyle)) + '"' : '';
-    const html = '<div data-vscode-file-editor-copy=""' + styleAttr + '>' + htmlBody + '</div>';
+    const cutAttr = isCut ? ' data-file-editor-cut="1"' : '';
+    const html = '<div data-vscode-file-editor-copy=""' + cutAttr + styleAttr + '>' + htmlBody + '</div>';
     return { text: plain, html };
   }
 
@@ -335,8 +338,9 @@ function createInlineEditor(canvas, actions) {
     if (!host || !event.clipboardData) return;
     const range = live(host);
     if (!range || (range.start.key === range.end.key && range.start.offset === range.end.offset)) return;
-    const payload = buildClipboardPayload(range);
+    const payload = buildClipboardPayload(range, isCut);
     if (!payload) return;
+    lastCutPlainText = isCut ? payload.text : null;
     event.clipboardData.setData('text/plain', payload.text);
     event.clipboardData.setData('text/html', payload.html);
     event.preventDefault();
@@ -352,7 +356,10 @@ function createInlineEditor(canvas, actions) {
     event.preventDefault();
     const text = event.clipboardData.getData('text/plain');
     if (!text) return;
-    const style = parsePastedStyle(event.clipboardData.getData('text/html'));
+    const html = event.clipboardData.getData('text/html');
+    const isFromCut = html.includes('data-file-editor-cut') || (lastCutPlainText !== null && text === lastCutPlainText);
+    const pasteMode = window.fileEditorGetPasteFormat?.() || 'moderate';
+    const style = (isFromCut || pasteMode === 'withFormat') ? parsePastedStyle(html) : undefined;
     replace(live(host), text, style);
   });
   canvas.addEventListener('drop', event => {

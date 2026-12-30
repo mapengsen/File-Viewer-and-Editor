@@ -293,12 +293,15 @@ function followDocumentLink(event) {
   else if (!name || name.toLowerCase() === 'top') owner.defaultView.scrollTo(0, 0);
 }
 
+let lastCutPlainText = null;
+
 function copyStyledText(event) {
   if (!readBody || !event.clipboardData || event.target.closest?.('input, textarea')) return;
   const selection = page.getSelection();
   if (!selection.rangeCount || selection.isCollapsed) return;
   const html = styledClipboardSelection(page, selection.getRangeAt(0), resources.originalValue);
   if (!html) return;
+  lastCutPlainText = null;
   event.clipboardData.setData('text/plain', selection.toString());
   event.clipboardData.setData('text/html', html);
   event.preventDefault();
@@ -312,8 +315,10 @@ function cutStyledText(event) {
   const startNode = range.startContainer;
   const startElement = startNode.nodeType === Node.ELEMENT_NODE ? startNode : startNode.parentElement;
   if (!startElement?.isContentEditable || !page.body.contains(startNode)) return;
+  const plain = selection.toString();
   if (startElement.closest(codeBlockSelector)) {
-    event.clipboardData.setData('text/plain', selection.toString());
+    lastCutPlainText = plain || null;
+    event.clipboardData.setData('text/plain', plain);
     event.preventDefault();
     if (page.execCommand('delete', false)) {
       rememberSelection();
@@ -323,13 +328,25 @@ function cutStyledText(event) {
   }
   const html = styledClipboardSelection(page, range, resources.originalValue);
   if (!html) return;
-  event.clipboardData.setData('text/plain', selection.toString());
-  event.clipboardData.setData('text/html', html);
+  lastCutPlainText = plain || null;
+  const cutHtml = html.replace('data-vscode-file-editor-copy=""', 'data-vscode-file-editor-copy="" data-file-editor-cut="1"');
+  event.clipboardData.setData('text/plain', plain);
+  event.clipboardData.setData('text/html', cutHtml);
   event.preventDefault();
   if (page.execCommand('delete', false)) {
     rememberSelection();
     schedule();
   }
+}
+
+function hasClipboardTableOrImage(html, plain) {
+  if (html && /<(?:table|img)\b/i.test(html)) return true;
+  if (!plain || !plain.includes('|')) return false;
+  const lines = plain.replace(/\r\n?/g, '\n').split('\n').map(line => line.trim()).filter(Boolean);
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i - 1].includes('|') && /^\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?$/.test(lines[i])) return true;
+  }
+  return false;
 }
 
 function pasteStyledText(event) {
@@ -340,16 +357,30 @@ function pasteStyledText(event) {
   const node = current.getRangeAt(0).startContainer;
   if (!page.body.contains(node)) return;
   let destination = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  const plainText = clipboard.getData('text/plain');
   if (destination.closest(codeBlockSelector)) {
     event.preventDefault();
-    const text = clipboard.getData('text/plain');
-    if (text && page.execCommand('insertText', false, text)) {
+    if (plainText && page.execCommand('insertText', false, plainText)) {
       rememberSelection();
       schedule();
     }
     return;
   }
   const html = clipboard.getData('text/html');
+  const isFromCut = html.includes('data-file-editor-cut') || (lastCutPlainText !== null && plainText === lastCutPlainText);
+  const pasteMode = window.fileEditorGetPasteFormat?.() || 'moderate';
+  const keepFormat = isFromCut
+    || pasteMode === 'withFormat'
+    || (pasteMode === 'moderate' && hasClipboardTableOrImage(html, plainText));
+  if (!keepFormat) {
+    if (!plainText) return;
+    event.preventDefault();
+    if (page.execCommand('insertText', false, plainText)) {
+      rememberSelection();
+      schedule();
+    }
+    return;
+  }
   const markdown = !destination.closest('pre, code') && renderClipboardMarkdown(page, clipboard, html);
   let content = markdown;
   if (!content && html) {
