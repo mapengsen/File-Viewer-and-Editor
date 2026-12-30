@@ -64,6 +64,7 @@ interface CodeMirrorBinding {
     syncCode: HTMLElement;
     updating: boolean;
     syncTimer: number;
+    pendingExternalUndo: boolean;
     previewTimer: number;
     languageName: string;
 }
@@ -795,15 +796,17 @@ export const flushCodeMirrorExternalUndo = (vditor: IVditor) => {
     if (!editor) {
         return;
     }
+    let changed = false;
     for (const block of editor.querySelectorAll(`.${CM_BLOCK_CLASS}`)) {
         const binding = bindings.get(block as HTMLElement);
-        if (!binding) {
-            continue;
-        }
+        if (!binding?.pendingExternalUndo) continue;
+        changed = true;
+        binding.pendingExternalUndo = false;
         window.clearTimeout(binding.syncTimer);
         window.clearTimeout(binding.previewTimer);
         binding.syncCode.textContent = binding.view.state.doc.toString();
     }
+    if (!changed) return;
     const recordOptions = {
         enableAddUndoStack: true,
         enableHint: false,
@@ -811,9 +814,11 @@ export const flushCodeMirrorExternalUndo = (vditor: IVditor) => {
     };
     if (vditor.currentMode === "wysiwyg") {
         clearTimeout(vditor.wysiwyg.afterRenderTimeoutId);
+        vditor.wysiwyg.afterRenderTimeoutId = 0;
         recordWysiwygHistory(vditor, recordOptions);
     } else if (vditor.currentMode === "ir") {
         clearTimeout(vditor.ir.processTimeoutId);
+        vditor.ir.processTimeoutId = 0;
         recordIrHistory(vditor, recordOptions);
     }
 };
@@ -862,6 +867,7 @@ const syncCodeFromView = (binding: CodeMirrorBinding, vditor: IVditor, blockElem
         scheduleSpecialPreviewRerender(blockElement, binding, vditor);
         return;
     }
+    binding.pendingExternalUndo = true;
     scheduleSync(binding, vditor);
 };
 
@@ -1616,6 +1622,7 @@ const mountCodeMirror = (blockElement: HTMLElement, vditor: IVditor, force = fal
         syncCode: code,
         updating: false,
         syncTimer: 0,
+        pendingExternalUndo: false,
         previewTimer: 0,
         languageName: "",
     };
@@ -2185,6 +2192,7 @@ export interface CodeBlockVisibleLine {
 
 export interface CodeBlockLineLayout {
     totalLines: number;
+    activeLineNo?: number;
     visibleLines: CodeBlockVisibleLine[];
 }
 
@@ -2200,16 +2208,16 @@ export const getCodeBlockLineLayout = (
     if (binding) {
         const { view } = binding;
         const totalLines = view.state.doc.lines;
+        const activeLineNo = view.hasFocus
+            ? view.state.doc.lineAt(view.state.selection.main.head).number
+            : -1;
         const blockRect = blockElement.getBoundingClientRect();
         if (blockRect.bottom < viewportTop - 40 || blockRect.top > viewportBottom + 40) {
-            return { totalLines, visibleLines: [] };
+            return { totalLines, activeLineNo, visibleLines: [] };
         }
         const scrollerRect = view.scrollDOM.getBoundingClientRect();
         const contentTop = view.contentDOM.getBoundingClientRect().top;
         const defaultHeight = view.defaultLineHeight || 20;
-        const activeLineNo = view.hasFocus
-            ? view.state.doc.lineAt(view.state.selection.main.head).number
-            : -1;
         const visibleLines: CodeBlockVisibleLine[] = [];
         for (const lineBlock of view.viewportLineBlocks) {
             const lineObj = view.state.doc.lineAt(lineBlock.from);
@@ -2229,7 +2237,7 @@ export const getCodeBlockLineLayout = (
                 active: lineObj.number === activeLineNo,
             });
         }
-        return { totalLines, visibleLines };
+        return { totalLines, activeLineNo, visibleLines };
     }
 
     const parts = getBlockParts(blockElement);

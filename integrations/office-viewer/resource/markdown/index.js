@@ -97,7 +97,9 @@ const openMarkdown = async (md) => {
       handler.emit('editViewerSettings', editor.exportViewerSettings())
     },
     input(content) {
-      handler.emit("save", restoreWorkspaceBaseUrls(content, workspaceBaseUrl))
+      const text = restoreWorkspaceBaseUrls(content, workspaceBaseUrl);
+      lineNumbersController?.setSource(text);
+      handler.emit("save", text);
     },
     upload: {
       url: '/image',
@@ -126,6 +128,8 @@ const openMarkdown = async (md) => {
       bindColorControls(editor);
       lineNumbersController = bindMarkdownLineNumbers({
         editor,
+        source: content,
+        onActiveLine: line => handler.emit('activeLine', line),
         initialEnabled: showLineNumbersDefault,
         language,
         onToggle: (enabled) => handler.emit('showLineNumbers', enabled),
@@ -153,6 +157,7 @@ const openMarkdown = async (md) => {
         if (!editor.isDirty() && !document.querySelector('.cm-editor.cm-focused')) {
           const root = view[view.currentMode].element;
           const top = root.scrollTop;
+          lineNumbersController.setSource(text);
           editor.setValue(text);
           root.scrollTop = top;
         }
@@ -194,6 +199,7 @@ const openMarkdown = async (md) => {
         if (document.querySelector("[data-type='yaml-front-matter'].vditor-code-block--cm .cm-editor.cm-focused")) {
           return;
         }
+        lineNumbersController.setSource(content);
         if (getMarkdownValue() === content) {
           return;
         }
@@ -220,7 +226,7 @@ const openMarkdown = async (md) => {
       });
     }
   })
-  bindShortcut(handler, editor, workspaceBaseUrl);
+  bindShortcut(handler, editor, workspaceBaseUrl, text => lineNumbersController?.setSource(text));
   createContextMenu(editor)
 };
 

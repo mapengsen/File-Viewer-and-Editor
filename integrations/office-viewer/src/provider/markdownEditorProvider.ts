@@ -77,11 +77,13 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
     private static legacyGlobalStatePurged = false;
 
     private countStatus: vscode.StatusBarItem;
+    private countOwner?: vscode.WebviewPanel;
 
     constructor(
         private context: vscode.ExtensionContext, private options: MarkdownEditorProviderOptions = {}
     ) {
         this.countStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+        context.subscriptions.push(this.countStatus);
         this.purgeLegacyGlobalState();
         MarkdownEditorProvider.registerConfigSync(this.context);
     }
@@ -177,16 +179,32 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const contextUri = extensionResource(this.context, 'resource', 'markdown');
         const rootPath = webview.asWebviewUri(contextUri).toString();
 
-        Holder.activeDocument = document;
-        handler.panel.onDidChangeViewState(e => {
-            Holder.activeDocument = e.webviewPanel.visible ? document : Holder.activeDocument
-            if (e.webviewPanel.visible) {
-                this.updateCount(content)
-                this.countStatus.show()
-            } else {
-                void flushDocumentSync()
-                this.countStatus.hide()
+        let totalLines = document.lineCount;
+        let activeLine: number | undefined;
+        const showActiveCount = () => {
+            if (!handler.panel.active) return;
+            Holder.activeDocument = document;
+            this.countOwner = handler.panel;
+            const position = activeLine && activeLine <= totalLines ? `${activeLine} / ${totalLines}` : String(totalLines);
+            this.countStatus.text = i18n('ext.markdown.statusBar', position, String(content.length));
+            this.countStatus.show();
+        };
+        const hideCount = () => {
+            if (this.countOwner !== handler.panel) return;
+            this.countOwner = undefined;
+            this.countStatus.hide();
+        };
+        const updateContent = (text: string) => {
+            if (text !== content) {
+                content = text;
+                totalLines = text.split(/\r\n?|\n/).length;
             }
+            showActiveCount();
+        };
+        handler.panel.onDidChangeViewState(({ webviewPanel }) => {
+            if (webviewPanel.active) showActiveCount();
+            else hideCount();
+            if (!webviewPanel.visible) void flushDocumentSync();
         });
 
         const documentSync = new MarkdownDocumentSync(nextContent => this.updateTextDocument(document, nextContent));
@@ -206,8 +224,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         };
         const scheduleDocumentSync = (newContent: string) => {
             pendingDocumentSync = newContent;
-            content = newContent;
-            this.updateCount(content);
+            updateContent(newContent);
             if (documentSyncTimer) {
                 clearTimeout(documentSyncTimer);
             }
@@ -219,6 +236,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         registerMarkdownWebview(uri, handler);
         handler.panel.onDidDispose(() => {
             void flushDocumentSync();
+            hideCount();
             unregisterMarkdownWebview(uri);
         });
         bindRefresh(handler.panel, uri, () => {
@@ -239,12 +257,10 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
                 viewerSettings,
             };
         };
-        const showActiveCount = () => {
-            if (handler.panel.active) {
-                this.updateCount(content);
-                this.countStatus.show();
-            }
-        };
+        handler.on("activeLine", (line) => {
+            activeLine = Number.isSafeInteger(line) && line > 0 ? line : undefined;
+            showActiveCount();
+        });
         handler.on("ready", () => {
             showActiveCount();
         }).on("init", async () => {
@@ -256,8 +272,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             // A delayed writeback can arrive after the webview has already sent newer edits.
             // Echoing it back would replace the editor DOM and reset the cursor.
             if (documentSync.isWriteback(updatedText) || content == updatedText) return;
-            content = updatedText;
-            this.updateCount(content)
+            updateContent(updatedText);
             handler.emit("update", updatedText)
         }).on("command", (command) => {
             vscode.commands.executeCommand(command)
@@ -339,9 +354,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             scheduleDocumentSync(newContent);
         }).on("doSave", async (saveContent) => {
             pendingDocumentSync = saveContent;
-            content = saveContent;
+            updateContent(saveContent);
             await flushDocumentSync();
-            this.updateCount(content);
             vscode.commands.executeCommand('workbench.action.files.save');
         }).on("export", (option) => {
             vscode.commands.executeCommand('workbench.action.files.save');
@@ -418,10 +432,6 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
         const fileName = parse(relPath).name;
         const adjustRelPath = await MarkdownService.imgExtGuide(imagePath, relPath);
         return `![${fileName}](${adjustRelPath})`;
-    }
-
-    private updateCount(content: string) {
-        this.countStatus.text = i18n('ext.markdown.statusBar', String(content.split(/\r\n|\r|\n/).length), String(content.length))
     }
 
     private updateTextDocument(document: vscode.TextDocument, content: string) {

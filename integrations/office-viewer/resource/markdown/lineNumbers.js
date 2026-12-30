@@ -11,7 +11,61 @@ const LINE_NUMBERS_ICON = [
 ].join('');
 
 const NESTED_BLOCK_TAGS = new Set(['UL', 'OL', 'P', 'BLOCKQUOTE', 'PRE', 'TABLE', 'HR', 'DETAILS']);
-const IGNORED_INLINE_SELECTOR = 'script, style, .vditor-ir__marker--hide';
+const IGNORED_INLINE_SELECTOR = 'script, style, .vditor-ir__marker--hide, [data-type="html-inline"]';
+
+// Vditor renders one block for several Markdown source lines and omits
+// separators. Advance through the original text, never a re-serialized DOM.
+function createSourceCursor(lines) {
+    let index = 0;
+    const text = i => (lines[i] ?? '').replace(/^(?:[ \t]*>[ \t]?)+/, '').trim();
+    const delimiter = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
+
+    function take(el, count, empty = false) {
+        // Ordinary blank separators have no paragraph. Extra blank lines do.
+        if (!empty) {
+            while (index < lines.length && !text(index)) index++;
+        } else if (index > 0 && text(index - 1) && !text(index) && !text(index + 1)) {
+            let next = index + 2;
+            while (next < lines.length && !text(next)) next++;
+            if (next < lines.length) index++;
+        }
+
+        const start = index;
+        const first = text(start);
+        const kind = el.dataset.type;
+        if (kind === 'yaml-front-matter' || kind === 'math-block' || kind === 'code-block' || el.tagName === 'PRE') {
+            const open = first.replace(/^(?:[-+*]|\d+[.)])\s+/, '').match(/^(~{3,}|`{3,})/);
+            const marker = kind === 'yaml-front-matter' ? '---' : kind === 'math-block' ? '$$' : open?.[1];
+            if (marker && (open || first === marker)) {
+                index++;
+                while (index < lines.length) {
+                    const current = text(index++);
+                    if (open) {
+                        if (current.startsWith(marker) && current.replaceAll(marker[0], '') === '') break;
+                    } else if (current === marker || (marker === '---' && current === '...')) {
+                        break;
+                    }
+                }
+                // An editable code surface starts inside its fence. A collapsed
+                // properties panel or formula represents the entire block.
+                return start + (count && index > start + 1 ? 2 : 1);
+            }
+        }
+
+        index += Math.max(1, count);
+        if (el.tagName === 'TR' && el.parentElement.tagName === 'THEAD' && delimiter.test(text(index))) {
+            index++; // Markdown table alignment row
+        } else if (/^H[12]$/.test(el.tagName) && !/^#{1,6}(?:\s|$)/.test(first) && /^(?:=+|-+)$/.test(text(index))) {
+            index++; // Setext underline
+        } else if (kind === 'html-block') {
+            const html = el.dataset.mdSource?.replaceAll('_esc_newline_', '\n') || el.querySelector('pre code')?.textContent;
+            if (html) index = start + html.trimEnd().split('\n').length;
+        }
+        return start + 1;
+    }
+
+    return { take };
+}
 
 function isIgnoredBlock(element) {
     return (
@@ -141,7 +195,7 @@ export function createLineNumbersToolbarItem(getController, language) {
     };
 }
 
-export function bindMarkdownLineNumbers({ editor, initialEnabled = true, language, onToggle }) {
+export function bindMarkdownLineNumbers({ editor, source, initialEnabled = true, language, onToggle, onActiveLine }) {
     const zh = language?.toLowerCase().startsWith('zh');
     const vditorRoot = editor.vditor.element;
     const toolbar = editor.vditor.toolbar.element;
@@ -151,6 +205,8 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
     layer.setAttribute('aria-hidden', 'true');
     document.body.append(layer);
 
+    let sourceLines = source.split(/\r\n?|\n/);
+    let reportedLine = null;
     let enabled = initialEnabled !== false;
     let scheduled = 0;
     const probeRange = document.createRange();
@@ -207,31 +263,28 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
 
     const resolveActiveSelectionInfo = (activeRoot) => {
         if (document.activeElement?.closest?.('.vditor-code-block--cm .cm-editor')) {
-            return { inCodeMirror: true, block: null, caretTop: null };
+            return { inCodeMirror: true, block: null, caret: null };
         }
         const sel = document.getSelection();
-        if (!sel || sel.rangeCount === 0 || !activeRoot.contains(sel.anchorNode)) {
-            return { inCodeMirror: false, block: null, caretTop: null };
+        if (!sel || sel.rangeCount === 0 || !activeRoot.contains(sel.focusNode)) {
+            return { inCodeMirror: false, block: null, caret: null };
         }
-        const anchorEl = sel.anchorNode.nodeType === Node.ELEMENT_NODE
-            ? sel.anchorNode
-            : sel.anchorNode.parentElement;
-        const leaf = anchorEl?.closest?.('tr, p, h1, h2, h3, h4, h5, h6, li, hr, summary, pre, div[data-block]');
-        const range = sel.getRangeAt(0);
-        const rect = range.getClientRects()[0];
+        const focusEl = sel.focusNode.nodeType === Node.ELEMENT_NODE
+            ? sel.focusNode
+            : sel.focusNode.parentElement;
+        const leaf = focusEl?.closest('tr') || focusEl?.closest('p, h1, h2, h3, h4, h5, h6, li, hr, summary, pre, div[data-block]');
+        const range = document.createRange();
+        range.setStart(sel.focusNode, sel.focusOffset);
+        range.collapse(true);
         return {
             inCodeMirror: false,
             block: leaf && activeRoot.contains(leaf) ? leaf : null,
-            caretTop: rect && rect.height > 0 ? (rect.top + rect.bottom) / 2 : null,
+            caret: range,
         };
     };
 
     const paint = () => {
         scheduled = 0;
-        if (!enabled) {
-            layer.replaceChildren();
-            return;
-        }
         const activeRoot = getActiveRoot();
         if (!activeRoot || !activeRoot.isConnected) {
             layer.replaceChildren();
@@ -259,10 +312,14 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
 
         const activeSel = resolveActiveSelectionInfo(activeRoot);
         const visibleEntries = [];
-        let nextLineNumber = 1;
-        let stopBelowViewport = false;
+        const cursor = createSourceCursor(sourceLines);
+        let activeLine = null;
+        let stopBelowViewport = !enabled;
 
         const pushVisibleLine = (number, screenTop, height, isActive) => {
+            if (number > sourceLines.length) return;
+            if (isActive) activeLine = number;
+            if (!enabled) return;
             const centerY = screenTop + height / 2 - viewportTop;
             if (centerY < -24 || centerY > activeRoot.clientHeight + 24) {
                 return;
@@ -271,20 +328,23 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
         };
 
         const processLeafBlock = (el, stopAtNestedBlocks = false) => {
-            const explicitLines = collectExplicitInlineLines(el, stopAtNestedBlocks);
-            const count = explicitLines ? explicitLines.length : 1;
-            const startNumber = nextLineNumber;
-            nextLineNumber += count;
-
-            if (stopBelowViewport) return;
+            const atomic = el.tagName === 'TR' || ['html-block', 'yaml-front-matter', 'math-block', 'code-block'].includes(el.dataset.type);
+            const explicitLines = atomic ? null : collectExplicitInlineLines(el, stopAtNestedBlocks);
+            const count = explicitLines?.length || 1;
+            const empty = el.tagName === 'P' && !el.textContent.replace(/\u200b/g, '').trim() &&
+                !el.querySelector('img, input, svg, audio, video, [data-type]');
+            const startNumber = cursor.take(el, atomic ? 0 : count, empty);
+            const selected = !activeSel.inCodeMirror && activeSel.block === el;
+            if (selected) activeLine = Math.min(startNumber, sourceLines.length);
+            if (stopBelowViewport && !selected) return;
             const rect = el.getBoundingClientRect();
-            if (rect.top > viewportBottom + 60) {
+            if (!selected && rect.top > viewportBottom + 60) {
                 if (el.parentElement === activeRoot) {
                     stopBelowViewport = true;
                 }
                 return;
             }
-            if (rect.bottom < viewportTop - 40 || (rect.width === 0 && rect.height === 0)) {
+            if ((!selected && rect.bottom < viewportTop - 40) || (rect.width === 0 && rect.height === 0)) {
                 return;
             }
 
@@ -300,26 +360,25 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
             if (!explicitLines || count === 1) {
                 const top = el.tagName === 'HR' ? rect.top : rect.top + padTop;
                 const h = el.tagName === 'HR' ? Math.max(rect.height, 16) : lineHeight;
-                const isActive = !activeSel.inCodeMirror && activeSel.block === el;
-                pushVisibleLine(startNumber, top, h, isActive);
+                pushVisibleLine(startNumber, top, h, selected);
                 return;
             }
 
             const measured = measureExplicitLines(el, explicitLines, probeRange, rect, lineHeight);
-            let activeIdx = -1;
-            if (!activeSel.inCodeMirror && activeSel.block === el) {
-                if (activeSel.caretTop !== null) {
-                    let bestDist = Infinity;
-                    for (let i = 0; i < measured.length; i++) {
-                        const mid = measured[i].top + measured[i].height / 2;
-                        const dist = Math.abs(mid - activeSel.caretTop);
-                        if (dist < bestDist) {
-                            bestDist = dist;
-                            activeIdx = i;
-                        }
+            let activeIdx = selected ? 0 : -1;
+            if (selected) {
+                // A long soft-wrapped line can extend much closer to the next
+                // source line than its own first glyph. Compare DOM positions.
+                for (let i = 1; i < explicitLines.length; i++) {
+                    const anchor = explicitLines[i].anchor;
+                    if (!anchor) continue;
+                    if (anchor.node.nodeType === Node.TEXT_NODE) {
+                        probeRange.setStart(anchor.node, anchor.offset);
+                    } else {
+                        probeRange.setStartBefore(anchor.node);
                     }
-                } else {
-                    activeIdx = 0;
+                    if (activeSel.caret.compareBoundaryPoints(Range.START_TO_START, probeRange) < 0) break;
+                    activeIdx = i;
                 }
             }
             for (let i = 0; i < measured.length; i++) {
@@ -332,11 +391,27 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
             const tag = el.tagName;
             const dataType = el.getAttribute('data-type');
 
-            if (dataType === 'code-block' || dataType === 'math-block' || (tag === 'PRE' && el !== activeRoot)) {
+            if (dataType === 'html-block') {
+                // HTML wrappers can contain Markdown children and a separate
+                // closing tag. Each consumes its own range in the source.
+                const children = el.querySelectorAll(':scope > [data-block]');
+                if (children.length) {
+                    cursor.take(el, 0);
+                    for (const child of children) visitElement(child);
+                } else {
+                    processLeafBlock(el);
+                }
+                return;
+            }
+
+            if (dataType === 'code-block' || dataType === 'math-block' || tag === 'PRE' ||
+                (dataType === 'yaml-front-matter' && el.querySelector('.cm-editor'))) {
                 const cmLayout = editor.getCodeBlockLineLayout?.(el, viewportTop, viewportBottom);
                 if (cmLayout) {
-                    const startNumber = nextLineNumber;
-                    nextLineNumber += cmLayout.totalLines;
+                    const startNumber = cursor.take(el, cmLayout.totalLines);
+                    if (cmLayout.activeLineNo > 0) {
+                        activeLine = Math.min(startNumber + cmLayout.activeLineNo - 1, sourceLines.length);
+                    }
                     for (const item of cmLayout.visibleLines) {
                         pushVisibleLine(startNumber + item.offset, item.top, item.height, item.active);
                     }
@@ -411,17 +486,24 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
         };
 
         for (const child of activeRoot.children) {
+            if (stopBelowViewport && (activeLine !== null || (!activeSel.inCodeMirror && !activeSel.block))) break;
             visitElement(child);
         }
 
-        if (nextLineNumber === 1) {
+        if (!visibleEntries.length && sourceLines.length === 1 && !sourceLines[0]) {
             // Completely empty document fallback: always display line 1
             const lineHeight = parseFloat(getComputedStyle(activeRoot).lineHeight) || 24;
             pushVisibleLine(1, viewportTop + 18, lineHeight, document.activeElement === activeRoot);
         }
 
-        // Count the whole document so scrolling never changes the text width.
-        const digits = String(nextLineNumber - 1).length;
+        if (activeLine !== reportedLine) {
+            reportedLine = activeLine;
+            onActiveLine(activeLine);
+        }
+        if (!enabled) return;
+
+        // Reserve the width of the full source, even for hidden syntax.
+        const digits = String(sourceLines.length).length;
         layer.style.width = `calc(${digits}ch + 6px)`;
         const width = layer.getBoundingClientRect().width + 'px';
         if (vditorRoot.style.getPropertyValue('--line-number-width') !== width) {
@@ -445,7 +527,7 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
     };
 
     const refresh = () => {
-        if (!enabled || scheduled) return;
+        if (scheduled) return;
         scheduled = requestAnimationFrame(paint);
     };
 
@@ -514,6 +596,12 @@ export function bindMarkdownLineNumbers({ editor, initialEnabled = true, languag
 
     return {
         isEnabled: () => enabled,
+        setSource(text) {
+            if (source === text) return;
+            source = text;
+            sourceLines = text.split(/\r\n?|\n/);
+            refresh();
+        },
         setMarkedRows(rows) {
             for (const { dot } of markedRows) dot.remove();
             markedRows = rows;

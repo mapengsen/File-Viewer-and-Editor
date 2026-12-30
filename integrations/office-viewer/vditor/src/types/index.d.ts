@@ -709,6 +709,7 @@ interface IVditor {
         selectPopover?: HTMLDivElement,
         popover: HTMLDivElement,
         afterRenderTimeoutId: number,
+        pendingHistoryOptions?: { enableAddUndoStack: boolean, enableInput: boolean, enableHint: boolean },
         afterRenderLastAt: number,
         hlToolbarTimeoutId: number,
         preventInput: boolean,
@@ -722,6 +723,7 @@ interface IVditor {
         composingLock: boolean,
         preventInput: boolean,
         processTimeoutId: number,
+        pendingHistoryOptions?: { enableAddUndoStack: boolean, enableInput: boolean, enableHint: boolean },
         afterRenderLastAt: number,
         hlToolbarTimeoutId: number,
     };

@@ -200,7 +200,7 @@ const isInsideCodeMirrorTarget = (target) => {
     return !!node?.closest?.(".vditor-code-block--cm .cm-editor");
 };
 
-export const bindShortcut = (handler, editor, workspaceBaseUrl = '') => {
+export const bindShortcut = (handler, editor, workspaceBaseUrl, onSave) => {
     const getMarkdownValue = createMarkdownValueReader(() => editor, workspaceBaseUrl);
     let _exec = document.execCommand.bind(document)
     document.execCommand = (cmd, ...args) => {
@@ -220,7 +220,9 @@ export const bindShortcut = (handler, editor, workspaceBaseUrl = '') => {
         }
 
         if (matchesShortcut(e, 'save', 'mod+s')) {
-            vscodeEvent.emit("doSave", getMarkdownValue());
+            const text = getMarkdownValue();
+            onSave(text);
+            vscodeEvent.emit("doSave", text);
             editor.markSaved();
             e.stopPropagation();
             e.preventDefault();

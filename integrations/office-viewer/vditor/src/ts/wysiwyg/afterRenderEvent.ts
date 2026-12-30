@@ -34,6 +34,7 @@ export const afterRenderEvent = (vditor: IVditor, options = {
         vditor.options.undoDelay,
         getHistoryMaxWaitFactor(vditor),
     );
+    vditor.wysiwyg.pendingHistoryOptions = options;
     vditor.wysiwyg.afterRenderTimeoutId = window.setTimeout(() => {
         vditor.wysiwyg.afterRenderTimeoutId = 0;
         recordHistory(vditor, options);
@@ -44,7 +45,8 @@ export function flushPendingAfterRender(vditor: IVditor) {
     if (vditor.wysiwyg?.afterRenderTimeoutId) {
         clearTimeout(vditor.wysiwyg.afterRenderTimeoutId);
         vditor.wysiwyg.afterRenderTimeoutId = 0;
-        recordHistory(vditor);
+        // A pending initial render or external update is not a user edit.
+        recordHistory(vditor, vditor.wysiwyg.pendingHistoryOptions);
     }
 }
 

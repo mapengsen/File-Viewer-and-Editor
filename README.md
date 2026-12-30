@@ -39,6 +39,8 @@ Images open with the details sidebar and image shadow hidden. Click the image or
 
 The Markdown editor offers source and visual modes, line numbers (shown by default and toggleable from the top toolbar or `fileEditor.showLineNumbers`), an outline, tables, formulas, diagrams, and export to HTML, DOCX, and PDF. PDF export requires Chromium on the workspace host. You can set its path with `fileEditor.chromiumPath`.
 
+Markdown line numbers match the source file. Hidden blank lines, table separators and code fences still count, so visible numbers can skip ahead. Wrapping a long line does not add a source line. With the cursor in the document, the status bar shows the current source line and total line count.
+
 Hover over a Markdown table and click **+** on its left to add a blank paragraph below the table and move the cursor there.
 
 Press **F9** or click the yellow bookmark in the toolbar to highlight the current line, selected lines or selected table rows. Repeat either action to clear the marks. Hover over the bookmark to see your configured shortcut. The yellow dot is a status indicator only. In Markdown it sits below the line number, which matches the size of ordered list numbers. The viewer stores marks separately from the file. This works in Markdown, HTML, XHTML, TOML, SVG source, Word, editable PowerPoint (`.pptx`), selectable PDF and EPUB text, and spreadsheet and Parquet grids.

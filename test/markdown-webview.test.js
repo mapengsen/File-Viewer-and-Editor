@@ -19,7 +19,7 @@ const browserOptions = {
   timeout: 30000,
 };
 
-async function openMarkdown(t, content) {
+async function openMarkdown(t, content, editMode = 'wysiwyg') {
   const puppeteer = createRequire(join(office, 'package.json'))('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: browserPath, headless: true });
   t.after(() => browser.close());
@@ -30,14 +30,20 @@ async function openMarkdown(t, content) {
   const rootPath = pathToFileURL(base).href;
   const payload = {
     rootPath, workspaceBaseUrl: rootPath + '/', documentCacheId: 'markdown-webview-test',
-    config: { language: 'en', editMode: 'wysiwyg', editorTheme: 'Auto' },
+    config: { language: 'en', editMode, editorTheme: 'Auto' },
     content,
   };
   const html = readFileSync(join(base, 'index.html'), 'utf8')
     .replaceAll('{{vditorLang}}', 'en_US').replace('{{baseUrl}}', rootPath)
-    .replace('{{initialOpenPayload}}', JSON.stringify(payload));
+    .replace('{{initialOpenPayload}}', () => JSON.stringify(payload));
   await page.evaluateOnNewDocument(() => {
-    window.acquireVsCodeApi = () => ({ postMessage() {}, getState() {}, setState() {} });
+    window.acquireVsCodeApi = () => ({
+      postMessage({ type, content }) {
+        if (type === 'activeLine') window.lastSourceLine = content;
+        if (type === 'save') window.lastSavedText = content;
+      },
+      getState() {}, setState() {},
+    });
   });
   await page.setRequestInterception(true);
   page.on('request', request => {
@@ -170,4 +176,80 @@ test('Markdown dots only indicate marks toggled by the bookmark or shortcut', br
   assert.equal(await page.$('.markdown-line-mark button'), null);
   await page.keyboard.press('F9');
   await page.waitForSelector('.markdown-line-mark, .file-line-mark-dot', { hidden: true });
+});
+
+for (const mode of ['wysiwyg', 'ir']) {
+  test('Markdown ' + mode + ' numbers and status follow physical source lines', browserOptions, async t => {
+    const content = [
+      '---', 'title: Sample', 'author: Test', '---', '',
+      '# Heading', '', 'First', 'Second  ', 'Third', '',
+      '1. Main', '   - Nested', '   - More', '2. Final', '',
+      '> Quote', '> Continuation', '',
+      '| A | B |', '| :--- | ---: |', '| Row | Value |', '',
+      '~~~js', 'let a = 1;', '', 'let b = 2;', '~~~', '',
+      '## Next', '', '', 'Body', '', '---', '', '$$', 'x=1', '$$', '', 'End', '',
+    ].join('\r\n');
+    const page = await openMarkdown(t, content, mode);
+    await page.setViewport({ width: 1200, height: 1800 });
+    const root = '.vditor-' + mode + ' .vditor-reset';
+    await page.waitForSelector(root + ' .cm-content .cm-line');
+    await page.waitForFunction(() => document.querySelectorAll('.vditor-line-numbers__item').length === 22);
+    const numbers = await page.$$eval('.vditor-line-numbers__item', nodes => nodes.map(n => Number(n.textContent)));
+    assert.deepEqual(numbers, [1, 6, 8, 9, 10, 12, 13, 14, 15, 17, 18, 20, 22, 25, 26, 27, 30, 32, 33, 35, 37, 41]);
+    for (const [selector, expected] of [['td', 22], ['h2', 30], ['.cm-line', 25]]) {
+      await page.click(root + ' ' + selector);
+      await waitForSourceLine(page, expected);
+    }
+    await page.click(root + ' h1');
+    await waitForSourceLine(page, 6);
+    assert.equal(await page.evaluate(() => window.lastSavedText), undefined, 'moving the caret must not rewrite Markdown');
+    await page.evaluate(() => window.postMessage({ type: 'update', content: 'Title\n===\n\nNew\n\nLast' }, '*'));
+    await page.waitForFunction(() => document.querySelector('.vditor-line-numbers__item:last-child')?.textContent === '6');
+    await page.click(root + ' > p:last-of-type');
+    await waitForSourceLine(page, 6);
+  });
+}
+
+async function waitForSourceLine(page, expected) {
+  await page.waitForFunction(line =>
+    window.lastSourceLine === line &&
+    Number(document.querySelector('.vditor-line-numbers__item--active')?.textContent) === line,
+  {}, expected);
+}
+
+test('Markdown source numbers survive wrapping, hidden numbers and local edits', browserOptions, async t => {
+  const content = '# Title\n\n' + 'Long wrapped text '.repeat(34) + '\nNext\n\nFinal';
+  const page = await openMarkdown(t, content);
+  const root = '.vditor-wysiwyg .vditor-reset';
+  await page.waitForSelector(root + ' p');
+  await page.$eval(root, editor => {
+    editor.focus();
+    const node = editor.querySelector('p').firstChild;
+    getSelection().collapse(node, node.data.indexOf('\n') - 1);
+  });
+  await waitForSourceLine(page, 3);
+  await page.click('[data-type="line-numbers"]');
+  await page.click(root + ' > p:last-of-type');
+  await page.waitForFunction(() => window.lastSourceLine === 6);
+  await page.click('[data-type="line-numbers"]');
+  await waitForSourceLine(page, 6);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Added');
+  await page.waitForFunction(() => window.lastSavedText?.includes('Added'));
+  const line = await page.evaluate(() => window.lastSavedText.split('\n').findIndex(text => text.includes('Added')) + 1);
+  await waitForSourceLine(page, line);
+});
+
+test('Markdown updates source numbers after editing a code block and returning to prose', browserOptions, async t => {
+  const page = await openMarkdown(t, 'First\n\n~~~text\ninitial\n~~~\n\nLast');
+  await page.waitForSelector('.cm-line', { visible: true });
+  await page.click('.cm-line');
+  await waitForSourceLine(page, 4);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('second');
+  await page.click('.vditor-wysiwyg .vditor-reset > p:last-of-type');
+  await page.waitForFunction(() => window.lastSavedText?.includes('second'));
+  await waitForSourceLine(page, 8);
 });

@@ -71,6 +71,7 @@ export const processAfterRender = (vditor: IVditor, options = {
         vditor.options.undoDelay,
         getHistoryMaxWaitFactor(vditor),
     );
+    vditor.ir.pendingHistoryOptions = options;
     vditor.ir.processTimeoutId = window.setTimeout(() => {
         vditor.ir.processTimeoutId = 0;
         recordHistory(vditor, options);
@@ -81,7 +82,8 @@ export function flushPendingIRProcess(vditor: IVditor) {
     if (vditor.ir?.processTimeoutId) {
         clearTimeout(vditor.ir.processTimeoutId);
         vditor.ir.processTimeoutId = 0;
-        recordHistory(vditor);
+        // A pending initial render or external update is not a user edit.
+        recordHistory(vditor, vditor.ir.pendingHistoryOptions);
     }
 }
 
