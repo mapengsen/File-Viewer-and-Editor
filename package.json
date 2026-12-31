@@ -2,7 +2,7 @@
   "name": "vscode-visual-html-designer",
   "displayName": "File Viewer and Editor",
   "description": "Free visual file editor for HTML, PowerPoint, Markdown, Word, spreadsheets, images, and other file formats.",
-  "version": "0.3.43",
+  "version": "0.3.44",
   "publisher": "pengsen",
   "engines": {
     "vscode": "^1.85.0"
@@ -24,7 +24,15 @@
     "onLanguage:toml"
   ],
   "contributes": {
+    "configurationDefaults": {
+      "explorer.autoReveal": false
+    },
     "commands": [
+      {
+        "command": "fileEditor.toggleExplorerAutoReveal",
+        "title": "%toggleExplorerAutoReveal%",
+        "category": "File Viewer and Editor"
+      },
       {
         "command": "fileEditor.refresh",
         "title": "%refreshFile%",

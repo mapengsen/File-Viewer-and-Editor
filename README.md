@@ -8,6 +8,12 @@ Open, preview, and edit web pages, presentations, documents, spreadsheets, image
 
 Open files refresh automatically when another tool saves or replaces them. Click **Refresh File** (↻) in the upper-right corner of any File Viewer and Editor tab to refresh it manually. Markdown also reloads local images. Text editors use the current VS Code document. If refreshing would overwrite unsaved edits, save your work first.
 
+### Auto reveal in Explorer
+
+Click **Auto Reveal Off** in the lower-left status bar to make Explorer expand the active file’s folder when you open or switch tabs. Click **Auto Reveal On** to stop following tabs. You can still expand folders manually.
+
+Auto reveal defaults to off. The switch uses VS Code’s `explorer.autoReveal` user setting for all file types and projects, including after a restart. Existing settings are respected. A gear next to the switch indicates a workspace override. Hover to see the effective setting for that project.
+
 ### Notifications
 
 Popup notifications are off by default. Turn on `fileEditor.notifications` in VS Code settings for feedback about copying, saving, exporting and extracting files. Confirmation dialogs and error pages remain available. The setting only affects this extension.
