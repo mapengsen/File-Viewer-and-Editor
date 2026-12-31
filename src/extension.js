@@ -6,9 +6,10 @@ const { escapeAttribute } = require('./html');
 const { registerPowerPoint } = require('./powerpoint');
 const { registerFileIntegrations } = require('./integrations');
 const { bindShortcutSettings } = require('./shortcut-settings');
-const { bindRefresh, refreshFile, takeTextPreview, withFirstFrame } = require('./file-refresh');
+const { bindRefresh, refreshFile, activeWebviewUri, takeTextPreview, withFirstFrame } = require('./file-refresh');
 const { prepareRestoredTabs } = require('./startup');
 const { registerExplorerAutoReveal } = require('./explorer-auto-reveal');
+const { registerExplorerLocate } = require('./explorer-locate');
 const defaultHtmlZoom = 85;
 const defaultOutlineDepth = 3;
 const outlineDepths = [6, 1, 2, 3, 4];
@@ -25,6 +26,7 @@ function escapeJsonForScript(json) {
 
 async function activate(context) {
   registerExplorerAutoReveal(vscode, context);
+  registerExplorerLocate(vscode, context, activeWebviewUri);
   const preload = prepareRestoredTabs(vscode, context);
   context.subscriptions.push(vscode.commands.registerCommand('fileEditor.configureShortcuts', () =>
     vscode.commands.executeCommand('workbench.action.openSettings', '@id:fileEditor.shortcuts')));

@@ -32,6 +32,13 @@ function bindRefresh(panel, uri, reload) {
   return run;
 }
 
+function activeWebviewUri() {
+  for (const [panel, entry] of panels) {
+    if (panel.active) return entry.uri;
+  }
+  return undefined;
+}
+
 function refreshFile(resource) {
   let visible;
   for (const [panel, entry] of panels) {
@@ -135,4 +142,4 @@ async function readPreviewFile(uri) {
   return await takePreloaded(uri) ?? vscode.workspace.fs.readFile(uri);
 }
 
-module.exports = { watchFile, bindRefresh, refreshFile, readPreviewFile, takePreloaded, takeRestored, takeTextPreview, withFirstFrame };
+module.exports = { watchFile, bindRefresh, refreshFile, activeWebviewUri, readPreviewFile, takePreloaded, takeRestored, takeTextPreview, withFirstFrame };

@@ -1,4 +1,5 @@
 {
   "toggleExplorerAutoReveal": "Toggle Auto Reveal in Explorer",
+  "revealActiveFileInExplorer": "Reveal Active File in Explorer",
   "refreshFile": "Refresh File"
 }
