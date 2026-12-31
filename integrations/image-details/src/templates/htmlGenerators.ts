@@ -285,7 +285,7 @@ export function getHtmlForWebview(
             display: flex;
             overflow: auto;
             overflow-anchor: none;
-            padding: 20px;
+            padding: 6px;
             min-height: 0;
         }
         .image-wrapper.is-pannable,
@@ -380,7 +380,7 @@ export function getHtmlForWebview(
             min-width: 250px;
             max-width: 600px;
             border-left: 1px solid var(--vscode-panel-border);
-            padding: 20px;
+            padding: 10px;
             overflow-y: auto;
             background-color: var(--vscode-sideBar-background);
             position: sticky;

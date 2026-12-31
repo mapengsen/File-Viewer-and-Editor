@@ -29,6 +29,7 @@ html:has(.word-viewer--vscode-theme) #root {
      * 方式一（推荐）：zoom 同比缩放工具栏行，改 --word-toolbar-zoom 即可（如 0.875）。
      * 方式二：改 html rem 基准，取消方式一后启用 --word-editor-rem-scale（如 0.875）。
      */
+    --word-outline-width: min(210px, 42vw);
     --word-toolbar-zoom: 0.97;
     --word-editor-rem-scale: 1;
 }
@@ -41,6 +42,63 @@ html:has(.word-viewer) {
 .word-viewer [data-testid="editor-toolbar"],
 .word-viewer .docx-responsive-toolbar {
     zoom: var(--word-toolbar-zoom);
+}
+
+/* VS Code already shows the icon and file name. Keep the editor menu row. */
+.word-viewer [data-testid="title-bar"] > :first-child,
+.word-viewer [data-testid="title-bar"] > :nth-child(2) > :first-child {
+    display: none;
+}
+
+.word-viewer [data-testid="title-bar"] {
+    padding: 3px 76px 3px 34px;
+    min-height: 35px;
+}
+
+.word-viewer [data-testid="title-bar"] > :nth-child(2) {
+    padding-block: 0;
+}
+
+.word-viewer [data-testid="formatting-bar"] {
+    margin-inline: 4px;
+    padding-block: 2px;
+    min-height: 34px;
+}
+
+/* Put the outline control beside File and reserve space only for an open outline. */
+.word-viewer .docx-outline-toggle {
+    top: 3px !important;
+    left: 4px !important;
+    width: 28px;
+    height: 28px;
+    z-index: 55 !important;
+}
+
+.word-viewer .docx-editor__scroll-container {
+    scrollbar-gutter: stable !important;
+}
+
+/* Trim the canvas, leaving the document page and its margins untouched. */
+.word-viewer .paged-editor > div:has(> .paged-editor__pages) {
+    padding-block: 0 !important;
+}
+
+.word-viewer .paged-editor__pages {
+    align-self: flex-start;
+    margin-inline-end: auto;
+    padding: 8px !important;
+}
+
+.word-viewer .docx-outline-nav {
+    width: var(--word-outline-width) !important;
+    left: 0 !important;
+    padding-top: 4px !important;
+    background: var(--doc-surface, white);
+    border-right: 1px solid var(--doc-border, #ddd);
+}
+
+.word-viewer .docx-editor__scroll-container:has(~ .docx-outline-nav) {
+    margin-left: var(--word-outline-width);
 }
 
 /* 格式化条末尾：评论、编辑模式等（非 fe 分组子节点） */
@@ -64,7 +122,8 @@ html:has(.word-viewer) {
 
 .word-readonly-banner {
     flex-shrink: 0;
-    padding: 6px 16px;
+    min-height: 34px;
+    padding: 7px 76px;
     text-align: center;
     font-size: 12px;
     color: rgba(0, 0, 0, 0.65);
@@ -75,12 +134,12 @@ html:has(.word-viewer) {
 /* ── 亮暗切换按钮（样式参考 Excel）──── */
 .word-viewer .dark-mode-toggle {
     position: fixed;
-    top: 18px;
-    right: 18px;
+    top: 3px;
+    right: 6px;
     z-index: 1000;
     flex-shrink: 0;
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -90,6 +149,10 @@ html:has(.word-viewer) {
     color: #2c3e50;
     cursor: pointer;
     font-size: 13px;
+}
+
+.word-viewer button.dark-mode-toggle.word-line-mark {
+    right: 40px;
 }
 
 .word-viewer .dark-mode-toggle:hover {
@@ -104,43 +167,6 @@ html:has(.word-viewer) {
 
 .word-viewer--vscode-theme .dark-mode-toggle:hover {
     background-color: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31));
-}
-
-.word-sponsor-footer {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 32px;
-    padding: 2px 12px 4px;
-    border-top: 1px solid #e0e0e0;
-    background: #f8f9fa;
-}
-
-.word-sponsor-footer .office-sponsor-bar {
-    position: static;
-    bottom: auto;
-    right: auto;
-    left: auto;
-    z-index: auto;
-    flex-shrink: 0;
-    gap: 6px;
-    padding: 0;
-}
-
-.word-sponsor-footer .office-sponsor-bar-logo {
-    width: 22px;
-    height: 22px;
-}
-
-.word-viewer--vscode-theme .word-sponsor-footer {
-    border-top-color: var(--vscode-panel-border, var(--vscode-editorWidget-border));
-    background: var(--vscode-editorGroupHeader-tabsBackground, var(--vscode-sideBar-background, var(--vscode-editor-background)));
-}
-
-.word-viewer--vscode-theme .word-sponsor-footer .office-sponsor-bar {
-    --sponsor-bar-muted: var(--vscode-descriptionForeground);
-    --sponsor-bar-accent: var(--vscode-textLink-foreground);
 }
 
 .word-viewer--vscode-theme .word-readonly-banner {

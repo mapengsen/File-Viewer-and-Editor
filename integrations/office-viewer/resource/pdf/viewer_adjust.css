@@ -391,10 +391,17 @@ body.office-adaptive-theme #outlineView .treeItem > a {
     border-radius: 4px;
 }
 
+/* Keep normal vertical pages close to the left edge without moving spreads or slides. */
+@media screen {
+    #viewerContainer:not(.pdfPresentationMode) > .pdfViewer:not(.singlePageView, .scrollHorizontal, .scrollWrapped) > .page {
+        margin-left: 2px;
+    }
+}
+
 #thumbnailView {
-    width: calc(100% - 32px) !important;
-    padding-right: 16px !important;
-    padding-left: 16px !important;
+    width: calc(100% - 12px) !important;
+    padding-right: 6px !important;
+    padding-left: 6px !important;
     overflow-y: auto !important;
 }
 

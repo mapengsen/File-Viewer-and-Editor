@@ -192,38 +192,33 @@ export default function Word() {
                 <div className="word-readonly-banner">Read-only — edits will be saved to a new file</div>
             )}
             {documentBuffer && !loading && !error && (
-                <>
-                    <DocxEditor
-                        key={documentKey}
-                        ref={editorRef}
-                        className="word-editor"
-                        documentBuffer={documentBuffer}
-                        documentName={fileName}
-                        documentNameEditable={false}
-                        readOnly={readOnly}
-                        {...(readOnly ? { mode: "viewing" as const } : {})}
-                        commentsSidebarOpen={commentsSidebarOpen}
-                        onCommentsSidebarOpenChange={(open) => {
-                            if (open && skipCommentsAutoOpenRef.current) {
-                                skipCommentsAutoOpenRef.current = false;
-                                return;
-                            }
-                            setCommentsSidebarOpen(open);
-                        }}
-                        colorMode="light"
-                        showFileOpen={false}
-                        showHelpMenu={false}
-                        onChange={() => {
-                            if (!readOnlyRef.current) {
-                                handler.emit("change");
-                            }
-                        }}
-                        onSave={emitSave}
-                    />
-                    <footer className="word-sponsor-footer">
-
-                    </footer>
-                </>
+                <DocxEditor
+                    key={documentKey}
+                    ref={editorRef}
+                    className="word-editor"
+                    documentBuffer={documentBuffer}
+                    documentName={fileName}
+                    documentNameEditable={false}
+                    readOnly={readOnly}
+                    {...(readOnly ? { mode: "viewing" as const } : {})}
+                    commentsSidebarOpen={commentsSidebarOpen}
+                    onCommentsSidebarOpenChange={(open) => {
+                        if (open && skipCommentsAutoOpenRef.current) {
+                            skipCommentsAutoOpenRef.current = false;
+                            return;
+                        }
+                        setCommentsSidebarOpen(open);
+                    }}
+                    colorMode="light"
+                    showFileOpen={false}
+                    showHelpMenu={false}
+                    onChange={() => {
+                        if (!readOnlyRef.current) {
+                            handler.emit("change");
+                        }
+                    }}
+                    onSave={emitSave}
+                />
             )}
         </div>
     );

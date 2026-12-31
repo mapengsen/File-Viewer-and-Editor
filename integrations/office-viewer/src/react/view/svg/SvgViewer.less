@@ -18,8 +18,8 @@
     flex: 1;
     min-height: 0;
     display: flex;
-    gap: 12px;
-    padding: 12px 12px 0;
+    gap: 6px;
+    padding: 4px;
     box-sizing: border-box;
 }
 
@@ -51,8 +51,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 10px 14px;
+    gap: 6px;
+    padding: 4px 6px;
     border-bottom: 1px solid var(--vscode-editorWidget-border, #454545);
 }
 
@@ -177,8 +177,8 @@
     display: grid;
     grid-template-columns: max-content 32px 1fr;
     align-items: center;
-    gap: 10px;
-    padding: 12px 14px;
+    gap: 6px;
+    padding: 5px 8px;
     border-bottom: 1px solid var(--vscode-editorWidget-border, #454545);
 }
 
@@ -235,8 +235,8 @@
     align-items: center;
     justify-content: center;
     min-height: 0;
-    margin: 14px;
-    padding: 20px;
+    margin: 6px;
+    padding: 6px;
     border: 1px solid var(--vscode-editorWidget-border, #454545);
     border-radius: 8px;
     overflow: auto;
@@ -346,31 +346,8 @@
     flex-shrink: 0;
     display: flex;
     gap: 8px;
-    padding: 12px 14px;
+    padding: 5px 8px;
     border-top: 1px solid var(--vscode-editorWidget-border, #454545);
-}
-
-.svg-viewer__sponsor-footer {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 40px;
-    padding: 6px 16px 10px;
-    border-top: 1px solid var(--vscode-editorWidget-border, #454545);
-    background: var(--vscode-editor-background, #1e1e1e);
-
-    .office-sponsor-bar {
-        --sponsor-bar-muted: var(--vscode-descriptionForeground, rgba(204, 204, 204, 0.7));
-        --sponsor-bar-accent: var(--vscode-textLink-foreground, #3794ff);
-        position: static;
-        bottom: auto;
-        padding: 0;
-    }
-
-    .office-sponsor-bar--center {
-        margin-inline: auto;
-    }
 }
 
 .svg-viewer__loading,

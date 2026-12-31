@@ -28,14 +28,14 @@ header {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px 8px;
-  padding: 7px 10px;
+  gap: 4px 6px;
+  padding: 4px 6px;
   background: var(--tools);
   border-bottom: 1px solid var(--line);
 }
 #formatting, .tool-group, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-#formatting { gap: 5px 8px; }
-.tool-group { border-inline-end: 1px solid var(--line); padding-inline-end: 8px; }
+#formatting { gap: 4px 6px; }
+.tool-group { border-inline-end: 1px solid var(--line); padding-inline-end: 5px; }
 .actions { margin-inline-start: auto; }
 button, select, input, textarea {
   font: inherit;
@@ -120,7 +120,7 @@ main.with-inspector { grid-template-columns: clamp(100px, 17vw, 200px) minmax(0,
   pointer-events: none;
 }
 #stage { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--stage); }
-#stage-surface { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; padding: 12px; }
+#stage-surface { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; padding: 6px; }
 #slide { position: relative; overflow: hidden; color: #17202b; container-type: inline-size; box-shadow: 0 1px 7px #0004; }
 #zoom-controls {
   display: flex;

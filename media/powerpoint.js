@@ -110,7 +110,10 @@ function status(text) {
 function resize() {
   if (!slide) return;
   const actualWidth = slide.width / emuPerPixel;
-  const fitWidth = Math.min(stage.clientWidth - 24, (stage.clientHeight - 24) * slide.width / slide.height);
+  const padding = getComputedStyle(get('stage-surface'));
+  const availableWidth = stage.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
+  const availableHeight = stage.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
+  const fitWidth = Math.min(availableWidth, availableHeight * slide.width / slide.height);
   const width = manualZoom === undefined ? fitWidth : actualWidth * manualZoom / 100;
   preview.style.width = Math.max(1, width) + 'px';
   displayedZoom = manualZoom ?? Math.max(1, Math.round(width / actualWidth * 100));

@@ -46,7 +46,7 @@ body {
 }
 
 .psd-sider-header {
-    padding: 10px 12px;
+    padding: 5px 8px;
     font-size: 12px;
     font-weight: 600;
     color: var(--viewer-muted);
@@ -60,7 +60,7 @@ body {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 8px 0;
+    padding: 4px 0;
 }
 
 .psd-sider-bottom {
@@ -71,7 +71,7 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 12px 6px 0;
+    padding: 4px 8px 4px 0;
     cursor: pointer;
     transition: background-color 0.15s;
 }
@@ -88,7 +88,7 @@ body {
     width: 32px;
     height: 32px;
     flex-shrink: 0;
-    margin-left: 12px;
+    margin-left: 6px;
     background: transparent;
     border-radius: 4px;
     overflow: hidden;
@@ -105,7 +105,7 @@ body {
     width: 32px;
     height: 32px;
     flex-shrink: 0;
-    margin-left: 12px;
+    margin-left: 6px;
     border-radius: 4px;
     background: var(--viewer-placeholder);
 }

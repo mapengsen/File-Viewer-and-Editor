@@ -20,14 +20,14 @@ body {
   background: var(--surface);
   color: var(--ink);
 }
-#tools, footer, aside { padding-inline: 12px; }
+footer, aside { padding-inline: 12px; }
 .actions, .tool-group, .dialog-actions, .zoom-controls { display: flex; align-items: center; gap: 6px; }
 #filename { min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px 8px;
-  padding-block: 7px;
+  gap: 4px 6px;
+  padding: 4px 6px;
   background: #f8faff;
   border-bottom: 1px solid var(--line);
 }
@@ -35,7 +35,7 @@ body {
   gap: 3px;
   flex-wrap: wrap;
   border-inline-end: 1px solid var(--line);
-  padding-inline-end: 7px;
+  padding-inline-end: 5px;
 }
 .tool-group:last-child { border: 0; }
 #find-bar {
@@ -287,7 +287,7 @@ button:hover, select:hover, .compact-select:hover { background: #e6efff; }
 button.primary, #print { background: var(--accent); color: #fff; border-color: var(--accent); }
 button.primary:hover, #print:hover { background: #194aa8; }
 .design-workspace { flex: 1; min-height: 0; display: flex; }
-main { flex: 1; min-width: 0; padding: 10px 10px 10px 32px; display: flex; }
+main { flex: 1; min-width: 0; padding: 5px 5px 5px 27px; display: flex; }
 #canvas { position: relative; }
 iframe { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
 #paragraph-actions {

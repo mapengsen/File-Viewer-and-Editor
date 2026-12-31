@@ -114,7 +114,7 @@ const defaultSettings = {
   },
 };
 
-const toolbarHeight = 41;
+const toolbarHeight = 35; // 34px toolbar and its bottom border
 const formulaBarHeight = 36;
 const bottombarHeight = 41;
 const MIN_ZOOM_SCALE = 0.5;

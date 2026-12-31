@@ -99,7 +99,7 @@ body:has(.xmind-viewer.xmind-dark) {
 }
 
 .xmind-sider-header {
-    padding: 10px 12px;
+    padding: 5px 8px;
     font-size: 12px;
     font-weight: 600;
     color: var(--viewer-muted);
@@ -112,11 +112,11 @@ body:has(.xmind-viewer.xmind-dark) {
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 8px 0;
+    padding: 4px 0;
 }
 
 .xmind-sheet-item {
-    padding: 8px 12px;
+    padding: 5px 8px;
     font-size: 13px;
     color: var(--viewer-fg);
     cursor: pointer;
@@ -162,7 +162,7 @@ body:has(.xmind-viewer.xmind-dark) {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 8px 12px;
+    padding: 5px 8px;
     border-bottom: 1px solid var(--viewer-border);
     background: var(--viewer-toolbar-bg);
     flex-shrink: 0;
