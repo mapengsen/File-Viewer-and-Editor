@@ -95,6 +95,7 @@ export default function Word() {
         const config = getConfigs();
         if (view && config?.documentCacheId) return bindLineMarks({
             activeRoot: () => view,
+            editable: !readOnlyRef.current,
             cacheId: config.documentCacheId,
             accepts: element => !!element.closest('.layout-page'),
         });

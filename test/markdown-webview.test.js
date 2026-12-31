@@ -178,7 +178,79 @@ test('Markdown dots only indicate marks toggled by the bookmark or shortcut', br
   await page.waitForSelector('.markdown-line-mark, .file-line-mark-dot', { hidden: true });
 });
 
+async function markedLines(page, ...numbers) {
+  // Give the layout observer a chance to replace the old highlight layer.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.waitForFunction(expected => {
+    const dots = document.querySelectorAll('.vditor-line-numbers__item > .file-line-mark-dot');
+    return document.querySelectorAll('.markdown-line-mark').length === expected.length &&
+      [...dots].map(dot => dot.parentElement.textContent).join(',') === expected.join(',');
+  }, {}, numbers);
+}
+
 for (const mode of ['wysiwyg', 'ir']) {
+  test('Markdown ' + mode + ' F9 stays on the edited occurrence of repeated text', browserOptions, async t => {
+    const page = await openMarkdown(t, '前段\n\n重复\n\n重复\n\n最后', mode);
+    const root = '.vditor-' + mode + ' .vditor-reset';
+    const target = root + ' p:nth-of-type(2)';
+    await page.waitForSelector(target, { visible: true });
+    const select = whole => page.$eval(target, (p, whole) => {
+      p.closest('.vditor-reset').focus();
+      if (whole) getSelection().setBaseAndExtent(p.firstChild, 0, p.lastChild, p.lastChild.length);
+      else getSelection().collapse(p.firstChild, 1);
+    }, whole);
+    await select(false);
+    await page.keyboard.press('F9');
+    await markedLines(page, 3);
+    await page.keyboard.type('abc');
+    await markedLines(page, 3);
+    await page.keyboard.press('Backspace');
+    await markedLines(page, 3);
+    await select(true);
+    await page.keyboard.sendCharacter('整行替换');
+    await markedLines(page, 3);
+    await select(true);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(() => document.querySelectorAll('.markdown-line-mark').length === 1);
+    await page.keyboard.sendCharacter('最终内容');
+    await page.waitForFunction(() => window.lastSavedText?.includes('最终内容'));
+    await markedLines(page, 3);
+    const saved = await page.evaluate(() => window.lastSavedText);
+    assert.equal(saved.trim(), '前段\n\n最终内容\n\n重复\n\n最后');
+    await page.reload();
+    await page.waitForSelector(target, { visible: true });
+    await page.evaluate(content => window.postMessage({ type: 'update', content }, '*'), saved);
+    await page.waitForFunction(s => document.querySelector(s)?.textContent === '最终内容', {}, target);
+    await markedLines(page, 3);
+    await select(false);
+    await page.keyboard.press('F9');
+    await markedLines(page);
+    assert.equal(await page.evaluate(() => localStorage.getItem('markdown-webview-test-line-marks')), null);
+  });
+
+  test('Markdown ' + mode + ' keeps separate marks when splitting and rejoining paragraphs', browserOptions, async t => {
+    const page = await openMarkdown(t, 'one\nsecond\nthird', mode);
+    const root = '.vditor-' + mode + ' .vditor-reset';
+    await page.waitForSelector(root + ' p', { visible: true });
+    await page.$eval(root, editor => {
+      editor.focus();
+      getSelection().selectAllChildren(editor.querySelector('p'));
+    });
+    await page.click('[data-line-mark-button]');
+    await markedLines(page, 1, 2, 3);
+    await page.$eval(root + ' p', p => getSelection().collapse(p.firstChild, 3));
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('x');
+    await markedLines(page, 1, 4, 5);
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Backspace');
+    // The editor can keep "second" in a separate paragraph after joining.
+    // Check the actual saved source rather than assuming a blank-line policy.
+    await page.waitForFunction(() => window.lastSavedText?.startsWith('onex'));
+    const lines = (await page.evaluate(() => window.lastSavedText)).split('\n');
+    await markedLines(page, 1, lines.indexOf('second') + 1, lines.indexOf('third') + 1);
+  });
+
   test('Markdown ' + mode + ' numbers and status follow physical source lines', browserOptions, async t => {
     const content = [
       '---', 'title: Sample', 'author: Test', '---', '',

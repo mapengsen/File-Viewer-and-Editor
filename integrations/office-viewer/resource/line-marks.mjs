@@ -31,7 +31,7 @@ function measureBlocks(root, accepts) {
     record.length += node.length;
     byText.set(node, piece);
   }
-  for (const element of root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, td, th')) {
+  for (const element of root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, td, th, .paragraph, .layout-paragraph')) {
     if (accepts(element) && !element.textContent.trim() && !element.querySelector('p, li') && !element.closest(ignored)) recordFor(element);
   }
   const items = [...records.values()].sort((a, b) => a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
@@ -51,22 +51,85 @@ const sameRow = (left, right) => Math.abs(center(left) - center(right)) < Math.m
 const pack = (record, offset) => ({ index: record.index, hash: record.hash, offset });
 
 function locateBlock(layout, mark) {
+  const indexed = layout.items[mark.index];
+  if (indexed?.hash === mark.hash) return indexed;
   const matches = layout.byHash.get(mark.hash);
   return matches?.reduce((best, item) => Math.abs(item.index - mark.index) < Math.abs(best.index - mark.index) ? item : best);
 }
 
-function adjustedOffset(before, after, offset) {
-  let prefix = 0;
+function changedSpan(before, after, equal) {
+  let start = 0;
   let oldEnd = before.length;
   let newEnd = after.length;
-  while (prefix < oldEnd && prefix < newEnd && before[prefix] === after[prefix]) prefix++;
-  while (oldEnd > prefix && newEnd > prefix && before[oldEnd - 1] === after[newEnd - 1]) {
+  while (start < oldEnd && start < newEnd && equal(before[start], after[start])) start++;
+  while (oldEnd > start && newEnd > start && equal(before[oldEnd - 1], after[newEnd - 1])) {
     oldEnd--;
     newEnd--;
   }
-  if (offset < prefix) return offset;
+  return { start, oldEnd, newEnd };
+}
+
+function adjustedOffset({ start, oldEnd, newEnd }, offset) {
+  if (offset < start) return offset;
   if (offset >= oldEnd) return offset + newEnd - oldEnd;
   return Math.min(offset, newEnd);
+}
+
+const sameChar = (a, b) => a === b;
+const atOffset = (record, offset) => pack(record, Math.min(Math.max(0, record.length - 1), offset));
+
+// Vditor can rebuild a whole paragraph or list on each keystroke. Match the
+// unchanged edges before looking up text that might also occur elsewhere.
+function remapMarks(layout, next, marks, editable) {
+  const before = layout.items;
+  const after = next.items;
+  const { start, oldEnd, newEnd } = changedSpan(before, after, (a, b) => a.hash === b.hash);
+  const changes = new Map();
+  let moved = false;
+
+  // Enter or Backspace can split or join a paragraph containing several
+  // marked lines. Map their character positions through the edit together.
+  let reshaped;
+  if (editable && oldEnd !== newEnd && Math.min(oldEnd, newEnd) === start + 1) {
+    const text = (items, end) => items.slice(start, end).map(item => item.text).join('\n');
+    reshaped = changedSpan(text(before, oldEnd), text(after, newEnd), sameChar);
+  }
+
+  for (const mark of marks) {
+    const previous = locateBlock(layout, mark);
+    if (!previous) continue;
+    const index = previous.index;
+    let current = next.records.get(previous.element);
+    let offset = mark.offset;
+    if (reshaped && index >= start && index < oldEnd) {
+      for (let i = start; i < index; i++) offset += before[i].length + 1;
+      offset = adjustedOffset(reshaped, offset);
+      let i = start;
+      while (i + 1 < newEnd && offset > after[i].length) offset -= after[i++].length + 1;
+      current = after[i];
+    } else {
+      if (!current) {
+        if (index < start) current = after[index];
+        else if (index >= oldEnd) current = after[index + newEnd - oldEnd];
+        else {
+          // A moved paragraph can still be identified by its text inside
+          // the changed region. Only editable views can replace text in place.
+          current = locateBlock(next, mark);
+          if (editable && oldEnd === newEnd && (!current || current.index < start || current.index >= newEnd)) {
+            current = after[index];
+          }
+        }
+      }
+      if (!current || (current.hash === mark.hash && current.index === mark.index)) continue;
+      if (previous.text !== current.text) {
+        if (!changes.has(previous)) changes.set(previous, changedSpan(previous.text, current.text, sameChar));
+        offset = adjustedOffset(changes.get(previous), offset);
+      }
+    }
+    Object.assign(mark, atOffset(current, offset));
+    moved = true;
+  }
+  return moved;
 }
 
 function charRect(range, node, offset) {
@@ -140,7 +203,7 @@ function selectedRows(layout, selection, probe) {
   return rows.filter((row, index) => !index || !sameRow(row.rect, rows[index - 1].rect));
 }
 
-export function bindLineMarks({ activeRoot, cacheId, frame, observe, viewport, onMarkedRows, accepts = () => true }) {
+export function bindLineMarks({ activeRoot, cacheId, frame, observe, viewport, onMarkedRows, editable, accepts = () => true }) {
   const source = frame?.contentDocument || document;
   const getKey = () => (typeof cacheId === 'function' ? cacheId() : cacheId) + '-line-marks';
   let key;
@@ -177,17 +240,8 @@ export function bindLineMarks({ activeRoot, cacheId, frame, observe, viewport, o
     if (!active) return;
     if (layoutChanged || root !== active) {
       const next = measureBlocks(active, accepts);
-      if (layout && root === active) {
-        let moved = false;
-        for (const mark of marks) {
-          const previous = locateBlock(layout, mark);
-          const current = next.records.get(previous?.element);
-          if (!current || (current.hash === mark.hash && current.index === mark.index)) continue;
-          const offset = Math.min(Math.max(0, current.length - 1), adjustedOffset(previous.text, current.text, mark.offset));
-          Object.assign(mark, pack(current, offset));
-          moved = true;
-        }
-        if (moved) storeMarks();
+      if (layout && root === active && marks.length && remapMarks(layout, next, marks, editable ?? active.isContentEditable)) {
+        storeMarks();
       }
       root = active;
       layout = next;
@@ -322,6 +376,7 @@ if (document.body?.dataset.lineMarksFile) {
     const root = document.querySelector(rootSelector);
     if (root) bindLineMarks({
       activeRoot: () => root,
+      editable: rootSelector === '#slide',
       cacheId: () => document.body.dataset.lineMarksFile + (root.dataset.lineMarksSection || ''),
       viewport: () => document.querySelector(document.body.dataset.lineMarksViewport || rootSelector),
       accepts: element => !root.matches('#viewer') || !!element.closest('.textLayer'),
