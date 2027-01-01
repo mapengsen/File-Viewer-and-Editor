@@ -128,6 +128,60 @@ test('colored Markdown renders math and emphasis without changing prices or code
   assert.equal(await page.$eval(body + ' p code:not([data-type])', el => el.textContent.replaceAll('\u200b', '')), literal);
 });
 
+for (const mode of ['wysiwyg', 'ir']) {
+  test('Markdown renders escaped variables in bold and plain prose without rewriting the source in ' + mode, browserOptions, async t => {
+    const source = '**变量 \\*s\\*。** 后文 \\*s\\* = 0.5，\\*s\\* = 1.5。\n\n' +
+      '<span style="color:#000000">变量 &#92;&#42;x&#92;&#42;。</span>';
+    const page = await openMarkdown(t, source, mode);
+    const body = '.vditor-' + mode + ' .vditor-reset';
+    const check = async () => {
+      await page.waitForSelector(body + ' strong em', { visible: true });
+      assert.deepEqual(await page.$$eval(body + ' p em', nodes => nodes.map(el => [
+        el.textContent, getComputedStyle(el).fontStyle, !!el.closest('strong'),
+      ])), [['s', 'italic', true], ['s', 'italic', false], ['s', 'italic', false], ['x', 'italic', false]]);
+      assert.equal(await page.$(body + ' p [data-type="backslash"]'), null);
+    };
+    await check();
+    await page.$eval(body, el => {
+      el.focus();
+      getSelection().collapse(el.querySelector('strong').firstChild, 0);
+    });
+    await page.keyboard.type('A');
+    await page.waitForFunction(() => window.lastSavedText?.includes('A'));
+    const saved = await page.evaluate(() => window.lastSavedText.trim());
+    assert.equal(saved, source.replace('**', '**A'));
+    await check();
+    await page.evaluate(text => window.postMessage({ type: 'update', content: text + '\n\nReloaded' }, '*'), saved);
+    await page.waitForFunction(selector => document.querySelector(selector).textContent.includes('Reloaded'), {}, body);
+    await check();
+  });
+}
+
+test('Markdown keeps escaped stars literal in examples, products, paths and code', browserOptions, async t => {
+  const source = 'a\\*b\\*c, 2\\*3\\*4, \\*word\\*, \\*\\*x\\*\\*, C:\\*s\\*.txt, ' +
+    '`\\*s\\*` and $\\*s\\*$\n\n~~~text\n\\*s\\*\n~~~\n\n*normal*';
+  const page = await openMarkdown(t, source);
+  const body = '.vditor-wysiwyg .vditor-reset';
+  await page.waitForSelector(body + ' em');
+  assert.deepEqual(await page.$$eval(body + ' em', nodes => nodes.map(el => el.textContent)), ['normal']);
+  assert.match(await page.$eval(body + ' p', el => el.innerText), /a\*b\*c, 2\*3\*4, \*word\*, \*\*x\*\*, C:\*s\*\.txt/);
+});
+
+test('Markdown default paste renders escaped variables and keeps the enclosing bold sentence', browserOptions, async t => {
+  const page = await openMarkdown(t, 'Original');
+  const body = '.vditor-wysiwyg .vditor-reset';
+  await page.waitForSelector(body + ' p', { visible: true });
+  await page.$eval(body, el => {
+    el.focus();
+    getSelection().collapse(el.querySelector('p').firstChild, 0);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '**Test \\*s\\*.** Next \\*s\\* = 0.5.');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await page.waitForSelector(body + ' strong em', { visible: true });
+  assert.deepEqual(await page.$$eval(body + ' p em', nodes => nodes.map(el => el.textContent)), ['s', 's']);
+});
+
 test('Markdown ignores legacy typewriter mode and preserves other typography settings', browserOptions, async t => {
   const page = await openMarkdown(t, 'First paragraph.\n\nSecond paragraph.');
   await page.waitForSelector('.vditor-wysiwyg .vditor-reset p');

@@ -1,3 +1,4 @@
+import {escapedVariable, renderEscapedVariables, restoreEscapedVariables} from "./escapedVariables";
 import {recordHistoryChange, recordHistoryPosition} from "../util/instantHistory";
 import {getSelectionRangeInEditor} from "../util/selection";
 
@@ -89,13 +90,14 @@ type Convert = (value: string) => string;
 // build its own formula nodes, including the hidden TeX source used for editing.
 function renderColoredText(span: HTMLElement, text: string, render: Convert) {
     span.textContent = text;
-    if (!/\$[^\n$]+\$|\*\*.+\*\*/.test(text)) return;
+    if (!/\$[^\n$]+\$|\*[^*\n]+\*/.test(text)) return;
 
     // Keep leading list markers and surrounding whitespace inside one paragraph.
     const fragment = editorTemplate(render("(" + text + ")")).content;
+    if (text.includes("\\*")) renderEscapedVariables(fragment);
     const p = fragment.firstElementChild;
     if (fragment.childElementCount !== 1 || p?.tagName !== "P" ||
-        !p.querySelector("code[data-type='math-inline'], .language-math, strong")) return;
+        !p.querySelector("code[data-type='math-inline'], .language-math, strong, em")) return;
     // Never turn escaped HTML, links or images into active content.
     if (p.querySelector(":not(span, strong, em, s, mark, code[data-type='math-inline']), [data-type='html-inline']")) return;
     const first = p.firstChild;
@@ -123,7 +125,10 @@ let serial = 0;
 // Lute treats raw span tags as read-only HTML. Carry the supported colors across its conversions as text,
 // then restore editable spans in the canvas and standard inline HTML in the Markdown file.
 function withColorTokens(value: string, input: "markdown" | "editor", output: "markdown" | "editor" | "html", convert: Convert, render: Convert): string {
-    if (input === "editor" && !value.includes(colorAttribute)) return convert(value);
+    const hasVariables = value.includes(escapedVariable);
+    const hasColors = value.includes(colorAttribute);
+    if (input === "editor" && !hasColors && !hasVariables && !value.includes("\\*") &&
+        !value.includes('data-type="backslash"')) return convert(value);
     let prefix: string;
     do { prefix = "VditorInlineColorToken" + (++serial) + "N"; } while (value.includes(prefix));
     const tokens = new Map<string, { source: string; style: string; text: string }>();
@@ -138,28 +143,34 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
             const normalized = colors && styleText(colors);
             return normalized ? protect(source, normalized, editorTemplate(encoded).content.textContent || "") : source;
         });
-    } else {
+    } else if (hasColors || hasVariables) {
         const template = editorTemplate(value);
-        restoreColoredMathSource(template.content);
-        for (const node of textNodes(template.content)) {
-            const style = styleText(colorsFor(node));
-            if (style && node.data.trim() && !node.parentElement?.closest(editorMarkers)) {
-                const plain = node.data.replace(/\u200b/g, "");
-                node.data = protect(colorMarkdown(style, plain), style, plain);
+        if (hasVariables) restoreEscapedVariables(template.content, output === "html");
+        if (hasColors) {
+            restoreColoredMathSource(template.content);
+            for (const node of textNodes(template.content)) {
+                const style = styleText(colorsFor(node));
+                if (style && node.data.trim() && !node.parentElement?.closest(editorMarkers)) {
+                    const plain = node.data.replace(/\u200b/g, "");
+                    node.data = protect(colorMarkdown(style, plain), style, plain);
+                }
             }
-        }
-        for (const span of template.content.querySelectorAll(colorSelector)) {
-            span.replaceWith(...span.childNodes);
+            for (const span of template.content.querySelectorAll(colorSelector)) {
+                span.replaceWith(...span.childNodes);
+            }
         }
         value = template.innerHTML;
     }
     const result = convert(value);
-    if (!tokens.size) return result;
+    const hasEscapes = output === "editor" && result.includes('data-type="backslash"');
+    if (!tokens.size && !hasEscapes) return result;
     const pattern = new RegExp(prefix + "\\d+End", "g");
     const sourceFor = (token: string) => tokens.get(token)?.source ?? token;
     if (output === "markdown") return result.replace(pattern, sourceFor);
     // Restore literals too, such as colored markup shown as an example in a code block.
     const template = editorTemplate(result);
+    if (hasEscapes) renderEscapedVariables(template.content);
+    if (!tokens.size) return template.innerHTML;
     for (const node of textNodes(template.content)) {
         if (!node.data.includes(prefix)) continue;
         if (node.parentElement?.closest(literalContext)) {

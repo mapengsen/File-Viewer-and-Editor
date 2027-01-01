@@ -1,4 +1,5 @@
 import { Constants } from "../constants";
+import { hasEscapedVariable } from "../markdown/escapedVariables";
 import { paintPastedText } from "../markdown/inlineColors";
 import { PasteFormatMode } from "./globalLocalStorageSettings";
 import { hasClosestBlock } from "./hasClosest";
@@ -43,7 +44,11 @@ export const resolveEffectivePasteFormat = (
     if (mode === "plainText") {
         return "plainText";
     }
-    // Moderate: keep table formatting (and standalone images), strip text formatting.
+    // Parse plain Markdown containing escaped variables just as when opening the file.
+    // Do not reinterpret HTML or override an explicit plain-text preference.
+    if (!rawHtml.trim() && !textPlain.includes("<") && hasEscapedVariable(textPlain)) {
+        return "withFormat";
+    }
     if (hasTableInClipboard(rawHtml, textPlain)) {
         return "withFormat";
     }
