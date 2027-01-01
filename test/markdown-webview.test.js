@@ -41,6 +41,7 @@ async function openMarkdown(t, content, editMode = 'wysiwyg') {
       postMessage({ type, content }) {
         if (type === 'activeLine') window.lastSourceLine = content;
         if (type === 'save') window.lastSavedText = content;
+        if (type === 'openLink') (window.openedLinks ??= []).push(content);
       },
       getState() {}, setState() {},
     });
@@ -180,6 +181,88 @@ test('Markdown default paste renders escaped variables and keeps the enclosing b
   });
   await page.waitForSelector(body + ' strong em', { visible: true });
   assert.deepEqual(await page.$$eval(body + ' p em', nodes => nodes.map(el => el.textContent)), ['s', 's']);
+});
+
+for (const mode of ['wysiwyg', 'ir']) {
+  test('Markdown web links open on one click and round-trip inside colored text in ' + mode, browserOptions, async t => {
+    const first = 'https://example.com/group/a_b';
+    const second = 'https://example.org/read?q=1&n=2#section';
+    const colored = '<span style="color:#000000">资料 &#91;REF: A&#93;（&#91;https://example.com/group/a&#95;b&#93;(https://example.com/group/a&#95;b)）、&#91;说明&#93;(https://example.org/info)。</span>';
+    const source = [colored, '另见（' + second + '）。', '[Native](https://example.com/native)',
+      '\\[' + first + '\\](' + first + ')', 'Editable'].join('\n\n');
+    const page = await openMarkdown(t, source, mode);
+    const body = '.vditor-' + mode + ' .vditor-reset';
+    const selector = body + ' p a[href], ' + body + ' p .vditor-ir__link';
+    await page.waitForSelector(body + ' [data-file-editor-color] a', { visible: true });
+    const expected = [first, 'https://example.org/info', second, 'https://example.com/native', first];
+    assert.equal(await page.$eval(body + ' [data-file-editor-color]', el => el.innerText), '资料 [REF: A]（' + first + '）、说明。');
+    const links = await page.$$(selector);
+    assert.equal(links.length, expected.length);
+    for (const link of links) {
+      assert.ok(await link.evaluate(el => {
+        const style = getComputedStyle(el);
+        return style.cursor === 'pointer' && style.textDecorationLine.includes('underline') &&
+          style.color !== getComputedStyle(el.closest('p')).color;
+      }));
+      await link.click();
+    }
+    assert.deepEqual(await page.evaluate(() => window.openedLinks), expected);
+    await page.$eval(body, el => {
+      el.focus();
+      getSelection().collapse(el.querySelector('p:last-of-type').firstChild, 0);
+    });
+    await page.keyboard.type('New ');
+    await page.waitForFunction(() => window.lastSavedText?.includes('New Editable'));
+    const saved = await page.evaluate(() => window.lastSavedText.trim());
+    assert.equal(saved, source.replace('Editable', 'New Editable'));
+    await page.evaluate(text => window.postMessage({ type: 'update', content: text + '\n\nReloaded' }, '*'), saved);
+    await page.waitForFunction(selector => document.querySelector(selector).textContent.includes('Reloaded'), {}, body);
+    assert.equal((await page.$$(selector)).length, expected.length);
+    await page.$eval(body, el => {
+      el.focus();
+      getSelection().collapse(el.querySelectorAll('[data-file-editor-color] a')[1].firstChild, 1);
+    });
+    await page.keyboard.type('AB');
+    await page.waitForFunction(() => window.lastSavedText?.includes('说AB明'));
+    assert.ok(await page.evaluate(() => window.lastSavedText.includes('&#91;说AB明&#93;(https://example.org/info)')));
+    assert.equal((await page.$$(selector)).length, expected.length);
+  });
+}
+
+test('Markdown default paste recognizes web links without capturing surrounding punctuation', browserOptions, async t => {
+  const page = await openMarkdown(t, 'Original');
+  const body = '.vditor-wysiwyg .vditor-reset';
+  await page.waitForSelector(body + ' p', { visible: true });
+  await page.$eval(body, el => {
+    el.focus();
+    getSelection().collapse(el.querySelector('p').firstChild, 0);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '参见（[A](https://example.org/a_b)）、https://example.org/b(c)。');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await page.waitForSelector(body + ' a', { visible: true });
+  assert.deepEqual(await page.$$eval(body + ' a', links => links.map(a => a.href)),
+    ['https://example.org/a_b', 'https://example.org/b(c)']);
+});
+
+test('Markdown links preserve code samples and do not navigate while selecting text', browserOptions, async t => {
+  const page = await openMarkdown(t, [
+    '[Select this label](https://example.org/start)',
+    '`https://example.org/code`', '~~~text\nhttps://example.org/fence\n~~~',
+    '<span style="color:#000000">&#91;bad&#93;(javascript:alert(1))</span>',
+  ].join('\n\n'));
+  const selector = '.vditor-wysiwyg .vditor-reset a[href]';
+  await page.waitForSelector(selector);
+  assert.equal((await page.$$(selector)).length, 1);
+  await page.$eval(selector, a => {
+    const text = a.firstChild;
+    getSelection().setBaseAndExtent(text, 0, text, 6);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    getSelection().collapse(text, 0);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }));
+    a.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
+  });
+  assert.deepEqual(await page.evaluate(() => window.openedLinks ?? []), []);
 });
 
 test('Markdown ignores legacy typewriter mode and preserves other typography settings', browserOptions, async t => {

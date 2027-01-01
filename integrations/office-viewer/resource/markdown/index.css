@@ -21,6 +21,21 @@ html {
     --toolbar-background-color: #F8FAFF;
 }
 
+#vditor .vditor-reset :is(a[href], .vditor-ir__link) {
+    color: var(--vscode-textLink-foreground, var(--link-color, #0969da));
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.13em;
+}
+
+#vditor .vditor-reset :is(a[href], .vditor-ir__link):hover {
+    color: var(--vscode-textLink-activeForeground, var(--link-color, #0550ae));
+}
+
+#vditor .vditor-reset :is(a[href], .vditor-ir__link) [data-file-editor-color] {
+    color: inherit !important;
+}
+
 #vditor > .vditor-toolbar > .vditor-toolbar__item > .vditor-tooltipped {
     --toolbar-icon-color: #374151;
     --toolbar-icon-hover-color: #17202c;

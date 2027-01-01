@@ -468,7 +468,8 @@ class WYSIWYG {
                 genLinkRefPopover(vditor, linkRefElement as HTMLElement);
             } else {
                 const aElement = hasClosestByMatchTag(event.target, "A");
-                if (aElement) {
+                // Leave web-link clicks to navigation. Alt+click or Alt+Enter still edits the target.
+                if (aElement && (event.altKey || !/^https?:\/\//i.test(aElement.getAttribute("href") || ""))) {
                     genAPopover(vditor, aElement as HTMLElement);
                 }
             }

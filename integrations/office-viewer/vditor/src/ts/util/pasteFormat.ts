@@ -1,5 +1,6 @@
 import { Constants } from "../constants";
 import { hasEscapedVariable } from "../markdown/escapedVariables";
+import { hasWebURL } from "../markdown/webLinks";
 import { paintPastedText } from "../markdown/inlineColors";
 import { PasteFormatMode } from "./globalLocalStorageSettings";
 import { hasClosestBlock } from "./hasClosest";
@@ -44,9 +45,9 @@ export const resolveEffectivePasteFormat = (
     if (mode === "plainText") {
         return "plainText";
     }
-    // Parse plain Markdown containing escaped variables just as when opening the file.
+    // Parse web links and escaped variables in plain Markdown as on file open.
     // Do not reinterpret HTML or override an explicit plain-text preference.
-    if (!rawHtml.trim() && !textPlain.includes("<") && hasEscapedVariable(textPlain)) {
+    if (!rawHtml.trim() && !textPlain.includes("<") && (hasWebURL(textPlain) || hasEscapedVariable(textPlain))) {
         return "withFormat";
     }
     if (hasTableInClipboard(rawHtml, textPlain)) {

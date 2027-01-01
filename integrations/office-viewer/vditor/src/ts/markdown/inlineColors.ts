@@ -1,4 +1,5 @@
 import {escapedVariable, renderEscapedVariables, restoreEscapedVariables} from "./escapedVariables";
+import {hasWebURL, joinEscapedLinks, linkifyTextNode, renderWebText, restoreWebLinks, webLinkAttribute} from "./webLinks";
 import {recordHistoryChange, recordHistoryPosition} from "../util/instantHistory";
 import {getSelectionRangeInEditor} from "../util/selection";
 
@@ -127,10 +128,12 @@ let serial = 0;
 function withColorTokens(value: string, input: "markdown" | "editor", output: "markdown" | "editor" | "html", convert: Convert, render: Convert): string {
     const hasVariables = value.includes(escapedVariable);
     const hasColors = value.includes(colorAttribute);
-    if (input === "editor" && !hasColors && !hasVariables && !value.includes("\\*") &&
+    const hasLinks = value.includes(webLinkAttribute);
+    if (input === "editor" && !hasColors && !hasVariables && !hasLinks && !hasWebURL(value) && !value.includes("\\*") &&
         !value.includes('data-type="backslash"')) return convert(value);
     let prefix: string;
     do { prefix = "VditorInlineColorToken" + (++serial) + "N"; } while (value.includes(prefix));
+    let linkCaret: string | undefined;
     const tokens = new Map<string, { source: string; style: string; text: string }>();
     const protect = (source: string, style: string, text: string) => {
         const token = prefix + tokens.size + "End";
@@ -143,8 +146,17 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
             const normalized = colors && styleText(colors);
             return normalized ? protect(source, normalized, editorTemplate(encoded).content.textContent || "") : source;
         });
-    } else if (hasColors || hasVariables) {
+    } else if (hasColors || hasVariables || hasLinks) {
         const template = editorTemplate(value);
+        // A real WBR would split a colored link into two independent Markdown runs.
+        if (hasLinks && output === "editor") {
+            const caret = template.content.querySelector("a[" + webLinkAttribute + "] wbr");
+            if (caret) {
+                linkCaret = prefix + "LinkCaret";
+                caret.replaceWith(linkCaret);
+            }
+        }
+        if (hasLinks) restoreWebLinks(template.content);
         if (hasVariables) restoreEscapedVariables(template.content, output === "html");
         if (hasColors) {
             restoreColoredMathSource(template.content);
@@ -163,14 +175,19 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
     }
     const result = convert(value);
     const hasEscapes = output === "editor" && result.includes('data-type="backslash"');
-    if (!tokens.size && !hasEscapes) return result;
+    const hasURLs = output !== "markdown" && hasWebURL(result);
+    if (!tokens.size && !hasEscapes && !hasURLs && !linkCaret) return result;
     const pattern = new RegExp(prefix + "\\d+End", "g");
     const sourceFor = (token: string) => tokens.get(token)?.source ?? token;
     if (output === "markdown") return result.replace(pattern, sourceFor);
     // Restore literals too, such as colored markup shown as an example in a code block.
     const template = editorTemplate(result);
     if (hasEscapes) renderEscapedVariables(template.content);
-    if (!tokens.size) return template.innerHTML;
+    if (hasURLs) {
+        if (hasEscapes) joinEscapedLinks(template.content);
+        for (const node of textNodes(template.content)) linkifyTextNode(node);
+    }
+    if (!tokens.size && !linkCaret) return template.innerHTML;
     for (const node of textNodes(template.content)) {
         if (!node.data.includes(prefix)) continue;
         if (node.parentElement?.closest(literalContext)) {
@@ -185,7 +202,16 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
             fragment.append(node.data.slice(end, match.index));
             const span = colorElement(token.style);
             if (output === "html") span.removeAttribute(colorAttribute);
-            renderColoredText(span, token.text, render);
+            const links = hasWebURL(token.text) && !node.parentElement?.closest("a, [data-type='a']") &&
+                renderWebText(token.text, part => {
+                    const partSpan = document.createElement("span");
+                    renderColoredText(partSpan, part, render);
+                    const content = document.createDocumentFragment();
+                    content.append(...partSpan.childNodes);
+                    return content;
+                });
+            if (links) span.append(links);
+            else renderColoredText(span, token.text, render);
             fragment.append(span);
             end = match.index + match[0].length;
         }
@@ -195,6 +221,16 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
     for (const element of template.content.querySelectorAll("*")) {
         for (const attr of element.attributes) {
             if (attr.value.includes(prefix)) attr.value = attr.value.replace(pattern, sourceFor);
+            if (linkCaret && attr.value.includes(linkCaret)) attr.value = attr.value.replace(linkCaret, "");
+        }
+    }
+    if (linkCaret) {
+        for (const node of textNodes(template.content)) {
+            const index = node.data.indexOf(linkCaret);
+            if (index === -1) continue;
+            node.deleteData(index, linkCaret.length);
+            node.splitText(index).before(document.createElement("wbr"));
+            break;
         }
     }
     return template.innerHTML;
