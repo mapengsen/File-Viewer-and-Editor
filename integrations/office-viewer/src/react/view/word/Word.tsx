@@ -90,6 +90,10 @@ export default function Word() {
         };
     }, [documentBuffer]);
     const [documentKey, setDocumentKey] = useState("");
+    // The editor collects headings when showOutline turns on. Its initial
+    // render happens before the parsed document has an editor view.
+    const [viewReady, setViewReady] = useState(false);
+    const handleViewReady = useCallback(() => setViewReady(true), []);
     useScrollPosition('.docx-editor__scroll-container:has(.layout-page)', !loading && documentBuffer);
     useScrollPosition('.docx-outline-nav', !loading && documentBuffer, 'outline');
     useEffect(() => {
@@ -140,6 +144,7 @@ export default function Word() {
         setLoading(true);
         setError(null);
         setDocumentBuffer(undefined);
+        setViewReady(false);
 
         try {
             const fileReadOnly = payload.readOnly === true;
@@ -213,7 +218,8 @@ export default function Word() {
                         setCommentsSidebarOpen(open);
                     }}
                     colorMode="light"
-                    showOutline
+                    onEditorViewReady={handleViewReady}
+                    showOutline={viewReady}
                     showFileOpen={false}
                     showHelpMenu={false}
                     onChange={() => {

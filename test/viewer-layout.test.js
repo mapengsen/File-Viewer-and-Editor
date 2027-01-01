@@ -50,8 +50,8 @@ const options = {
   timeout: 30000,
 };
 
-test('DOCX opens the outline by default and releases the gutter when closed', options, async t => {
-  const docx = zipSync({
+test('DOCX opens with populated headings and releases the gutter when the outline is closed', options, async t => {
+  const makeDocx = heading => zipSync({
     '[Content_Types].xml': strToU8(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
       <Default Extension="xml" ContentType="application/xml"/>
@@ -62,17 +62,23 @@ test('DOCX opens the outline by default and releases the gutter when closed', op
     </Relationships>`),
     'word/document.xml': strToU8(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
       <w:body><w:p><w:r><w:t>Working notes</w:t></w:r></w:p>
-      ${'<w:p><w:r><w:t>More notes</w:t></w:r></w:p>'.repeat(150)}
+      <w:p><w:pPr><w:pStyle w:val="Heading1"/><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>Introduction</w:t></w:r></w:p>
+      ${'<w:p><w:r><w:t>More notes</w:t></w:r></w:p>'.repeat(75)}
+      <w:p><w:pPr><w:pStyle w:val="Heading2"/><w:outlineLvl w:val="1"/></w:pPr><w:r><w:t>${heading}</w:t></w:r></w:p>
+      ${'<w:p><w:r><w:t>More notes</w:t></w:r></w:p>'.repeat(75)}
       <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:left="1440" w:right="1440" w:top="1440" w:bottom="1440"/></w:sectPr>
       </w:body></w:document>`),
   });
-  const page = await openViewer(t, 'word', { buffer: [...docx], fileName: 'notes.docx', readOnly: false });
+  const page = await openViewer(t, 'word', { buffer: [...makeDocx('Methods')], fileName: 'notes.docx', readOnly: false });
   await page.waitForSelector('.layout-page', { visible: true });
   const menu = await page.$eval('[data-testid="title-bar"]', el => el.innerText);
   assert.doesNotMatch(menu, /notes/);
   assert.match(menu, /File\s*Format\s*Insert/);
   const box = async selector => (await page.waitForSelector(selector, { visible: true })).boundingBox();
   const initialOutline = await box('.docx-outline-nav');
+  const headings = () => page.$$eval('.docx-outline-heading-btn', buttons => buttons.map(b => b.textContent));
+  const expected = ['Introduction', 'Methods'];
+  assert.deepEqual(await headings(), expected, 'on first open');
   const paper = await box('.layout-page');
   assert.ok(paper.x >= initialOutline.width && paper.x - initialOutline.width <= 10);
   assert.ok(paper.y - (await box('.docx-editor__scroll-container')).y <= 10);
@@ -95,6 +101,7 @@ test('DOCX opens the outline by default and releases the gutter when closed', op
   await clickButton('.docx-outline-nav button');
   await clickButton('.docx-outline-toggle');
   const outline = await box('.docx-outline-nav');
+  assert.deepEqual(await headings(), expected, 'after toggling the outline');
   assert.ok((await box('.layout-page')).x >= outline.x + outline.width);
   await clickButton('.docx-outline-nav button');
   await page.waitForSelector('.docx-outline-nav', { hidden: true });
@@ -106,6 +113,16 @@ test('DOCX opens the outline by default and releases the gutter when closed', op
   await page.setViewport({ width: 1190, height: 660 });
   await checkReopen(page, '.docx-editor__scroll-container', 1310);
   await page.waitForSelector('.docx-outline-nav', { visible: true });
+  assert.deepEqual(await headings(), expected, 'after reopening at a saved reading position');
+
+  // An external refresh replaces the editor in the same webview.
+  await page.evaluate(buffer => {
+    const content = { buffer, fileName: 'notes.docx', readOnly: true };
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'open', content } }));
+  }, [...makeDocx('Results')]);
+  await page.waitForSelector('.word-readonly-banner', { visible: true });
+  await page.waitForSelector('.docx-outline-nav', { visible: true });
+  assert.deepEqual(await headings(), ['Introduction', 'Results'], 'after a read-only refresh');
 });
 
 async function checkReopen(page, selector, top) {
