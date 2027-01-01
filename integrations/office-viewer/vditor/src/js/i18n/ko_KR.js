@@ -137,7 +137,6 @@ window.VditorI18n = {
   'imageMaxWidth': '최대 너비',
   'imageMaxHeight': '최대 높이',
     'pageWidth': '페이지 너비',
-    'typewriterMode': '타자기 모드',
     'pasteFormat': '붙여넣기 서식',
     'pasteFormatWithFormat': '원래 서식 유지',
     'pasteFormatPlainText': '서식 없이 붙여넣기',

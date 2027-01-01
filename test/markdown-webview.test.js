@@ -54,6 +54,101 @@ async function openMarkdown(t, content, editMode = 'wysiwyg') {
   return page;
 }
 
+for (const mode of ['wysiwyg', 'ir']) {
+  test('colored Markdown preserves inline formulas and bold text when edited and reopened in ' + mode, browserOptions, async t => {
+    const title = '**<span style="color:#000000">Example</span>**';
+    const colored = '<span style="color:#000000">变量 $x$，序列 $x\'&#95;1,&#92;dots,x\'&#95;{32}$，差值 $&#124;&#92;Delta&#124;$。</span>';
+    const content = [title + ' ' + colored, 'Editable'].join('\n\n');
+    const page = await openMarkdown(t, content, mode);
+    const body = '.vditor-' + mode + ' .vditor-reset';
+    const math = body + ' [data-file-editor-color] .language-math';
+    const check = async () => {
+      await page.waitForSelector(math + ' .katex', { visible: true });
+      assert.deepEqual(await page.$$eval(math, nodes => nodes.map(n => n.dataset.math)), [
+        'x', "x'_1,\\dots,x'_{32}", '|\\Delta|',
+      ]);
+      assert.equal(await page.$eval(body + ' strong [data-file-editor-color]', el => el.textContent), 'Example');
+    };
+    await check();
+    await page.$eval(body, el => {
+      el.focus();
+      getSelection().collapse(el.querySelector('p:last-of-type').firstChild, 0);
+    });
+    await page.keyboard.type('New ');
+    await page.waitForFunction(() => window.lastSavedText?.includes('New Editable'));
+    const saved = await page.evaluate(() => window.lastSavedText);
+    assert.equal(saved.trim(), content.replace('Editable', 'New Editable'));
+    await page.evaluate(content => window.postMessage({ type: 'update', content: content + '\nReloaded' }, '*'), saved);
+    await page.waitForFunction(selector => document.querySelector(selector).textContent.includes('Reloaded'), {}, body);
+    await check();
+    // Replacing the paragraph during input must render the formulas on either side of the caret.
+    await page.$eval(body, editor => {
+      const span = editor.querySelector('.language-math').closest('[data-file-editor-color]');
+      const prose = [...span.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.data.includes('序列'));
+      editor.focus();
+      getSelection().collapse(prose, prose.data.indexOf('序列'));
+    });
+    await page.keyboard.type('A');
+    await page.waitForFunction(() => window.lastSavedText?.includes('Reloaded') && window.lastSavedText.includes('A'));
+    await check();
+  });
+}
+
+test('editing only a colored Markdown formula saves its TeX and refreshes the preview on exit', browserOptions, async t => {
+  const colored = '<span style="color:#ff0000;background-color:#ffeeaa">变量 $m&#95;d$。</span>';
+  const content = [colored, 'Next'].join('\n\n');
+  const page = await openMarkdown(t, content);
+  const math = '.vditor-wysiwyg [data-file-editor-color] .language-math';
+  await page.waitForSelector(math + ' .katex');
+  await page.click(math + ' .katex');
+  await page.waitForSelector('.vditor-math-inline .cm-content', { visible: true });
+  await page.keyboard.press('End');
+  await page.keyboard.type('+1');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(selector => document.querySelector(selector)?.dataset.math === 'm_d+1', {}, math);
+  await page.waitForFunction(() => window.lastSavedText?.includes('+1'));
+  assert.equal((await page.evaluate(() => window.lastSavedText)).trim(), content.replace('m&#95;d', 'm&#95;d+1'));
+});
+
+test('colored Markdown renders math and emphasis without changing prices or code examples', browserOptions, async t => {
+  const literal = '<span style="color:#000000">$x$</span>';
+  const page = await openMarkdown(t, [
+    '<span style="color:#000000">&#42;&#42;Vector&#42;&#42; $&#92;mathbf{m}&#92;in&#91;0,1&#93;^{512}$，$&#92;odot$</span>',
+    '<span style="color:#ff0000">Prices $5 and $10</span>',
+    '`' + literal + '`',
+    '$$\n\\pi=x\n$$',
+  ].join('\n\n'));
+  const body = '.vditor-wysiwyg .vditor-reset';
+  await page.waitForFunction(selector => document.querySelectorAll(selector + ' .katex').length === 3, {}, body);
+  assert.equal(await page.$eval(body + ' strong', el => el.textContent), 'Vector');
+  assert.deepEqual(await page.$$eval(body + ' p .language-math', nodes => nodes.map(n => n.dataset.math)), [
+    '\\mathbf{m}\\in[0,1]^{512}', '\\odot',
+  ]);
+  assert.ok(await page.$eval(body, el => el.innerText.includes('Prices $5 and $10')));
+  assert.equal(await page.$eval(body + ' p code:not([data-type])', el => el.textContent.replaceAll('\u200b', '')), literal);
+});
+
+test('Markdown ignores legacy typewriter mode and preserves other typography settings', browserOptions, async t => {
+  const page = await openMarkdown(t, 'First paragraph.\n\nSecond paragraph.');
+  await page.waitForSelector('.vditor-wysiwyg .vditor-reset p');
+  await page.evaluate(() => localStorage.setItem('vditor-global-settings', JSON.stringify({
+    typewriterMode: true, editorLineHeight: 1.9, pasteFormat: 'plainText',
+  })));
+  await page.reload();
+  await page.waitForSelector('.vditor-wysiwyg .vditor-reset p', { visible: true });
+  await page.click('.vditor-toolbar [data-type="settings"]');
+  await page.waitForSelector('[data-lh-value]', { visible: true });
+
+  assert.equal(await page.$('.vditor--typewriter, [data-toggle-key="typewriterMode"]'), null);
+  assert.equal(await page.$eval('[data-lh-value]', input => input.value), '1.9');
+  assert.ok(await page.$('[data-lh-key] + div [data-dropdown-key="pasteFormat"]'));
+  await page.click('[data-lh-step="0.1"]');
+  const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('vditor-global-settings')));
+  assert.equal(settings.typewriterMode, undefined);
+  assert.equal(settings.editorLineHeight, 2);
+  assert.equal(settings.pasteFormat, 'plainText');
+});
+
 test('Markdown find lets users scroll and select text after a code block match', browserOptions, async t => {
   const content = ['~~~js', 'let needle = 1;', '~~~', '', 'Selectable paragraph.\n\n'.repeat(90), 'needle'];
   const page = await openMarkdown(t, content.join('\n'));

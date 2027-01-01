@@ -183,6 +183,7 @@ export const input = (vditor: IVditor, range: Range, ignoreSpace = false, event?
     html = vditor.lute.SpinVditorIRDOM(html);
     log("SpinVditorIRDOM", html, "result", vditor.options.debugger);
 
+    let remountScope = vditor.ir.element;
     preserveEditorScroll(vditor, () => {
         if (isIRElement) {
             blockElement.innerHTML = html;
@@ -235,17 +236,14 @@ export const input = (vditor: IVditor, range: Range, ignoreSpace = false, event?
             vditor.ir.element.insertAdjacentElement("beforeend", allFootnoteElement[0]);
         }
 
+        // outerHTML detached the original block. Locate its replacement before
+        // restoring the selection removes the temporary caret marker.
+        if (!isIRElement) {
+            remountScope = hasClosestBlock(vditor.ir.element.querySelector("wbr")) || vditor.ir.element;
+        }
         setRangeByWbr(vditor.ir.element, range);
         expandMarker(getEditorRange(vditor), vditor.ir.element);
     });
-
-    let remountScope = spinScope;
-    if (!isIRElement) {
-        const wbrElement = vditor.ir.element.querySelector("wbr");
-        if (wbrElement) {
-            remountScope = hasClosestBlock(wbrElement) || vditor.ir.element;
-        }
-    }
 
     renderCodeBlocksInScope(vditor, remountScope);
     const activeRange = getEditorRange(vditor);
@@ -254,11 +252,8 @@ export const input = (vditor: IVditor, range: Range, ignoreSpace = false, event?
     }
     focusEmptyMathBlockAfterSpin(vditor, vditor.ir.element, activeRange, spinBeforeHtml);
 
-    vditor.ir.element.querySelectorAll(".vditor-ir__preview[data-render='2']").forEach((item: HTMLElement) => {
+    remountScope.querySelectorAll(".vditor-ir__preview[data-render='2']").forEach((item: HTMLElement) => {
         if (isCmCodeBlock(item.parentElement as HTMLElement)) {
-            return;
-        }
-        if (!remountScope.contains(item)) {
             return;
         }
         processCodeRender(item, vditor);

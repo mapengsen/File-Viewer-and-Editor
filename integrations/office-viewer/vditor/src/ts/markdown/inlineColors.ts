@@ -83,11 +83,46 @@ function colorMarkdown(style: string, text: string): string {
     return '<span style="' + style + '">' + escaped + "</span>";
 }
 
+type Convert = (value: string) => string;
+
+// Color spans contain entity-escaped Markdown. Let the current editor mode
+// build its own formula nodes, including the hidden TeX source used for editing.
+function renderColoredText(span: HTMLElement, text: string, render: Convert) {
+    span.textContent = text;
+    if (!/\$[^\n$]+\$|\*\*.+\*\*/.test(text)) return;
+
+    // Keep leading list markers and surrounding whitespace inside one paragraph.
+    const fragment = editorTemplate(render("(" + text + ")")).content;
+    const p = fragment.firstElementChild;
+    if (fragment.childElementCount !== 1 || p?.tagName !== "P" ||
+        !p.querySelector("code[data-type='math-inline'], .language-math, strong")) return;
+    // Never turn escaped HTML, links or images into active content.
+    if (p.querySelector(":not(span, strong, em, s, mark, code[data-type='math-inline']), [data-type='html-inline']")) return;
+    const first = p.firstChild;
+    const last = p.lastChild;
+    if (!(first instanceof Text) || !(last instanceof Text) || !first.data.startsWith("(") || !last.data.endsWith(")")) return;
+    first.deleteData(0, 1);
+    last.deleteData(last.length - 1, 1);
+    span.replaceChildren(...p.childNodes);
+}
+
+function restoreColoredMathSource(root: DocumentFragment) {
+    // Serialize a formula once, from its source code, never from KaTeX's
+    // generated glyphs, CodeMirror UI or the instant-rendering markers.
+    const formulas = root.querySelectorAll(colorSelector + " code[data-type='math-inline']");
+    for (const code of formulas) {
+        const container = code.parentElement;
+        if (!container?.matches(".vditor-math-inline, [data-type='inline-node']")) continue;
+        container.replaceWith("$" + (code.textContent || "").replace(/\u200b/g, "") + "$");
+    }
+    if (formulas.length) root.normalize();
+}
+
 let serial = 0;
 
 // Lute treats raw span tags as read-only HTML. Carry the supported colors across its conversions as text,
 // then restore editable spans in the canvas and standard inline HTML in the Markdown file.
-function withColorTokens(value: string, input: "markdown" | "editor", output: "markdown" | "editor" | "html", convert: (value: string) => string): string {
+function withColorTokens(value: string, input: "markdown" | "editor", output: "markdown" | "editor" | "html", convert: Convert, render: Convert): string {
     if (input === "editor" && !value.includes(colorAttribute)) return convert(value);
     let prefix: string;
     do { prefix = "VditorInlineColorToken" + (++serial) + "N"; } while (value.includes(prefix));
@@ -105,9 +140,10 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
         });
     } else {
         const template = editorTemplate(value);
+        restoreColoredMathSource(template.content);
         for (const node of textNodes(template.content)) {
             const style = styleText(colorsFor(node));
-            if (style && node.data.trim()) {
+            if (style && node.data.trim() && !node.parentElement?.closest(editorMarkers)) {
                 const plain = node.data.replace(/\u200b/g, "");
                 node.data = protect(colorMarkdown(style, plain), style, plain);
             }
@@ -138,7 +174,7 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
             fragment.append(node.data.slice(end, match.index));
             const span = colorElement(token.style);
             if (output === "html") span.removeAttribute(colorAttribute);
-            span.textContent = token.text;
+            renderColoredText(span, token.text, render);
             fragment.append(span);
             end = match.index + match[0].length;
         }
@@ -267,9 +303,13 @@ export function withHtmlColorTokens(rawHtml: string, convert: (tokenizedHtml: st
 }
 
 export function bindInlineColorRendering(lute: Lute) {
+    const wysiwyg = lute.Md2VditorDOM.bind(lute);
+    const ir = lute.Md2VditorIRDOM.bind(lute);
     const wrap = (method: keyof Lute, input: "markdown" | "editor", output: "markdown" | "editor" | "html") => {
-        const original = (lute[method] as (value: string) => string).bind(lute);
-        (lute[method] as (value: string) => string) = value => withColorTokens(value, input, output, original);
+        const original = (lute[method] as Convert).bind(lute);
+        const parse = method.includes("IRDOM") ? ir : wysiwyg;
+        const render = output === "html" ? (text: string) => original(parse(text)) : parse;
+        (lute[method] as Convert) = value => withColorTokens(value, input, output, original, render);
     };
     for (const method of ["Md2VditorDOM", "Md2VditorIRDOM"] as const) wrap(method, "markdown", "editor");
     for (const method of ["SpinVditorDOM", "SpinVditorIRDOM"] as const) wrap(method, "editor", "editor");
@@ -354,7 +394,8 @@ export function paintTypedText(vditor: IVditor, value: string, inputType = "inse
 function selectedRegions(editor: HTMLElement, range: Range, includeInlineCode = false): Region[] {
     const root = range.commonAncestorContainer;
     const regions: Region[] = [];
-    const blockedSelector = (includeInlineCode ? blockLiteralContext : literalContext) + ", [contenteditable='false'], " + editorMarkers;
+    const blockedSelector = (includeInlineCode ? blockLiteralContext : literalContext) +
+        ", [contenteditable='false'], [data-type='math-inline'], " + editorMarkers;
     for (const text of textNodes(root.nodeType === Node.TEXT_NODE ? root.parentNode ?? editor : root)) {
         const blocked = text.parentElement?.closest(blockedSelector);
         if (!range.intersectsNode(text) || (blocked && blocked !== editor && editor.contains(blocked))) continue;

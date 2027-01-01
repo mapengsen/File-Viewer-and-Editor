@@ -139,7 +139,6 @@ window.VditorI18n = {
   'imageMaxWidth': '最大寬度',
   'imageMaxHeight': '最大高度',
     'pageWidth': '頁面寬度',
-    'typewriterMode': '打字機模式',
     'pasteFormat': '貼上格式',
     'pasteFormatWithFormat': '帶有原格式',
     'pasteFormatPlainText': '不帶原格式',

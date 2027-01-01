@@ -18,7 +18,11 @@ const readGlobalSettings = (): GlobalLocalStorageSettings => {
             return {};
         }
         const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === "object" ? parsed : {};
+        if (!parsed || typeof parsed !== "object") {
+            return {};
+        }
+        delete parsed.typewriterMode;
+        return parsed;
     } catch {
         return {};
     }
@@ -56,7 +60,6 @@ export const FONT_FAMILY_KEY = "editorFontFamily";
 export const CODE_FONT_FAMILY_KEY = "codeFontFamily";
 export const BOLD_COLOR_KEY = "boldColor";
 export const HTML_EDITOR_LINE_WRAP_KEY = "htmlEditorLineWrap";
-export const TYPEWRITER_MODE_KEY = "typewriterMode";
 export const PASTE_FORMAT_KEY = "pasteFormat";
 export type PasteFormatMode = "withFormat" | "plainText" | "moderate";
 export const PASTE_FORMAT_DEFAULT: PasteFormatMode = "moderate";
@@ -274,6 +277,7 @@ const normalizeGlobalSettingsForStorage = (
     globalSettings: GlobalLocalStorageSettings | Record<string, unknown> | undefined,
 ): GlobalLocalStorageSettings => {
     const normalized: GlobalLocalStorageSettings = { ...(globalSettings ?? {}) };
+    delete normalized.typewriterMode;
     for (const key of [AI_PROMPTS_KEY, AI_MODELS_KEY]) {
         const value = normalized[key];
         if (value !== undefined && typeof value !== "string") {
@@ -390,12 +394,6 @@ export const applyEditorSettings = (vditorElement: HTMLElement) => {
     } else {
         vditorElement.style.removeProperty("--cm-block-max-height");
     }
-    applyTypewriterModeClass(vditorElement);
-};
-
-export const applyTypewriterModeClass = (vditorElement: HTMLElement, enabled?: boolean) => {
-    const on = enabled ?? getGlobalLocalStorageSetting<boolean>(TYPEWRITER_MODE_KEY, false) === true;
-    vditorElement.classList.toggle("vditor--typewriter", on);
 };
 
 /** @deprecated use applyEditorSettings */

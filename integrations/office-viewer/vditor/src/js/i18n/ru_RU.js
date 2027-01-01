@@ -137,7 +137,6 @@ window.VditorI18n = {
   'imageMaxWidth': 'Макс. ширина',
   'imageMaxHeight': 'Макс. высота',
     'pageWidth': 'Ширина страницы',
-    'typewriterMode': 'Режим пишущей машинки',
     'pasteFormat': 'Формат вставки',
     'pasteFormatWithFormat': 'Сохранять формат',
     'pasteFormatPlainText': 'Обычный текст',

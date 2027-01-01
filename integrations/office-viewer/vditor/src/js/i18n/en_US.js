@@ -169,7 +169,6 @@ window.VditorI18n = {
   'imageMaxWidth': 'Max Width',
   'imageMaxHeight': 'Max Height',
     'pageWidth': 'Page Width',
-    'typewriterMode': 'Typewriter Mode',
     'pasteFormat': 'Paste Format',
     'pasteFormatWithFormat': 'Keep Formatting',
     'pasteFormatPlainText': 'Plain Text',

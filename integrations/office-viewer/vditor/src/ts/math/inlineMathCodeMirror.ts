@@ -6,6 +6,8 @@ import { stopHandledCodeMirrorKeymap, vditorCodeMirrorSetup } from "../codeBlock
 import { Constants } from "../constants";
 import { mathRender } from "../markdown/mathRender";
 import { setSelectionFocus } from "../util/selection";
+import { afterRenderEvent } from "../wysiwyg/afterRenderEvent";
+import { processAfterRender } from "../ir/process";
 
 type InlineMathBinding = {
     view: EditorView;
@@ -366,6 +368,10 @@ export const enterInlineMathEdit = (vditor: IVditor, fromEl: HTMLElement, focusA
                 syncCodeFromView(binding);
                 schedulePreviewUpdate(vditor, binding);
                 binding.updating = false;
+                // Inline CodeMirror consumes input events, so notify the host
+                // even when only the formula changed.
+                if (vditor.currentMode === "wysiwyg") afterRenderEvent(vditor);
+                else if (vditor.currentMode === "ir") processAfterRender(vditor);
             }),
         ],
     });
@@ -395,6 +401,10 @@ export const exitInlineMathEdit = (containerEl: HTMLElement) => {
     }
     window.clearTimeout(binding.previewTimer);
     syncCodeFromView(binding);
+    const source = binding.view.state.doc.toString();
+    if (binding.previewMathEl.getAttribute("data-math") !== source) {
+        updatePreview(binding.vditor, binding.previewMathEl, source);
+    }
     binding.view.destroy();
     bindings.delete(containerEl);
     binding.host.querySelector(".cm-editor")?.remove();
