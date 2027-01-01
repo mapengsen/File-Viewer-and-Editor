@@ -70,6 +70,6 @@ export class ArchiveViewerProvider implements vscode.CustomReadonlyEditorProvide
 				return;
 		}
 
-		await ReactApp.view(webview, { route: 'zip' }, undefined, frame);
+		await ReactApp.view(webview, { route: 'zip', documentCacheId: uri.toString() }, undefined, frame);
 	}
 }

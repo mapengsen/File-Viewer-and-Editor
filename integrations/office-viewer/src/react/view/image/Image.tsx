@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ImageGallery from "react-image-gallery";
 import "react-image-gallery/styles/css/image-gallery.css";
+import { position } from '../../util/viewPosition';
 import { handler } from '../../util/vscode';
 import { type ImageSource, resolveImageSrc, revokeObjectUrl } from './convertImage';
 import './Image.less';
@@ -75,8 +76,11 @@ export default function Image() {
     useEffect(() => {
         handler.on('images', info => {
             setInfo(info);
-            setZoom(1);
-            setActiveIndex(info.current);
+            const saved = position().read();
+            const index = info.images.findIndex(image => image.title && image.title === saved.title);
+            setZoom(index >= 0 && Number.isFinite(saved.zoom) ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, saved.zoom)) : 1);
+            setActiveIndex(index >= 0 ? index : info.current);
+            if (index >= 0 && index !== info.current) handler.emit('slideTitle', info.images[index].title);
             setResolvedImages({});
         }).emit('images');
     }, []);
@@ -139,15 +143,20 @@ export default function Image() {
         if (resolvedImages[activeIndex]) document.getElementById('fve-first-frame')?.remove();
     }, [activeIndex, resolvedImages]);
 
+    useEffect(() => {
+        const title = info.images[activeIndex]?.title;
+        if (title) position().write({ title, zoom });
+    }, [info, activeIndex, zoom]);
+
     const selectImage = useCallback((index: number) => {
         const count = info.images.length;
         if (!count) return;
         const next = (index + count) % count;
-        setZoom(1);
+        if (next !== activeIndex) setZoom(1);
         setActiveIndex(next);
         const title = info.images[next]?.title;
         if (title) handler.emit('slideTitle', title);
-    }, [info.images]);
+    }, [info.images, activeIndex]);
 
     useEffect(() => {
         const onWheel = (e: WheelEvent) => {

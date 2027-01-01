@@ -1,4 +1,5 @@
 import { Card, Flex, Input, type InputRef } from 'antd'
+import { position, useScrollPosition } from '../../util/viewPosition';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWindowSize } from '../../util/reactUtils'
 import { handler } from '../../util/vscode'
@@ -18,6 +19,7 @@ export default function FontViewer() {
     const [selectedKey, setSelectedKey] = useState<string | null>(null)
     const previewRef = useRef<HTMLCanvasElement>(null)
     const [_, height] = useWindowSize()
+    useScrollPosition('.font-viewer .glyph-grid', font)
 
     useFindShortcut(useCallback(() => searchInput.current?.focus({ cursor: 'all' }), []))
 
@@ -26,8 +28,10 @@ export default function FontViewer() {
             const fontInfo = await loadFont(content)
             setFont(fontInfo.font)
             fontInfoRef.current = fontInfo
-            setGlyph(null)
-            setSelectedKey(null)
+            const key = position().read().glyph
+            const saved = typeof key === 'string' && /^\d+$/.test(key) && fontInfo.font.glyphs.glyphs[key]
+            setGlyph(saved || null)
+            setSelectedKey(saved ? key : null)
         }).emit("init")
     }, [])
 
@@ -61,6 +65,7 @@ export default function FontViewer() {
                 onClick={() => {
                     setGlyph(font.glyphs.glyphs[key])
                     setSelectedKey(key)
+                    position().write({ glyph: key })
                 }}
             />
         ))
@@ -82,7 +87,7 @@ export default function FontViewer() {
 
     return (
         <Flex className="font-viewer">
-            <div style={{ background: '#FFF', overflow: 'auto', height, flexGrow: 1 }}>
+            <div className="glyph-grid" style={{ background: '#FFF', overflow: 'auto', height, flexGrow: 1 }}>
                 <div id="glyph-list-end">
                     {icons}
                 </div>

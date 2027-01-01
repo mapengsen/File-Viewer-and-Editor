@@ -57,7 +57,7 @@ function saveExcelColorMode(mode: ExcelColorMode) {
     }
 }
 
-type ExcelViewState = { ri: number; ci: number; sheetIndex: number };
+type ExcelViewState = { ri: number; ci: number; sheetIndex: number; x?: number; y?: number };
 
 const EXCEL_VIEW_STATE_SUFFIX = '-excel-view';
 
@@ -71,7 +71,8 @@ function loadViewState(documentCacheId: string): ExcelViewState | null {
     try {
         const raw = localStorage.getItem(key);
         if (!raw) return null;
-        return JSON.parse(raw) as ExcelViewState;
+        const saved = JSON.parse(raw) as ExcelViewState;
+        return [saved.ri, saved.ci, saved.sheetIndex].every(Number.isSafeInteger) ? saved : null;
     } catch {
         return null;
     }
@@ -385,9 +386,18 @@ function ExcelViewer() {
                     setFindPanel('find');
                 }
             });
+            const vertical = container.querySelector<HTMLElement>('.x-spreadsheet-scrollbar.vertical');
+            const horizontal = container.querySelector<HTMLElement>('.x-spreadsheet-scrollbar.horizontal');
+            const savedView = loadViewState(documentCacheIdRef.current);
+            let restoring = !!savedView;
             const persistView = () => {
-                saveViewState(documentCacheIdRef.current, spreadSheet.getSelection());
+                if (restoring || request !== generation) return;
+                saveViewState(documentCacheIdRef.current, {
+                    ...spreadSheet.getSelection(), x: horizontal?.scrollLeft, y: vertical?.scrollTop,
+                });
             };
+            vertical?.addEventListener('scroll', persistView, { passive: true });
+            horizontal?.addEventListener('scroll', persistView, { passive: true });
             spreadSheet.on('cell-selected', () => { persistView(); });
             spreadSheet.onSheetChange(() => { persistView(); });
             spreadSheet.onOpenLink((linkPayload) => {
@@ -410,11 +420,15 @@ function ExcelViewer() {
                     handler.emit('change');
                 }
             });
-            const savedView = loadViewState(documentCacheIdRef.current);
             if (savedView) {
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => { restoreViewState(spreadSheet, savedView); });
-                });
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    if (request !== generation) return;
+                    restoreViewState(spreadSheet, savedView);
+                    // The visible range can be far from the selected cell.
+                    if (vertical && Number.isFinite(savedView.y)) vertical.scrollTop = savedView.y;
+                    if (horizontal && Number.isFinite(savedView.x)) horizontal.scrollLeft = savedView.x;
+                    restoring = false;
+                }));
             }
             initialFormattingRef.current = buildFormattingSnapshot(spreadSheet.getData());
         };

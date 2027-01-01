@@ -1,6 +1,7 @@
 import { MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { Alert, Layout, Spin } from "antd";
 import { PPTXViewer } from "pptxviewjs";
+import { position } from '../../util/viewPosition';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { handler, matchesShortcut, loadDarkMode, applyDarkMode } from "../../util/vscode";
 import { loadOfficeBuffer } from "../../util/loadOfficeContent";
@@ -189,7 +190,9 @@ export default function PowerPoint() {
         requestedSlide.current = index;
         syncCanvasSize();
         await viewer.goToSlide(index, canvas);
+        if (requestedSlide.current !== index) return;
         setCurrentIndex(index);
+        position().write({ slide: index });
         resetView();
     }, [syncCanvasSize, resetView]);
 
@@ -241,7 +244,10 @@ export default function PowerPoint() {
                 backgroundColor: '#ffffff',
             });
             await viewer.loadFile(buffer);
-            await viewer.render(canvas);
+            const saved = position().read().slide;
+            const target = Number.isSafeInteger(saved) ? Math.min(saved, viewer.getSlideCount() - 1) : 0;
+            if (target > 0) await viewer.goToSlide(target, canvas);
+            else await viewer.render(canvas);
             slideSource.current = buffer;
 
             const count = viewer.getSlideCount();

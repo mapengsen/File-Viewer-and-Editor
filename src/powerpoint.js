@@ -28,7 +28,7 @@ function openDeck(bytes) {
 }
 
 function registerPowerPoint(context) {
-  const provider = new PowerPointProvider(context.extensionUri);
+  const provider = new PowerPointProvider(context.extensionUri, context.globalState);
   context.subscriptions.push(provider, vscode.window.registerCustomEditorProvider(viewType, provider, {
     webviewOptions: { retainContextWhenHidden: true }
   }));
@@ -42,7 +42,8 @@ function registerPowerPoint(context) {
 }
 
 class PowerPointProvider {
-  constructor(extensionUri) {
+  constructor(extensionUri, globalState) {
+    this.globalState = globalState;
     this.media = vscode.Uri.joinPath(extensionUri, 'media');
     this.lineMarks = vscode.Uri.joinPath(extensionUri, 'integrations', 'office-viewer', 'resource');
     this.events = new vscode.EventEmitter();
@@ -78,7 +79,10 @@ class PowerPointProvider {
 
   resolveCustomEditor(document, panel) {
     bindShortcutSettings(panel, document.uri);
-    const view = { panel, slide: 0, thumbnails: new Set() };
+    const slideKey = 'fileEditor.pptx.slide:' + document.uri.toString();
+    const saved = this.globalState.get(slideKey);
+    const slide = Number.isSafeInteger(saved) && saved >= 0 ? saved : 0;
+    const view = { panel, slide, thumbnails: new Set() };
     this.views.set(document, view);
     watchFile(panel, document.uri, async (current, manual) => {
       await document.saving;
@@ -107,6 +111,7 @@ class PowerPointProvider {
         else if (message.type === 'slide' && Number.isInteger(message.index) &&
                  message.index >= 0 && message.index < document.presentation.slides.length) {
           view.slide = message.index;
+          void this.globalState.update(slideKey, view.slide).then(undefined, error => console.warn('Unable to save slide position', error));
           this.sendSlide(document, view);
         } else if (message.type === 'edit') {
           this.edit(document, view, message.edits, message.styles);
@@ -133,7 +138,8 @@ class PowerPointProvider {
     });
     const deck = document.presentation;
     view.slide = Math.min(view.slide, Math.max(0, deck.slides.length - 1));
-    const frame = document.initialFrame;
+    // The preloaded preview only contains slide zero.
+    const frame = view.slide === 0 ? document.initialFrame : undefined;
     document.initialFrame = undefined;
     // Rebuild the editable field map against this document's XML nodes.
     if (frame?.slide) deck.slideData(0);

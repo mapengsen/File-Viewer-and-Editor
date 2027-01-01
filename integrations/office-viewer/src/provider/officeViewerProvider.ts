@@ -145,7 +145,8 @@ export class OfficeViewerProvider implements vscode.CustomReadonlyEditorProvider
 				<body data-refresh="${manual ? Date.now() : 0}" data-line-marks-file="${escapeAttribute(uri.toString())}" data-line-marks-language="${escapeAttribute(vscode.env.language)}">
 				<button type="button" data-line-mark-button class="xhtml-line-mark"></button>
 				<iframe id="preview-document" title="XHTML preview" sandbox="allow-same-origin" srcdoc="${escapeAttribute(source)}"></iframe>
-				<script type="module" src="${asset('line-marks.mjs')}"></script></body></html>`, first);
+				<script type="module" src="${asset('line-marks.mjs')}"></script>
+				<script type="module" src="${asset('xhtml-position.mjs')}"></script></body></html>`, first);
 		};
 		watchFile(panel, uri, refresh);
 		await refresh();

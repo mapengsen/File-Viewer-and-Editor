@@ -3,6 +3,7 @@ import { notificationsEnabled } from '../../util/vscode';
 import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowSize } from '../../util/reactUtils';
+import { position } from '../../util/viewPosition';
 import { handler, matchesShortcut } from '../../util/vscode';
 import { $t } from '../../i18n/i18nConfig';
 import { VSCodeLogoSVG } from '../vscode';
@@ -102,8 +103,17 @@ function SvgViewerInner() {
     const canvasWrapRef = useRef<HTMLDivElement>(null);
     const offsetRef = useRef({ x: 0, y: 0 });
     const dragRef = useRef<{ startX: number; startY: number; offsetX: number; offsetY: number } | null>(null);
-    const [offset, setOffset] = useState({ x: 0, y: 0 });
-    const [zoom, setZoom] = useState(1);
+    const [offset, setOffset] = useState(() => {
+        const { x, y } = position().read();
+        return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: 0, y: 0 };
+    });
+    const [zoom, setZoom] = useState(() => {
+        const { zoom } = position().read();
+        return Number.isFinite(zoom) ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) : 1;
+    });
+    useEffect(() => {
+        if (!loading && !error) position().write({ ...offset, zoom });
+    }, [offset, zoom, loading, error]);
     const [dragging, setDragging] = useState(false);
 
     const onToggleLineWrap = useCallback(() => {

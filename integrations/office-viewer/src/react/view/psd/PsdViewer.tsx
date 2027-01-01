@@ -1,4 +1,5 @@
 import { Alert, Layout, Spin } from 'antd';
+import { position, useScrollPosition } from '../../util/viewPosition';
 import { useCallback, useEffect, useState } from 'react';
 import { handler } from '../../util/vscode';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent';
@@ -55,6 +56,8 @@ export default function PsdViewer() {
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    useScrollPosition('.psd-layer-list', document);
+    useEffect(() => { if (selectedId) position().write({ selectedId }); }, [selectedId]);
     const sponsorDark = useVscodeSponsorDark();
 
     const loadPsd = useCallback(async (payload: { path?: string; buffer?: number[]; error?: string }) => {
@@ -67,7 +70,9 @@ export default function PsdViewer() {
             const buffer = await loadOfficeBuffer(payload);
             const parsed = parsePsd(buffer);
             setDocument(parsed);
-            setSelectedId(getDefaultSelection(parsed));
+            const saved = position().read().selectedId;
+            const exists = saved === getCompositeId() ? !!parsed.compositeDataUrl : parsed.layers.some(layer => layer.id === saved);
+            setSelectedId(exists ? saved : getDefaultSelection(parsed));
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Failed to load PSD file');
         } finally {

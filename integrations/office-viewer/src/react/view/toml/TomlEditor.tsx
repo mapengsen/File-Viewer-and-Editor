@@ -8,6 +8,7 @@ import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } f
 import { useEffect, useRef, useState } from 'react';
 import { handler, matchesShortcut } from '../../util/vscode';
 import { getConfigs } from '../../util/vscodeConfig';
+import { rememberCaret, rememberCodeScroll, savedCaret } from '../../util/codePosition';
 import { codeLineMarks } from '../../util/codeLineMarks';
 import { codeShortcuts } from '../../util/codeShortcuts';
 import { svgEditorTheme, svgSyntaxHighlighting } from '../svg/svgCodeMirrorTheme';
@@ -36,6 +37,7 @@ export default function TomlEditor() {
     useEffect(() => {
         if (!container.current) return;
         let latest: Snapshot | undefined;
+        let detachScroll: (() => void) | undefined;
         let pending = false;
         let blocked = false;
         let saveQueued = false;
@@ -94,6 +96,7 @@ export default function TomlEditor() {
                 history(),
                 search({ top: true }),
                 codeShortcuts,
+                rememberCaret,
                 EditorView.domEventHandlers({
                     keydown(event) {
                         for (const [action, fallback] of [['save', 'mod+s'], ['format', 'alt+shift+f']] as const) {
@@ -136,12 +139,14 @@ export default function TomlEditor() {
                         setReady(true);
                         document.getElementById('fve-first-frame')?.remove();
                     }
+                    const text = view.state.toText(next.text);
                     view.dispatch({
-                        changes: { from: 0, to: view.state.doc.length, insert: next.text },
-                        selection: { anchor: Math.min(next.text.length, view.state.selection.main.head) },
+                        changes: { from: 0, to: view.state.doc.length, insert: text },
+                        selection: { anchor: savedCaret(text.length) },
                         effects: [editable.reconfigure(EditorView.editable.of(true)), ...(next.reset ? [lineMarks.reconfigure(codeLineMarks())] : [])],
                         annotations: [Transaction.userEvent.of('input.snapshot'), Transaction.addToHistory.of(false)],
                     });
+                    detachScroll ??= rememberCodeScroll(view);
                     break;
                 }
                 case 'tomlAck':
@@ -176,6 +181,7 @@ export default function TomlEditor() {
         handler.emit('init');
         return () => {
             window.removeEventListener('message', receive);
+            detachScroll?.();
             view.destroy();
         };
     }, []);

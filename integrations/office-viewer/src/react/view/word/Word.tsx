@@ -1,3 +1,4 @@
+import { useScrollPosition } from '../../util/viewPosition';
 import { LineMarkButton } from '../../util/LineMarkButton';
 import { MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { Alert, Spin } from "antd";
@@ -89,6 +90,8 @@ export default function Word() {
         };
     }, [documentBuffer]);
     const [documentKey, setDocumentKey] = useState("");
+    useScrollPosition('.docx-editor__scroll-container:has(.layout-page)', !loading && documentBuffer);
+    useScrollPosition('.docx-outline-nav', !loading && documentBuffer, 'outline');
     useEffect(() => {
         if (!documentBuffer) return;
         const view = document.querySelector<HTMLElement>('.word-viewer');
@@ -210,6 +213,7 @@ export default function Word() {
                         setCommentsSidebarOpen(open);
                     }}
                     colorMode="light"
+                    showOutline
                     showFileOpen={false}
                     showHelpMenu={false}
                     onChange={() => {

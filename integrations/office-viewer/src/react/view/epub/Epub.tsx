@@ -8,6 +8,7 @@ import {
 import { Spin } from 'antd';
 import { Book, NavItem, Rendition } from 'epubjs';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { position } from '../../util/viewPosition';
 import { handler, matchesShortcut } from '../../util/vscode';
 import { loadOfficeBuffer } from '../../util/loadOfficeContent';
 import { isFindShortcut, useFindShortcut } from '../../util/findShortcut';
@@ -251,7 +252,7 @@ export default function Epub() {
 
         setAtStart(!!location.atStart);
         setAtEnd(!!location.atEnd);
-        localStorage.setItem(`${book.key()}:pos`, location.start.cfi);
+        if (location.start.cfi) position().write({ cfi: location.start.cfi });
     }, []);
 
     const updateSetting = useCallback((key: keyof EpubSettings, value: string) => {
@@ -367,8 +368,9 @@ export default function Epub() {
             bindRendition(rendition);
             applyEpubTheme(rendition, settingsRef.current, appRef.current);
 
-            const storedPos = localStorage.getItem(`${book.key()}:pos`);
-            await rendition.display(storedPos || undefined);
+            const storedPos = position().read().cfi ?? localStorage.getItem(`${book.key()}:pos`);
+            if (storedPos) await rendition.display(storedPos).catch(() => rendition.display());
+            else await rendition.display();
             await ensureLocations(book);
             const pageMap = await buildTocPageMap(book, navigation.toc ?? []);
             setTocPageByHref(pageMap);

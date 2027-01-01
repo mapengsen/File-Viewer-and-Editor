@@ -192,7 +192,11 @@ test('image opens without a metadata read, loads details on demand and respects 
     ['resizeHandle', makeElement('resizeHandle')],
   ]);
   const thumbnail = makeElement('thumbnail');
-  const imageWrapper = makeElement('imageWrapper');
+  const imageWrapper = makeElement('imageWrapper', { dataset: { file: document.uri.toString() } });
+  const positionKey = 'fileEditor.image.position:' + document.uri.toString();
+  const storage = new Map([[positionKey, JSON.stringify({ zoom: 2, x: 0.4, y: 0.6 })]]);
+  imageWrapper.scrollWidth = 1200;
+  imageWrapper.scrollHeight = 900;
   const docListeners = new Map();
   let state = {};
   const pendingMessages = [];
@@ -201,6 +205,7 @@ test('image opens without a metadata read, loads details on demand and respects 
   const scheduled = [];
 
   const sandbox = {
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     acquireVsCodeApi: () => ({
       getState: () => state,
       setState: next => { state = next; },
@@ -243,6 +248,13 @@ test('image opens without a metadata read, loads details on demand and respects 
     clearTimeout: () => {},
   };
   runInNewContext(scripts[0][1], sandbox);
+  assert.equal(state.zoom, 2);
+  assert.equal(imageWrapper.scrollLeft, 280);
+  assert.equal(imageWrapper.scrollTop, 390);
+  imageWrapper.scrollLeft = 400;
+  imageWrapper.scrollTop = 300;
+  imageWrapper.dispatchEvent('scroll');
+  assert.deepEqual(JSON.parse(storage.get(positionKey)), { zoom: 2, x: 0.5, y: 0.5 });
 
   // 1. Clicking main image copies path silently (no toast, no button flash)
   elements.get('imagePreview').dispatchEvent('click');

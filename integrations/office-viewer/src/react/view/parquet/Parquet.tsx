@@ -3,6 +3,7 @@ import { notificationsEnabled } from '../../util/vscode';
 import { MoonOutlined, SunOutlined } from '@ant-design/icons';
 import { App, Input, type InputRef, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { position, useScrollPosition } from '../../util/viewPosition';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '@vscode/codicons/dist/codicon.css';
 import { $t } from '../../i18n/i18nConfig.ts';
@@ -85,6 +86,9 @@ function ParquetViewer() {
     const [fileInfo, setFileInfo] = useState<ParquetFileInfo | null>(null);
     const [allRows, setAllRows] = useState<Record<string, unknown>[]>([]);
     const [page, setPage] = useState(0);
+    useScrollPosition('.parquet-table .ant-table-body', fileInfo);
+    useScrollPosition('.parquet-viewer__list', fileInfo, 'columns');
+    useEffect(() => { if (fileInfo) position().write({ page }); }, [fileInfo, page]);
     const [findRow, setFindRow] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -274,6 +278,8 @@ function ParquetViewer() {
             const rows = await readAllParquetRows(info.file, info.metadata);
             const nextInfo = { ...info, rowCount: rows.length };
             fileInfoRef.current = nextInfo;
+            const saved = position().read().page;
+            setPage(Number.isSafeInteger(saved) ? Math.max(0, Math.min(saved, Math.ceil(rows.length / PAGE_SIZE) - 1)) : 0);
             setFileInfo(nextInfo);
             allRowsRef.current = rows;
             setAllRows(rows);

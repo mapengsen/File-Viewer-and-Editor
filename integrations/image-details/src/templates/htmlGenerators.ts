@@ -1082,7 +1082,7 @@ export function getHtmlForWebview(
                 aria-label="${escapeHtml(t.copyFullPath)}"><span aria-hidden="true">⎘</span></button>
         </div>
         <div class="image-container" id="imageContainer">
-            <div class="image-wrapper">
+            <div class="image-wrapper" data-file="${escapeHtml(imageUri.toString())}">
                 <img ${imageSrc} alt="Image Preview" id="imagePreview" tabindex="-1" draggable="false" />
             </div>
         </div>
@@ -1210,6 +1210,9 @@ export function getHtmlForWebview(
         const imagePreview = document.getElementById('imagePreview');
         const imageContainer = document.getElementById('imageContainer');
         const imageWrapper = document.querySelector('.image-wrapper');
+        const positionKey = 'fileEditor.image.position:' + imageWrapper.dataset.file;
+        let savedPosition;
+        try { savedPosition = JSON.parse(localStorage.getItem(positionKey)); } catch {}
         const zoomLevelDisplay = document.getElementById('zoomLevel');
         const metadataPanel = document.getElementById('metadataPanel');
         const shadowButton = document.getElementById('toggleImageShadow');
@@ -1265,6 +1268,17 @@ export function getHtmlForWebview(
             imageWrapper.classList.toggle('is-pannable', pannable);
         }
 
+        function rememberImagePosition() {
+            if (savedPosition || !imagePreview.naturalWidth || !imageWrapper.clientWidth || !imageWrapper.clientHeight) return;
+            const zoom = currentZoom;
+            const x = (imageWrapper.scrollLeft + imageWrapper.clientWidth / 2) / imageWrapper.scrollWidth;
+            const y = (imageWrapper.scrollTop + imageWrapper.clientHeight / 2) / imageWrapper.scrollHeight;
+            try { localStorage.setItem(positionKey, JSON.stringify({ zoom, x, y })); } catch {}
+        }
+
+        imageWrapper.addEventListener('scroll', rememberImagePosition, { passive: true });
+        window.addEventListener('pagehide', rememberImagePosition);
+
         function sizePreview() {
             const { naturalWidth, naturalHeight } = imagePreview;
             if (!naturalWidth || !naturalHeight) return;
@@ -1276,16 +1290,16 @@ export function getHtmlForWebview(
             if (width <= 0 || height <= 0) return;
 
             const fitScale = Math.min(width / naturalWidth, height / naturalHeight);
-            const centerX = (imageWrapper.scrollLeft + imageWrapper.clientWidth / 2) / imageWrapper.scrollWidth;
-            const centerY = (imageWrapper.scrollTop + imageWrapper.clientHeight / 2) / imageWrapper.scrollHeight;
+            const centerX = Number.isFinite(savedPosition?.x) ? savedPosition.x : (imageWrapper.scrollLeft + imageWrapper.clientWidth / 2) / imageWrapper.scrollWidth;
+            const centerY = Number.isFinite(savedPosition?.y) ? savedPosition.y : (imageWrapper.scrollTop + imageWrapper.clientHeight / 2) / imageWrapper.scrollHeight;
             imagePreview.style.width = naturalWidth * fitScale * currentZoom + 'px';
             imageWrapper.scrollLeft = centerX * imageWrapper.scrollWidth - imageWrapper.clientWidth / 2;
             imageWrapper.scrollTop = centerY * imageWrapper.scrollHeight - imageWrapper.clientHeight / 2;
+            savedPosition = undefined;
             updatePannableState();
         }
 
         imagePreview.addEventListener('load', sizePreview);
-        if (imagePreview.complete) sizePreview();
         if (imagePreview.hasAttribute('data-fve-ready')) {
             const thumbnail = document.querySelector('.thumbnail-image');
             if (thumbnail) thumbnail.src = imagePreview.src;
@@ -1305,10 +1319,11 @@ export function getHtmlForWebview(
             currentZoom = Math.max(minZoom, Math.min(maxZoom, newZoom));
             vscode.setState({ ...vscode.getState(), zoom: currentZoom });
             sizePreview();
+            rememberImagePosition();
             zoomLevelDisplay.textContent = Math.round(currentZoom * 100) + '%';
         }
 
-        updateZoom(vscode.getState()?.zoom ?? 1);
+        updateZoom(Number.isFinite(savedPosition?.zoom) ? savedPosition.zoom : vscode.getState()?.zoom ?? 1);
 
         function zoomIn() {
             updateZoom(currentZoom + zoomStep);

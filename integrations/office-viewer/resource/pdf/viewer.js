@@ -1116,7 +1116,7 @@ const PDFViewerApplication = {
         let spreadMode = _app_options.AppOptions.get("spreadModeOnLoad");
 
         if (values.page && viewOnLoad !== ViewOnLoad.INITIAL) {
-          hash = `page=${values.page}&zoom=${zoom || values.zoom},` + `${values.scrollLeft},${values.scrollTop}`;
+          hash = `page=${Math.min(values.page, pdfDocument.numPages)}&zoom=${zoom || values.zoom},` + `${values.scrollLeft},${values.scrollTop}`;
           rotation = parseInt(values.rotation, 10);
 
           if (sidebarView === _pdf_sidebar.SidebarView.UNKNOWN) {
@@ -11820,6 +11820,8 @@ const DEFAULT_VIEW_HISTORY_CACHE_SIZE = 20;
 class ViewHistory {
   constructor(fingerprint, cacheSize = DEFAULT_VIEW_HISTORY_CACHE_SIZE) {
     this.fingerprint = fingerprint;
+    const uri = document.body.dataset.lineMarksFile;
+    this.positionKey = uri && "fileEditor.pdf.position:" + uri;
     this.cacheSize = cacheSize;
     this._initializedPromise = this._readFromStorage().then(databaseStr => {
       const database = JSON.parse(databaseStr || "{}");
@@ -11855,11 +11857,23 @@ class ViewHistory {
   }
 
   async _writeToStorage() {
-    const databaseStr = JSON.stringify(this.database);
-    localStorage.setItem("pdfjs.history", databaseStr);
+    // A full history snapshot in each open tab can overwrite positions from other tabs.
+    if (this.positionKey) {
+      localStorage.setItem(this.positionKey, JSON.stringify(this.file));
+    } else {
+      localStorage.setItem("pdfjs.history", JSON.stringify(this.database));
+    }
   }
 
   async _readFromStorage() {
+    const saved = this.positionKey && localStorage.getItem(this.positionKey);
+    if (saved) {
+      try {
+        const file = JSON.parse(saved);
+        file.fingerprint = this.fingerprint;
+        return JSON.stringify({ files: [file] });
+      } catch { /* Fall back to the legacy history. */ }
+    }
     return localStorage.getItem("pdfjs.history");
   }
 

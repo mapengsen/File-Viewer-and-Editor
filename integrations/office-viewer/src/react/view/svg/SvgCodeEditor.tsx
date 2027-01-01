@@ -11,6 +11,7 @@ import {
 } from '@codemirror/view';
 import { useCallback, useEffect, useRef } from 'react';
 import { useFindShortcut } from '../../util/findShortcut';
+import { rememberCaret, rememberCodeScroll, savedCaret } from '../../util/codePosition';
 import { codeLineMarks } from '../../util/codeLineMarks';
 import { codeShortcuts } from '../../util/codeShortcuts';
 import { svgEditorTheme, svgSyntaxHighlighting } from './svgCodeMirrorTheme';
@@ -57,10 +58,12 @@ export default function SvgCodeEditor({ value, onChange, lineWrap = false }: Svg
 
         const state = EditorState.create({
             doc: initialValueRef.current,
+            selection: { anchor: savedCaret(initialValueRef.current.length) },
             extensions: [
                 EditorState.tabSize.of(2),
                 lineNumbers(),
                 codeLineMarks(),
+                rememberCaret,
                 highlightActiveLineGutter(),
                 highlightActiveLine(),
                 history(),
@@ -80,8 +83,10 @@ export default function SvgCodeEditor({ value, onChange, lineWrap = false }: Svg
 
         const view = new EditorView({ state, parent: containerRef.current });
         viewRef.current = view;
+        const detach = rememberCodeScroll(view);
 
         return () => {
+            detach();
             view.destroy();
             viewRef.current = null;
         };
@@ -104,7 +109,8 @@ export default function SvgCodeEditor({ value, onChange, lineWrap = false }: Svg
         if (value === current) return;
 
         view.dispatch({
-            changes: { from: 0, to: current.length, insert: value },
+            changes: { from: 0, to: view.state.doc.length, insert: value },
+            selection: { anchor: Math.min(view.state.selection.main.head, value.replace(/\r\n/g, '\n').length) },
             annotations: Transaction.userEvent.of('input.snapshot'),
         });
     }, [value]);

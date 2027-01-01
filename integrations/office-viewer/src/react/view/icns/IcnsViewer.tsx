@@ -1,3 +1,4 @@
+import { position, useScrollPosition } from '../../util/viewPosition';
 import { Alert, Layout, Spin } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { handler } from '../../util/vscode';
@@ -14,6 +15,8 @@ export default function IcnsViewer() {
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    useScrollPosition('.icns-size-list', icons.length);
+    useEffect(() => { if (selectedId) position().write({ selectedId }); }, [selectedId]);
     const sponsorDark = useVscodeSponsorDark();
 
     const loadIcns = useCallback(async (payload: { path?: string; buffer?: number[]; error?: string }) => {
@@ -26,7 +29,8 @@ export default function IcnsViewer() {
             const buffer = await loadOfficeBuffer(payload);
             const items = await parseIcnsIcons(buffer);
             setIcons(items);
-            setSelectedId(items[items.length - 1]?.id ?? null);
+            const saved = position().read().selectedId;
+            setSelectedId(items.find(item => item.id === saved)?.id ?? items[items.length - 1]?.id ?? null);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Failed to load ICNS file');
         } finally {

@@ -1,3 +1,4 @@
+import { position } from '../../util/viewPosition';
 import { notificationsEnabled } from '../../util/vscode';
 import { MinusOutlined, MoonOutlined, PlusOutlined, SaveOutlined, SunOutlined } from '@ant-design/icons';
 import { Alert, Button, Layout, Spin, message } from 'antd';
@@ -165,7 +166,8 @@ export default function XmindViewer() {
             documentRef.current = parsed;
             sheetsRef.current = parsed.sheets;
             setSheets(parsed.sheets);
-            setSelectedId(parsed.sheets[0].id);
+            const saved = position().read().sheet;
+            setSelectedId(parsed.sheets.find(sheet => sheet.id === saved)?.id ?? parsed.sheets[0].id);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Failed to load XMind file');
         } finally {
@@ -222,6 +224,25 @@ export default function XmindViewer() {
             return;
         }
         renderSheet(selected.data, documentRef.current.resolveImageUrl, dark);
+        const mind = mindRef.current;
+        if (!mind) return;
+        const saved = position().read();
+        if (saved.sheet === selected.id && [saved.zoom, saved.x, saved.y].every(Number.isFinite)) {
+            mind.scale(Math.min(mind.scaleMax, Math.max(mind.scaleMin, saved.zoom)));
+            const transform = new DOMMatrix(mind.map.style.transform);
+            mind.move(saved.x - transform.e, saved.y - transform.f);
+        }
+        const saveView = () => {
+            const transform = new DOMMatrix(mind.map.style.transform);
+            position().write({ sheet: selected.id, zoom: mind.scaleVal, x: transform.e, y: transform.f });
+        };
+        saveView();
+        mind.bus.addListener('move', saveView);
+        mind.bus.addListener('scale', saveView);
+        return () => {
+            mind.bus.removeListener('move', saveView);
+            mind.bus.removeListener('scale', saveView);
+        };
     }, [selected, loading, renderSheet, dark]);
 
     useEffect(() => {

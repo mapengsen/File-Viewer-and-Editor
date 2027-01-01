@@ -1,4 +1,5 @@
 import { notificationsEnabled } from '../../util/vscode';
+import { position, useScrollPosition } from '../../util/viewPosition';
 import { useCallback, useEffect, useState } from 'react';
 import { App } from 'antd';
 import { handler, loadDarkMode, applyDarkMode } from '../../util/vscode';
@@ -55,16 +56,23 @@ function ZipViewer() {
         setSidebarCollapsed((collapsed) => !collapsed);
     }, [isNarrowWidth]);
 
-    const changeFiles = (dirPath: string) => {
+    useScrollPosition('.zip-content', loaded && info)
+    useScrollPosition('.zip-file-list', loaded && info, 'columns')
+    useScrollPosition('.zip-sider-tree', loaded && info, 'tree')
+
+    const changeFiles = (dirPath: string, archive = info) => {
+        const directory = archive.folderMap?.[dirPath]
+        if (!Array.isArray(directory?.children)) dirPath = ''
         setCurrentDir(dirPath)
+        position().write({ directory: dirPath })
         setTableItems(dirPath ? [
             {
                 name: '..',
                 isDirectory: true,
                 entryName: dirPath.includes('/') ? dirPath.replace(/\/[^\/]+$/, '') : null,
             },
-            ...info.folderMap[dirPath].children
-        ] : info.files)
+            ...directory.children
+        ] : archive.files)
     }
 
     const needsPassword = useCallback((entry?: FileInfo) => {
@@ -131,7 +139,8 @@ function ZipViewer() {
             setInfo(info)
             setJarInfo(info.jarInfo ?? null)
             setLoaded(true)
-            setTableItems(info.files)
+            const saved = position().read().directory
+            changeFiles(typeof saved === 'string' ? saved : '', info)
         })
         .on('openDir', changeFiles)
 
