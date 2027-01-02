@@ -57,8 +57,8 @@ async function openMarkdown(t, content, editMode = 'wysiwyg') {
 
 for (const mode of ['wysiwyg', 'ir']) {
   test('colored Markdown preserves inline formulas and bold text when edited and reopened in ' + mode, browserOptions, async t => {
-    const title = '**<span style="color:#000000">Example</span>**';
-    const colored = '<span style="color:#000000">变量 $x$，序列 $x\'&#95;1,&#92;dots,x\'&#95;{32}$，差值 $&#124;&#92;Delta&#124;$。</span>';
+    const title = '**<span style="color:#124578">Example</span>**';
+    const colored = '<span style="color:#124578">变量 $x$，序列 $x\'&#95;1,&#92;dots,x\'&#95;{32}$，差值 $&#124;&#92;Delta&#124;$。</span>';
     const content = [title + ' ' + colored, 'Editable'].join('\n\n');
     const page = await openMarkdown(t, content, mode);
     const body = '.vditor-' + mode + ' .vditor-reset';
@@ -94,6 +94,64 @@ for (const mode of ['wysiwyg', 'ir']) {
     await check();
   });
 }
+
+for (const mode of ['wysiwyg', 'ir']) {
+  test('Markdown simplifies legacy black text on save and retains formatting in ' + mode, browserOptions, async t => {
+    const black = text => '<span style="color:#000000">' + text + '</span>';
+    const caption = '**' + black('Fig. 1 &#124; Overview.') + '** **' + black('a.') + '**' +
+      black(' After ') + '*' + black('T') + '*' + black(' steps.') + black(' End.');
+    const plain = '**Fig. 1 | Overview.** **a.** After *T* steps. End.';
+    const mixed = '<span style="color:#ff0000">A</span><span style="color:#ff0000">B</span>' + black('C') +
+      '<span style="color:black;background-color:#ffeeaa">D</span><span style="background-color:#ffeeaa">E</span>';
+    const literal = '\x60' + black('Example') + '\x60';
+    const page = await openMarkdown(t, [
+      caption, caption.replace(/[*<&]/g, '\\$&'),
+      black('变量 $m&#95;d$ 和 $&#124;&#92;Delta&#124;$，&#91;docs&#93;(https://example.org/a&#95;b)。'),
+      mixed, literal, '| A | B |\n| --- | --- |\n| ' + black('x&#124;y') + ' | 1 |', 'Editable',
+    ].join('\n\n'), mode);
+    const body = '.vditor-' + mode + ' .vditor-reset';
+    await page.waitForSelector(body + ' .katex', { visible: true });
+    assert.equal(await page.evaluate(() => window.lastSavedText), undefined);
+    assert.equal((await page.$$(body + ' strong')).length, 4);
+    assert.equal((await page.$$(body + ' em')).length, 2);
+    await page.$eval(body, el => {
+      el.focus();
+      getSelection().collapse(el.querySelector('p:last-of-type').firstChild, 0);
+    });
+    await page.keyboard.type('New ');
+    await page.waitForFunction(() => window.lastSavedText?.includes('New Editable'));
+    const saved = await page.evaluate(() => window.lastSavedText.trim());
+    const blocks = saved.split('\n\n');
+    assert.deepEqual(blocks.slice(0, 5), [
+      plain, plain, '变量 $m_d$ 和 $|\\Delta|$，[docs](https://example.org/a_b)。',
+      '<span style="color:#ff0000">AB</span>C<span style="background-color:#ffeeaa">DE</span>', literal,
+    ]);
+    assert.match(blocks[5], /x&#124;y/);
+    await page.evaluate(text => window.postMessage({ type: 'update', content: text + '\n\nReloaded' }, '*'), saved);
+    await page.waitForFunction(selector => document.querySelector(selector).textContent.includes('Reloaded'), {}, body);
+    assert.equal((await page.$$(body + ' strong')).length, 4);
+    assert.equal((await page.$$(body + ' em')).length, 2);
+    assert.equal((await page.$$(body + ' .language-math')).length, 2);
+    assert.equal((await page.$$(body + ' td')).length, 2);
+    assert.equal((await page.$$(body + ' [data-file-editor-color]')).length, 2);
+  });
+}
+
+test('Markdown default paste reads escaped black spans as Markdown', browserOptions, async t => {
+  const page = await openMarkdown(t, 'Original');
+  const body = '.vditor-wysiwyg .vditor-reset';
+  await page.waitForSelector(body + ' p', { visible: true });
+  await page.$eval(body, el => {
+    el.focus();
+    getSelection().collapse(el.querySelector('p').firstChild, 0);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '\\*\\*\\<span style="color:#000000">A \\&#124; B\\</span>\\*\\*');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await page.waitForSelector(body + ' strong', { visible: true });
+  await page.waitForFunction(() => window.lastSavedText?.includes('**A | B**'));
+  assert.doesNotMatch(await page.evaluate(() => window.lastSavedText), /span|&#124;/);
+});
 
 test('editing only a colored Markdown formula saves its TeX and refreshes the preview on exit', browserOptions, async t => {
   const colored = '<span style="color:#ff0000;background-color:#ffeeaa">变量 $m&#95;d$。</span>';
@@ -132,7 +190,7 @@ test('colored Markdown renders math and emphasis without changing prices or code
 for (const mode of ['wysiwyg', 'ir']) {
   test('Markdown renders escaped variables in bold and plain prose without rewriting the source in ' + mode, browserOptions, async t => {
     const source = '**变量 \\*s\\*。** 后文 \\*s\\* = 0.5，\\*s\\* = 1.5。\n\n' +
-      '<span style="color:#000000">变量 &#92;&#42;x&#92;&#42;。</span>';
+      '<span style="color:#124578">变量 &#92;&#42;x&#92;&#42;。</span>';
     const page = await openMarkdown(t, source, mode);
     const body = '.vditor-' + mode + ' .vditor-reset';
     const check = async () => {
@@ -187,7 +245,7 @@ for (const mode of ['wysiwyg', 'ir']) {
   test('Markdown web links open on one click and round-trip inside colored text in ' + mode, browserOptions, async t => {
     const first = 'https://example.com/group/a_b';
     const second = 'https://example.org/read?q=1&n=2#section';
-    const colored = '<span style="color:#000000">资料 &#91;REF: A&#93;（&#91;https://example.com/group/a&#95;b&#93;(https://example.com/group/a&#95;b)）、&#91;说明&#93;(https://example.org/info)。</span>';
+    const colored = '<span style="color:#124578">资料 &#91;REF: A&#93;（&#91;https://example.com/group/a&#95;b&#93;(https://example.com/group/a&#95;b)）、&#91;说明&#93;(https://example.org/info)。</span>';
     const source = [colored, '另见（' + second + '）。', '[Native](https://example.com/native)',
       '\\[' + first + '\\](' + first + ')', 'Editable'].join('\n\n');
     const page = await openMarkdown(t, source, mode);

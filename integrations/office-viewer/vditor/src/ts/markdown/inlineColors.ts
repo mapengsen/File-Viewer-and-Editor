@@ -6,6 +6,9 @@ import {getSelectionRangeInEditor} from "../util/selection";
 const colorAttribute = "data-file-editor-color";
 const colorSelector = "[" + colorAttribute + "]";
 const colorSpan = /<span\s+style\s*=\s*(["'])([^"'<>]*)\1\s*>([^<>]*)<\/span\s*>/gi;
+// Some copied captions have an extra layer of Markdown escaping around
+// the generated color spans and their matching emphasis delimiters.
+const escapedColorSpan = /((?:\\\*){0,2})\\<span\s+style\s*=\s*(["'])([^"'<>]*)\2\s*>([^<>]*?)(?:\\|&#92;)<\/span\s*>\1/gi;
 const colorValue = /^(?:#[0-9a-f]{3,8}|[a-z]+|(?:rgb|rgba|hsl|hsla)\([\d.%+\-/ ,]+\))$/i;
 const blockLiteralContext = "pre:not(.vditor-reset), [data-type='code-block'], [data-type='html-block'], .vditor-code-block--cm";
 const literalContext = "pre, code, [data-type='code-block'], [data-type='html-block']";
@@ -85,6 +88,27 @@ function colorMarkdown(style: string, text: string): string {
     return '<span style="' + style + '">' + escaped + "</span>";
 }
 
+function isDefaultBlack(value?: string) {
+    return !!value && /^(?:black|#000|#000f|#000000|#000000ff|rgba?\(0,0,0(?:,1(?:\.0+)?)?\))$/i.test(value.replace(/\s/g, ""));
+}
+
+export function hasOnlyDefaultColorSpans(value: string) {
+    if (!/<span\s+style/i.test(value)) return false;
+    const rest = value.replace(colorSpan, (source, _quote: string, style: string) => {
+        const colors = parseColorStyle(style);
+        return colors && isDefaultBlack(colors.color) && !colors["background-color"] ? "" : source;
+    });
+    return !rest.includes("<");
+}
+
+function defaultMarkdown(text: string, node: Text) {
+    // Keep literal HTML, images and non-web link examples inert after reopening.
+    const plain = text.replace(/&(?=#?\w+;)/g, "&amp;")
+        .replace(/<(?=\/?[a-z][\w-]*(?:\s[^<>]*)?\/?>|!|\?)/gi, "&lt;")
+        .replace(/!\[|\[(?=[^\[\]\n]*\]\((?!https?:\/\/))/gi, match => match.replace("[", "&#91;"));
+    return node.parentElement?.closest("td, th") ? plain.replace(/\|/g, "&#124;") : plain;
+}
+
 type Convert = (value: string) => string;
 
 // Color spans contain entity-escaped Markdown. Let the current editor mode
@@ -141,6 +165,15 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
         return token;
     };
     if (input === "markdown") {
+        if (value.includes("\\<span")) {
+            value = value.replace(escapedColorSpan, (source, markers: string, _quote: string, style: string, encoded: string) => {
+                const colors = parseColorStyle(style);
+                if (!colors || !isDefaultBlack(colors.color) || colors["background-color"]) return source;
+                const text = editorTemplate(encoded.replace(/\\(&#\d+;)/g, "$1")).content.textContent || "";
+                const emphasis = markers.replace(/\\/g, "");
+                return protect(source, styleText(colors), emphasis + text + emphasis);
+            });
+        }
         value = value.replace(colorSpan, (source, _quote: string, style: string, encoded: string) => {
             const colors = parseColorStyle(style);
             const normalized = colors && styleText(colors);
@@ -160,15 +193,29 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
         if (hasVariables) restoreEscapedVariables(template.content, output === "html");
         if (hasColors) {
             restoreColoredMathSource(template.content);
+            const runs = new Map<Text, string>();
             for (const node of textNodes(template.content)) {
-                const style = styleText(colorsFor(node));
-                if (style && node.data.trim() && !node.parentElement?.closest(editorMarkers)) {
-                    const plain = node.data.replace(/\u200b/g, "");
-                    node.data = protect(colorMarkdown(style, plain), style, plain);
-                }
+                if (!node.data.trim() || node.parentElement?.closest(editorMarkers)) continue;
+                const colors = colorsFor(node);
+                if (!colors.color && !colors["background-color"]) continue;
+                if (output === "markdown" && isDefaultBlack(colors.color)) delete colors.color;
+                runs.set(node, styleText(colors));
             }
             for (const span of template.content.querySelectorAll(colorSelector)) {
                 span.replaceWith(...span.childNodes);
+            }
+            // Only merge siblings after unwrapping the color spans. Never cross
+            // a bold/italic boundary, link, table cell, or caret marker.
+            for (const [node, style] of runs) {
+                let plain = node.data;
+                while (output === "markdown" && node.nextSibling instanceof Text && runs.get(node.nextSibling) === style) {
+                    const next = node.nextSibling;
+                    plain += next.data;
+                    runs.delete(next);
+                    next.remove();
+                }
+                plain = plain.replace(/\u200b/g, "");
+                node.data = style ? protect(colorMarkdown(style, plain), style, plain) : defaultMarkdown(plain, node);
             }
         }
         value = template.innerHTML;
@@ -310,7 +357,9 @@ export function withHtmlColorTokens(rawHtml: string, convert: (tokenizedHtml: st
     };
     for (const node of textNodes(doc.body)) {
         if (!node.data.trim() || node.parentElement?.closest(literalContext + ", script, style")) continue;
-        const style = styleText(htmlColorsFor(node, doc.body));
+        const colors = htmlColorsFor(node, doc.body);
+        if (isDefaultBlack(colors.color)) delete colors.color;
+        const style = styleText(colors);
         if (style) {
             const plain = node.data.replace(/\u200b/g, "");
             node.data = protect(colorMarkdown(style, plain), style, plain);

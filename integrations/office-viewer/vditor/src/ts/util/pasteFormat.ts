@@ -1,7 +1,7 @@
 import { Constants } from "../constants";
 import { hasEscapedVariable } from "../markdown/escapedVariables";
 import { hasWebURL } from "../markdown/webLinks";
-import { paintPastedText } from "../markdown/inlineColors";
+import { hasOnlyDefaultColorSpans, paintPastedText } from "../markdown/inlineColors";
 import { PasteFormatMode } from "./globalLocalStorageSettings";
 import { hasClosestBlock } from "./hasClosest";
 import { getEditorRange, setSelectionFocus } from "./selection";
@@ -45,9 +45,9 @@ export const resolveEffectivePasteFormat = (
     if (mode === "plainText") {
         return "plainText";
     }
-    // Parse web links and escaped variables in plain Markdown as on file open.
-    // Do not reinterpret HTML or override an explicit plain-text preference.
-    if (!rawHtml.trim() && !textPlain.includes("<") && (hasWebURL(textPlain) || hasEscapedVariable(textPlain))) {
+    // Recognize our old black-only Markdown without interpreting arbitrary HTML.
+    if (!rawHtml.trim() && (hasOnlyDefaultColorSpans(textPlain) ||
+        (!textPlain.includes("<") && (hasWebURL(textPlain) || hasEscapedVariable(textPlain))))) {
         return "withFormat";
     }
     if (hasTableInClipboard(rawHtml, textPlain)) {
