@@ -8,6 +8,14 @@ import { getEditorRange, setSelectionFocus } from "./selection";
 
 const colorSpanTag = /<span\s+style\s*=\s*(["'])[^"'<>]*\1\s*>([\s\S]*?)<\/span\s*>/gi;
 
+// Let the Markdown parser handle paired math delimiters. Skip escaped dollars,
+// prices, and literal HTML, but allow comparisons such as $x<y$.
+const hasMarkdownMath = (text: string) => {
+    if (!text.includes("$") || /<(?:\/?[a-z][\w:-]*(?:\s[^<>]*)?\/?>|[!?])/i.test(text)) return false;
+    return /(?:^|[^\\$])\$(?![\s$])(?:\\[^\r\n]|[^\\$\r\n])+(?<!\s)\$(?![\d$])/.test(text) ||
+        /^[ \t]*\$\$[^$]+\$\$[ \t]*$/m.test(text);
+};
+
 /** Detect whether clipboard HTML or Markdown plain text contains a table. */
 export const hasTableInClipboard = (rawHtml: string, textPlain: string): boolean => {
     if (rawHtml && /<table\b/i.test(rawHtml)) {
@@ -35,7 +43,7 @@ export const resolveEffectivePasteFormat = (
     textPlain: string,
     isFromCut: boolean,
     mode: PasteFormatMode,
-): "withFormat" | "plainText" => {
+): "withFormat" | "plainText" | "markdown" => {
     if (isFromCut) {
         return "withFormat";
     }
@@ -52,6 +60,9 @@ export const resolveEffectivePasteFormat = (
     }
     if (hasTableInClipboard(rawHtml, textPlain)) {
         return "withFormat";
+    }
+    if (hasMarkdownMath(textPlain)) {
+        return "markdown";
     }
     if (rawHtml && /<img\b/i.test(rawHtml) && !textPlain.trim()) {
         return "withFormat";

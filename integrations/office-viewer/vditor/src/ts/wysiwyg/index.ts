@@ -58,7 +58,7 @@ import { focusWysiwygCodeBlock, showCode } from "./showCode";
 import { getMarkdown } from "../markdown/getMarkdown";
 import { fireContentInput } from "../util/saveToolbarState";
 import { initBlockHandle } from "./blockHandle";
-import { linkClickEvent } from "../util/linkClick";
+import { linkClickEvent, shouldEditLink } from "../util/linkClick";
 import { initTableHandle } from "./tableHandle";
 import { expandMarkerWithMathSync } from "../ir/expandMarkerSync";
 import { handleHtmlEditorClick } from "../htmlInline/htmlInlineEditor";
@@ -463,14 +463,13 @@ class WYSIWYG {
                 }
             }
 
-            const linkRefElement = hasClosestByAttribute(event.target, "data-type", "link-ref");
-            if (linkRefElement) {
-                genLinkRefPopover(vditor, linkRefElement as HTMLElement);
-            } else {
-                const aElement = hasClosestByMatchTag(event.target, "A");
-                // Leave web-link clicks to navigation. Alt+click or Alt+Enter still edits the target.
-                if (aElement && (event.altKey || !/^https?:\/\//i.test(aElement.getAttribute("href") || ""))) {
-                    genAPopover(vditor, aElement as HTMLElement);
+            if (shouldEditLink(event)) {
+                const linkRefElement = hasClosestByAttribute(event.target, "data-type", "link-ref");
+                if (linkRefElement) {
+                    genLinkRefPopover(vditor, linkRefElement as HTMLElement);
+                } else {
+                    const aElement = hasClosestByMatchTag(event.target, "A");
+                    if (aElement) genAPopover(vditor, aElement as HTMLElement);
                 }
             }
 

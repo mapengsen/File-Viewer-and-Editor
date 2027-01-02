@@ -52,13 +52,12 @@ const openMarkdown = async (md) => {
 
     onLinkClick(payload, event) {
       const isCompose = event.metaKey || event.ctrlKey;
-      // Only web URLs get single-click navigation. Keep local files, images,
-      // wiki links and in-document anchors on their existing editing gestures.
-      const rawHref = payload.element?.getAttribute("href") ?? payload.href;
-      if (payload.type === "link" && payload.element?.tagName !== "IMG" &&
-          payload.action === event.type && /^https?:\/\//i.test(rawHref)) {
+      // Reserve ordinary text-link clicks for editing, including double-click selection.
+      // Image previews and explicit toolbar actions dispatch their own gestures.
+      if ((payload.type === "link" || payload.type === "link-ref") &&
+          payload.element?.tagName !== "IMG" && payload.action === event.type) {
         event.preventDefault();
-        if (payload.action !== "click" || event.button !== 0 || event.detail > 1 ||
+        if (!isCompose || payload.action !== "click" || event.button !== 0 || event.detail > 1 ||
             event.shiftKey || event.altKey || !window.getSelection()?.isCollapsed) return;
       } else if (payload.action !== "dblclick" && !(payload.action === "click" && isCompose)) {
         return;

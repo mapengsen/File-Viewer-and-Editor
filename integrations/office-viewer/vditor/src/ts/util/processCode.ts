@@ -128,6 +128,7 @@ export const processPasteCode = (
     text: string,
     _type = "ir",
     vscodeEditorData = "",
+    preferMarkdown = false,
 ): string | false => {
     const plain = text || "";
     if (!plain.trim()) {
@@ -135,7 +136,7 @@ export const processPasteCode = (
     }
 
     const vscodeLanguage = parseVscodeEditorLanguage(vscodeEditorData);
-    if (vscodeLanguage === false) {
+    if (vscodeLanguage === false || (preferMarkdown && vscodeLanguage === "")) {
         return false;
     }
     const fromVscodeEditor = vscodeLanguage !== null;

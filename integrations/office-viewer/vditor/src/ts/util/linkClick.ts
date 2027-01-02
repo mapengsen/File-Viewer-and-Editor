@@ -1,6 +1,10 @@
 import { isInsideCodeBlockChrome, isInsideCodeMirror, isPlantumlRenderImage } from "../codeBlock/codeMirrorManager";
 import { hasClosestByAttribute, hasClosestByMatchTag } from "./hasClosest";
 
+export const shouldEditLink = (event: MouseEvent) =>
+    event.button === 0 && event.detail <= 1 && !event.ctrlKey && !event.metaKey &&
+    !event.shiftKey && window.getSelection()?.isCollapsed;
+
 /** 未配置 onLinkClick 时：Ctrl/⌘+单击、双击或中键触发默认跳转 */
 export const shouldTriggerLinkClick = (event: MouseEvent) => {
     if (event.type === "auxclick" || event.type === "dblclick") {

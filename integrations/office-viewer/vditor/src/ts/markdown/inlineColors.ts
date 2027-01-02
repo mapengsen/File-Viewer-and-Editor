@@ -2,10 +2,11 @@ import {escapedVariable, renderEscapedVariables, restoreEscapedVariables} from "
 import {hasWebURL, joinEscapedLinks, linkifyTextNode, renderWebText, restoreWebLinks, webLinkAttribute} from "./webLinks";
 import {recordHistoryChange, recordHistoryPosition} from "../util/instantHistory";
 import {getSelectionRangeInEditor} from "../util/selection";
+import {colorMarkdown, isDefaultBlack, mapMarkdownRegions} from "./colorMarkdown";
 
 const colorAttribute = "data-file-editor-color";
 const colorSelector = "[" + colorAttribute + "]";
-const colorSpan = /<span\s+style\s*=\s*(["'])([^"'<>]*)\1\s*>([^<>]*)<\/span\s*>/gi;
+const colorSpan = /<span\s+style\s*=\s*(["'])([^"'<>]*)\1\s*>((?:[^<]|<(?!\/?span\b))*)<\/span\s*>/gi;
 // Some copied captions have an extra layer of Markdown escaping around
 // the generated color spans and their matching emphasis delimiters.
 const escapedColorSpan = /((?:\\\*){0,2})\\<span\s+style\s*=\s*(["'])([^"'<>]*)\2\s*>([^<>]*?)(?:\\|&#92;)<\/span\s*>\1/gi;
@@ -46,7 +47,7 @@ function parseColorStyle(style: string): Colors | undefined {
         if (!match) return;
         const name = match[1].toLowerCase();
         const property = name === "color" ? "color" : "background-color";
-        const value = match[2].toLowerCase();
+        const value = property === "color" && isDefaultBlack(match[2]) ? "#000000" : match[2].toLowerCase();
         if (!isSupportedColor(property, value)) return;
         colors[property] = value;
     }
@@ -83,30 +84,40 @@ function colorElement(style: string): HTMLSpanElement {
     return span;
 }
 
-function colorMarkdown(style: string, text: string): string {
-    const escaped = text.replace(/[&<>\x5c\x60*_~[\]!|]/g, character => "&#" + character.charCodeAt(0) + ";");
-    return '<span style="' + style + '">' + escaped + "</span>";
-}
-
-function isDefaultBlack(value?: string) {
-    return !!value && /^(?:black|#000|#000f|#000000|#000000ff|rgba?\(0,0,0(?:,1(?:\.0+)?)?\))$/i.test(value.replace(/\s/g, ""));
+function decodeColorText(encoded: string) {
+    // Older files used decimal entities even for TeX. Never parse a literal
+    // '<' in a formula or code sample as the beginning of an HTML element.
+    let hasHtml = false;
+    const text = mapMarkdownRegions(encoded, part => {
+        if (part.includes("<")) {
+            hasHtml = true;
+            return part;
+        }
+        return part.includes("&") ? editorTemplate(part).content.textContent || "" : part;
+    }, part => part.startsWith("$")
+        ? part.replace(/&#(38|60|62|92|96|42|95|126|91|93|33|124);/g, (_, code) => String.fromCharCode(Number(code)))
+        : part);
+    return hasHtml ? undefined : text;
 }
 
 export function hasOnlyDefaultColorSpans(value: string) {
     if (!/<span\s+style/i.test(value)) return false;
-    const rest = value.replace(colorSpan, (source, _quote: string, style: string) => {
+    const rest = value.replace(colorSpan, (source, _quote: string, style: string, encoded: string) => {
         const colors = parseColorStyle(style);
-        return colors && isDefaultBlack(colors.color) && !colors["background-color"] ? "" : source;
+        return colors && isDefaultBlack(colors.color) && !colors["background-color"] && !encoded.includes("<") ? "" : source;
     });
     return !rest.includes("<");
 }
 
 function defaultMarkdown(text: string, node: Text) {
     // Keep literal HTML, images and non-web link examples inert after reopening.
-    const plain = text.replace(/&(?=#?\w+;)/g, "&amp;")
-        .replace(/<(?=\/?[a-z][\w-]*(?:\s[^<>]*)?\/?>|!|\?)/gi, "&lt;")
-        .replace(/!\[|\[(?=[^\[\]\n]*\]\((?!https?:\/\/))/gi, match => match.replace("[", "&#91;"));
-    return node.parentElement?.closest("td, th") ? plain.replace(/\|/g, "&#124;") : plain;
+    const table = node.parentElement?.closest("td, th");
+    return mapMarkdownRegions(text, part => {
+        const plain = part.replace(/&(?=#?\w+;)/g, "&amp;")
+            .replace(/<(?=\/?[a-z][\w-]*(?:\s[^<>]*)?\/?>|!|\?)/gi, "&lt;")
+            .replace(/!\[|\[(?=[^\[\]\n]*\]\((?!https?:\/\/))/gi, match => match.replace("[", "&#91;"));
+        return table ? plain.replace(/\|/g, "&#124;") : plain;
+    });
 }
 
 type Convert = (value: string) => string;
@@ -133,7 +144,7 @@ function renderColoredText(span: HTMLElement, text: string, render: Convert) {
     span.replaceChildren(...p.childNodes);
 }
 
-function restoreColoredMathSource(root: DocumentFragment) {
+function restoreColoredSource(root: DocumentFragment) {
     // Serialize a formula once, from its source code, never from KaTeX's
     // generated glyphs, CodeMirror UI or the instant-rendering markers.
     const formulas = root.querySelectorAll(colorSelector + " code[data-type='math-inline']");
@@ -142,7 +153,13 @@ function restoreColoredMathSource(root: DocumentFragment) {
         if (!container?.matches(".vditor-math-inline, [data-type='inline-node']")) continue;
         container.replaceWith("$" + (code.textContent || "").replace(/\u200b/g, "") + "$");
     }
-    if (formulas.length) root.normalize();
+    // Lute splits an escaped dollar into two DOM nodes. Join them before
+    // identifying the boundaries of formulas and adjacent colored runs.
+    const escapes = root.querySelectorAll(colorSelector + " span[data-type='backslash']");
+    for (const escape of escapes) {
+        if (escape.textContent === "\\$") escape.replaceWith("\\$");
+    }
+    if (formulas.length || escapes.length) root.normalize();
 }
 
 let serial = 0;
@@ -169,7 +186,8 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
             value = value.replace(escapedColorSpan, (source, markers: string, _quote: string, style: string, encoded: string) => {
                 const colors = parseColorStyle(style);
                 if (!colors || !isDefaultBlack(colors.color) || colors["background-color"]) return source;
-                const text = editorTemplate(encoded.replace(/\\(&#\d+;)/g, "$1")).content.textContent || "";
+                const text = decodeColorText(encoded.replace(/\\(&#\d+;)/g, "$1"));
+                if (text === undefined) return source;
                 const emphasis = markers.replace(/\\/g, "");
                 return protect(source, styleText(colors), emphasis + text + emphasis);
             });
@@ -177,7 +195,9 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
         value = value.replace(colorSpan, (source, _quote: string, style: string, encoded: string) => {
             const colors = parseColorStyle(style);
             const normalized = colors && styleText(colors);
-            return normalized ? protect(source, normalized, editorTemplate(encoded).content.textContent || "") : source;
+            if (!normalized) return source;
+            const text = decodeColorText(encoded);
+            return text === undefined ? source : protect(source, normalized, text);
         });
     } else if (hasColors || hasVariables || hasLinks) {
         const template = editorTemplate(value);
@@ -192,7 +212,7 @@ function withColorTokens(value: string, input: "markdown" | "editor", output: "m
         if (hasLinks) restoreWebLinks(template.content);
         if (hasVariables) restoreEscapedVariables(template.content, output === "html");
         if (hasColors) {
-            restoreColoredMathSource(template.content);
+            restoreColoredSource(template.content);
             const runs = new Map<Text, string>();
             for (const node of textNodes(template.content)) {
                 if (!node.data.trim() || node.parentElement?.closest(editorMarkers)) continue;
@@ -470,8 +490,15 @@ export function paintTypedText(vditor: IVditor, value: string, inputType = "inse
     const start = range.startOffset - value.length;
     const blocked = text.parentElement?.closest(uncoloredInput);
     if (start < 0 || text.data.slice(start, range.startOffset) !== value || (blocked && blocked !== editor)) return;
+    // Keep the opening delimiter outside an inherited red span. Until Lute
+    // creates a math node the unfinished formula is still an ordinary text node.
+    const before = text.data.slice(0, start);
+    const typingMath = mode === "on" && (value.includes("$") ||
+        (before.includes("$") && (before.replace(/\\./g, "").match(/\$/g)?.length || 0) % 2 === 1));
     if (mode === "release") {
         redEditing.delete(vditor);
+        if (colorsFor(text).color !== red) return;
+    } else if (typingMath) {
         if (colorsFor(text).color !== red) return;
     } else if (colorsFor(text).color === red) {
         return;
@@ -482,7 +509,7 @@ export function paintTypedText(vditor: IVditor, value: string, inputType = "inse
 
     if (range.startOffset < text.length) text.splitText(range.startOffset);
     const inserted = start ? text.splitText(start) : text;
-    if (mode === "on") paintText(inserted, "color", red);
+    if (mode === "on" && !typingMath) paintText(inserted, "color", red);
     else releaseRed(inserted, editor);
     document.getSelection()?.setPosition(inserted, inserted.length);
 }

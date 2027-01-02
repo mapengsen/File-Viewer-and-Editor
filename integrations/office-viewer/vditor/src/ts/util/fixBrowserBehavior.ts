@@ -1826,6 +1826,10 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
     );
 
     const codeElement = hasClosestByMatchTag(event.target, "CODE");
+    // A clipboard HTML preview can omit the original TeX delimiters.
+    if (effectivePasteMode === "markdown") {
+        textHTML = "";
+    }
     if (!codeElement && effectivePasteMode === "plainText" && (textPlain.trim() !== "" || rawTextHTML.trim() !== "")) {
         const plainToInsert = extractPlainTextForPaste(rawTextHTML, textPlain, isVditorCopy);
         if (plainToInsert) {
@@ -1856,7 +1860,7 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
     textPlain = routed.textPlain;
 
     // process code
-    const code = processPasteCode(textHTML, textPlain, vditor.currentMode, vscodeEditorData);
+    const code = processPasteCode(textHTML, textPlain, vditor.currentMode, vscodeEditorData, effectivePasteMode === "markdown");
     if (codeElement) {
         // 粘贴在代码位置
         const position = getSelectPosition(event.target, vditor[vditor.currentMode].element);

@@ -78,7 +78,8 @@ for (const mode of ['wysiwyg', 'ir']) {
     await page.keyboard.type('New ');
     await page.waitForFunction(() => window.lastSavedText?.includes('New Editable'));
     const saved = await page.evaluate(() => window.lastSavedText);
-    assert.equal(saved.trim(), content.replace('Editable', 'New Editable'));
+    assert.equal(saved.trim(), content.replace('Editable', 'New Editable')
+      .replaceAll('&#95;', '_').replaceAll('&#92;', '\\').replaceAll('&#124;', '|'));
     await page.evaluate(content => window.postMessage({ type: 'update', content: content + '\nReloaded' }, '*'), saved);
     await page.waitForFunction(selector => document.querySelector(selector).textContent.includes('Reloaded'), {}, body);
     await check();
@@ -137,6 +138,115 @@ for (const mode of ['wysiwyg', 'ir']) {
   });
 }
 
+for (const mode of ['wysiwyg', 'ir']) {
+  test('Markdown default paste renders inline TeX immediately and saves its source in ' + mode, browserOptions, async t => {
+    const source = '集合 $\\mathcal{I}$，参数 $\\tau_i$ 和 $\\delta_i$，比较 $x<y$。';
+    const page = await openMarkdown(t, 'Tail', mode);
+    const body = '.vditor-' + mode + ' .vditor-reset';
+    await page.waitForSelector(body + ' p', { visible: true });
+    await page.$eval(body, (el, text, rich) => {
+      el.focus();
+      getSelection().collapse(el.querySelector('p').firstChild, 0);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', text);
+      if (rich) {
+        clipboardData.setData('text/html', '<div style="font-family:monospace">Preview</div>');
+        clipboardData.setData('vscode-editor-data', JSON.stringify({ mode: 'plaintext' }));
+      }
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    }, source, mode === 'ir');
+    const check = async () => {
+      await page.waitForFunction(s => document.querySelectorAll(s + ' .katex').length === 4, {}, body);
+      assert.deepEqual(await page.$$eval(body + ' .language-math', nodes => nodes.map(n => n.dataset.math)),
+        ['\\mathcal{I}', '\\tau_i', '\\delta_i', 'x<y']);
+    };
+    await check();
+    await page.waitForFunction(() => window.lastSavedText);
+    const saved = await page.evaluate(() => window.lastSavedText.trim());
+    assert.equal(saved, source + 'Tail');
+    await page.evaluate(text => window.postMessage({ type: 'update', content: text + '\n\nReloaded' }, '*'), saved);
+    await page.waitForFunction(s => document.querySelector(s).textContent.includes('Reloaded'), {}, body);
+    await check();
+  });
+}
+
+test('Markdown paste respects literal dollars and explicit plain text', browserOptions, async t => {
+  const page = await openMarkdown(t, 'Tail');
+  const body = '.vditor-wysiwyg .vditor-reset';
+  await page.waitForSelector(body + ' p', { visible: true });
+  await page.$eval(body, el => {
+    el.focus();
+    getSelection().collapse(el.querySelector('p').firstChild, 0);
+    const paste = text => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', text);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    };
+    paste('**Cost** $5 and $10, \\$x\\$. ');
+    localStorage.setItem('vditor-global-settings', JSON.stringify({ pasteFormat: 'plainText' }));
+    paste('Literal $\\tau_i$. ');
+  });
+  await page.waitForFunction(() => window.lastSavedText?.includes('Literal'));
+  assert.equal(await page.$(body + ' .language-math, ' + body + ' strong'), null);
+  assert.match(await page.$eval(body, el => el.innerText), /Literal \$\\tau_i\$/);
+});
+
+for (const mode of ['wysiwyg', 'ir']) {
+  test('Markdown drops black across blocks, keeping raw colored math and code in ' + mode, browserOptions, async t => {
+    const span = (color, text) => '<span style="color:' + color + '">' + text + '</span>';
+    const line = '其中，$\\mathcal{I}$ 是集合，$\\tau_i$ 是容差。';
+    const red = span('red', '$\\alpha$ 和 $x\'_{1}$，&#42; &#95; &#91;');
+    const code = span('#ff0000', '\x60a_b | x < b & c * [d]\x60');
+    const block = span('red', '$$\n\\alpha_i & \\beta_j\n$$');
+    const fenced = span('red', '\x60\x60\x60txt\n\\code_a | [*]\n\x60\x60\x60');
+    const escaped = span('red', '&#92;$cost&#95;1 and $\\tau_i$');
+    const content = [
+      '# ' + span('BLACK', 'Heading'),
+      '**' + span(' #000 ', 'Bold') + '** *' + span(' #000000FF ', 'Italic') + '*',
+      span('RGBA( 0, 0, 0, 1 )', line), line, red, code, block, fenced, escaped,
+      '| A | B |\n| --- | --- |\n| ' + span('rgb(0,0,0)', '$a_b$ &#124; b') + ' | ' + span('red', '$a_b$') + ' |',
+      'Tail',
+    ].join('\n\n');
+    const page = await openMarkdown(t, content, mode);
+    const body = '.vditor-' + mode + ' .vditor-reset';
+    await page.waitForSelector(body + ' td .katex');
+    await page.$eval(body, el => {
+      el.focus();
+      getSelection().collapse(el.querySelector('p:last-of-type').firstChild, 0);
+    });
+    await page.keyboard.type('New ');
+    await page.waitForFunction(() => window.lastSavedText?.includes('New Tail'));
+    const saved = await page.evaluate(() => window.lastSavedText.trim());
+    const blocks = saved.split(/\n{2,}/);
+    assert.deepEqual(blocks.slice(0, 9), [
+      '# Heading', '**Bold** *Italic*', line, line, red, code, block, fenced, escaped,
+    ]);
+    assert.match(blocks[9], /\| \$a_b\$ &#124; b +\| <span style="color:red">\$a_b\$<\/span> *\|/);
+    await page.evaluate(text => window.postMessage({ type: 'update', content: text + '\n\nReloaded' }, '*'), saved);
+    await page.waitForFunction(s => document.querySelector(s).textContent.includes('Reloaded'), {}, body);
+    assert.equal((await page.$$(body + ' td')).length, 2);
+    assert.deepEqual(await page.$$eval(body + ' td .language-math', nodes => nodes.map(n => n.dataset.math)), ['a_b', 'a_b']);
+  });
+
+  test('red editing leaves typed math uncolored and resumes after it in ' + mode, browserOptions, async t => {
+    const page = await openMarkdown(t, 'Start', mode);
+    const body = '.vditor-' + mode + ' .vditor-reset';
+    await page.waitForSelector(body + ' p', { visible: true });
+    await page.click('[data-type="red-editing"]');
+    await page.$eval(body, el => {
+      el.focus();
+      const node = el.querySelector('p').firstChild;
+      getSelection().collapse(node, node.length);
+    });
+    await page.keyboard.type('A $\\tau_i$ B');
+    await page.waitForSelector(body + ' .katex');
+    await page.waitForFunction(() => window.lastSavedText?.includes('B</span>'));
+    assert.equal(await page.$(body + ' [data-file-editor-color] .language-math'), null);
+    assert.match(await page.evaluate(() => window.lastSavedText),
+      /<span style="color:#ff0000">A *<\/span> *\$\\tau_i\$ *<span style="color:#ff0000"> *B<\/span>/);
+  });
+}
+
 test('Markdown default paste reads escaped black spans as Markdown', browserOptions, async t => {
   const page = await openMarkdown(t, 'Original');
   const body = '.vditor-wysiwyg .vditor-reset';
@@ -166,7 +276,7 @@ test('editing only a colored Markdown formula saves its TeX and refreshes the pr
   await page.keyboard.press('Escape');
   await page.waitForFunction(selector => document.querySelector(selector)?.dataset.math === 'm_d+1', {}, math);
   await page.waitForFunction(() => window.lastSavedText?.includes('+1'));
-  assert.equal((await page.evaluate(() => window.lastSavedText)).trim(), content.replace('m&#95;d', 'm&#95;d+1'));
+  assert.equal((await page.evaluate(() => window.lastSavedText)).trim(), content.replace('m&#95;d', 'm_d+1'));
 });
 
 test('colored Markdown renders math and emphasis without changing prices or code examples', browserOptions, async t => {
@@ -242,7 +352,7 @@ test('Markdown default paste renders escaped variables and keeps the enclosing b
 });
 
 for (const mode of ['wysiwyg', 'ir']) {
-  test('Markdown web links open on one click and round-trip inside colored text in ' + mode, browserOptions, async t => {
+  test('Markdown links open on Ctrl+click and round-trip inside colored text in ' + mode, browserOptions, async t => {
     const first = 'https://example.com/group/a_b';
     const second = 'https://example.org/read?q=1&n=2#section';
     const colored = '<span style="color:#124578">资料 &#91;REF: A&#93;（&#91;https://example.com/group/a&#95;b&#93;(https://example.com/group/a&#95;b)）、&#91;说明&#93;(https://example.org/info)。</span>';
@@ -256,6 +366,7 @@ for (const mode of ['wysiwyg', 'ir']) {
     assert.equal(await page.$eval(body + ' [data-file-editor-color]', el => el.innerText), '资料 [REF: A]（' + first + '）、说明。');
     const links = await page.$$(selector);
     assert.equal(links.length, expected.length);
+    await page.keyboard.down('Control');
     for (const link of links) {
       assert.ok(await link.evaluate(el => {
         const style = getComputedStyle(el);
@@ -264,6 +375,8 @@ for (const mode of ['wysiwyg', 'ir']) {
       }));
       await link.click();
     }
+    await page.keyboard.up('Control');
+    assert.equal(await page.$('.vditor-link-popover__href'), null);
     assert.deepEqual(await page.evaluate(() => window.openedLinks), expected);
     await page.$eval(body, el => {
       el.focus();
@@ -284,6 +397,45 @@ for (const mode of ['wysiwyg', 'ir']) {
     await page.waitForFunction(() => window.lastSavedText?.includes('说AB明'));
     assert.ok(await page.evaluate(() => window.lastSavedText.includes('&#91;说AB明&#93;(https://example.org/info)')));
     assert.equal((await page.$$(selector)).length, expected.length);
+  });
+}
+
+for (const mode of ['wysiwyg', 'ir']) {
+  test('Markdown single-click edits native, colored and bare links without opening them in ' + mode, browserOptions, async t => {
+    const colored = '<span style="color:#124578">&#91;Docs&#93;(https://example.org/old)</span>';
+    const content = ['[Native](https://example.org/native)', colored, 'See https://example.org/bare', 'Tail'].join('\n\n');
+    const page = await openMarkdown(t, content, mode);
+    const body = '.vditor-' + mode + ' .vditor-reset';
+    const selector = body + ' p a[href], ' + body + ' p .vditor-ir__link';
+    await page.waitForSelector(selector);
+    const links = await page.$$(selector);
+    const field = '.vditor-link-popover__href';
+    await links[0].click();
+    await page.waitForSelector(mode === 'ir' ? body + ' .vditor-ir__marker--link' : field, { visible: true });
+    assert.equal(await page.evaluate(() => window.lastSavedText), undefined);
+    for (const [i, target] of [[1, 'updated'], [2, 'new']]) {
+      await page.click(body + ' p:last-of-type');
+      await links[i].click();
+      await page.waitForSelector(field, { visible: true });
+      await page.$eval(field, el => { el.focus(); el.select(); });
+      await page.keyboard.type('https://example.org/' + target);
+      await page.waitForFunction(s => window.lastSavedText?.includes('https://example.org/' + s), {}, target);
+      await page.keyboard.press('Escape');
+    }
+    assert.deepEqual(await page.evaluate(() => window.openedLinks ?? []), []);
+    assert.equal(await page.evaluate(() => window.lastSavedText.trim()), content.replace('/old', '/updated').replace('/bare', '/new'));
+    await links[2].click();
+    const label = '.vditor-link-popover__text';
+    await page.waitForSelector(label, { visible: true });
+    await page.$eval(label, el => { el.focus(); el.select(); });
+    await page.keyboard.type('New label');
+    await page.waitForFunction(() => window.lastSavedText?.includes('[New label](https://example.org/new)'));
+    await page.keyboard.press('Escape');
+    await page.keyboard.down('Control');
+    await links[1].click();
+    await links[2].click();
+    await page.keyboard.up('Control');
+    assert.deepEqual(await page.evaluate(() => window.openedLinks), ['https://example.org/updated', 'https://example.org/new']);
   });
 }
 

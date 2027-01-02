@@ -41,7 +41,9 @@ import { enterInlineMathEdit } from "../math/inlineMathCodeMirror";
 import { expandMarkerWithMathSync } from "./expandMarkerSync";
 import { handleHtmlEditorClick } from "../htmlInline/htmlInlineEditor";
 import { handleFrontMatterEditorClick } from "../codeBlock/frontMatterEditor";
-import { linkClickEvent } from "../util/linkClick";
+import { linkClickEvent, shouldEditLink } from "../util/linkClick";
+import { webLinkAttribute } from "../markdown/webLinks";
+import { genAPopover } from "../wysiwyg/highlightToolbarWYSIWYG";
 import { highlightToolbarIR } from "./highlightToolbarIR";
 import { scheduleHighlightToolbar } from "../util/highlightToolbar";
 import { input } from "./input";
@@ -319,6 +321,9 @@ class IR {
             }
             clickToc(event, vditor);
             highlightToolbarIR(vditor);
+            // Native IR links expose their Markdown inline. Generated links need a destination field.
+            const anchor = event.target.closest<HTMLAnchorElement>("a[" + webLinkAttribute + "]");
+            if (anchor && shouldEditLink(event)) genAPopover(vditor, anchor);
         });
 
         this.element.addEventListener("keyup", (event) => {

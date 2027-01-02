@@ -39,6 +39,8 @@ import {updateBlockHandle} from "./blockHandle";
 import {updateTableHandle} from "./tableHandle";
 import {resolveAdjacentElementFromRange} from "../util/rangeAdjacentElement";
 import {normalizeLinkDestInput} from "../util/linkDest";
+import {webLinkAttribute} from "../markdown/webLinks";
+import {execAfterRender} from "../util/fixBrowserBehavior";
 
 export const hideLinkPopover = (vditor: IVditor) => {
     if (vditor.currentMode === "wysiwyg" || vditor.currentMode === "ir") {
@@ -591,16 +593,27 @@ export const genAPopover = (vditor: IVditor, aElement: HTMLElement) => {
     (popover as { _sourceElement?: HTMLElement })._sourceElement = aElement;
     popover.innerHTML = "";
 
+    const generated = aElement.hasAttribute(webLinkAttribute);
     const updateText = () => {
         if (textInput.value.trim() !== "") {
-            aElement.innerHTML = textInput.value;
+            if (generated) {
+                if (aElement.getAttribute(webLinkAttribute) === "bare") aElement.setAttribute(webLinkAttribute, "[]");
+                aElement.textContent = textInput.value;
+            } else {
+                aElement.innerHTML = textInput.value;
+            }
         }
-        afterRenderEvent(vditor);
+        execAfterRender(vditor);
     };
 
     const updateHref = () => {
-        aElement.setAttribute("href", normalizeLinkDestInput(hrefInput.value));
-        afterRenderEvent(vditor);
+        const href = normalizeLinkDestInput(hrefInput.value);
+        aElement.setAttribute("href", href);
+        if (aElement.getAttribute(webLinkAttribute) === "bare") {
+            aElement.textContent = href;
+            textInput.value = href;
+        }
+        execAfterRender(vditor);
     };
 
     aElement.querySelectorAll("[data-marker]").forEach((item: HTMLElement) => {
@@ -661,7 +674,7 @@ export const genAPopover = (vditor: IVditor, aElement: HTMLElement) => {
     const textInput = document.createElement("input");
     textInput.className = "vditor-link-popover__text vditor-input";
     textInput.setAttribute("placeholder", window.VditorI18n.textIsNotEmpty);
-    textInput.value = aElement.innerHTML || "";
+    textInput.value = (generated ? aElement.textContent : aElement.innerHTML) || "";
     textInput.oninput = () => {
         updateText();
     };
